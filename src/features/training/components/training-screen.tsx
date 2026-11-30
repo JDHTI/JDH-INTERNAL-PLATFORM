@@ -118,7 +118,14 @@ export default function TrainingScreen({ area }: { area: string }) {
                   <td className="px-3 py-2">
                     <Badge tone={route.published ? "success" : "neutral"}>{route.published ? "Publicada" : "Borrador"}</Badge>
                   </td>
-                  <td className="px-3 py-2 text-[13px]">{route.audience.map((item) => item.name).join(", ")}</td>
+                  <td className="px-3 py-2 text-[13px]">
+                    {route.audience.map((item) => item.name).join(", ")}
+                    {route.assignee_count > 0 && (
+                      <span className="block text-text-secondary">
+                        + {route.assignee_count} {route.assignee_count === 1 ? "persona asignada" : "personas asignadas"}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">{route.step_count}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-[13px] text-text-secondary">{formatDay(route.updated_at)}</td>
                 </tr>

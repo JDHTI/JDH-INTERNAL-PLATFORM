@@ -11,8 +11,9 @@ import { RutaBloque } from "./ruta-bloque"
 /**
  * `/induccion`: la ruta de formación de la persona. La etapa 1 es la
  * inducción general (los tres módulos del SIG), igual para todos. La etapa 2
- * son las rutas de su área, con los tramos de su rol; quedan bloqueadas hasta
- * terminar la etapa 1. La API decide qué ve cada quien.
+ * son las rutas de su área, con los tramos de su rol, y las que le asignaron
+ * directamente, completas; quedan bloqueadas hasta terminar la etapa 1. La
+ * API decide qué ve cada quien.
  */
 export function InduccionView({ formacion }: { formacion: MiFormacion | null }) {
   return (
@@ -60,7 +61,11 @@ function Etapas({ formacion }: { formacion: MiFormacion }) {
           <RutaBloque
             key={ruta.id}
             ruta={ruta}
-            eyebrow={`Etapa 2 · ${ruta.area.nombre}`}
+            eyebrow={
+              ruta.asignadaDirectamente
+                ? `Etapa 2 · ${ruta.area.nombre} · Asignada a ti`
+                : `Etapa 2 · ${ruta.area.nombre}`
+            }
             avisoBloqueo="Se habilita cuando completes la inducción general."
           />
         ))
@@ -80,7 +85,7 @@ function Etapas({ formacion }: { formacion: MiFormacion }) {
           <EmptyState
             icon={RouteIcon}
             title="Todavía no tienes una ruta asignada"
-            description="La ruta de tu área se activa cuando TI te asigna a tu área con tu cargo. Si ya empezaste a trabajar y no la ves, pídesela al líder de tu área."
+            description="La ruta de tu área se activa cuando TI te asigna a tu área con tu cargo, o cuando el líder de una ruta te la asigna. Si ya empezaste a trabajar y no la ves, pídesela al líder de tu área."
           />
         </section>
       )}

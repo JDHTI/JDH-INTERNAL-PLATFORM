@@ -34,6 +34,7 @@ interface RouteProgressDto {
   title: string
   description: string | null
   owner_area: { slug: string; name: string }
+  assigned_directly?: boolean
   locked: boolean
   total_steps: number
   completed_steps: number
@@ -103,6 +104,8 @@ function toRuta(route: RouteProgressDto): RutaProgreso {
     titulo: route.title,
     descripcion: route.description,
     area: { slug: route.owner_area.slug, nombre: route.owner_area.name },
+    // La ruta general no tiene asignaciones: llega sin el campo.
+    asignadaDirectamente: route.assigned_directly === true,
     bloqueada: route.locked,
     totalPasos: route.total_steps,
     pasosCompletos: route.completed_steps,

@@ -20,6 +20,11 @@ Each person follows a training route for their area, ordered by their role in th
   - A person's role in each area comes from their membership (`area_members`). Assigning someone to an area with a role is what switches their route on.
   - The area's responsible person who is not also a member with a role gets no route.
   - A route that gives the person no visible step does not appear at `/induccion` at all.
+- **A route can also be assigned to a person directly**, from the route's «Personas asignadas» tab.
+  - This is how someone follows routes outside their area, such as Comercial and Logística together, or how a QA user gets all of them.
+  - A directly assigned person sees **every section**, since they have no role in the route's areas to filter by. If they also have the route through their area, the direct assignment wins.
+  - An unpublished route stays hidden even when assigned.
+  - Removing the assignment keeps their attendance and attempts.
 - **A step points to what already exists:**
   - a document in the owner area's repository (Documentos module, S3), never a copy;
   - a link;
@@ -36,7 +41,8 @@ Each person follows a training route for their area, ordered by their role in th
 1. In `/ti/administracion/areas`, create the roles in each area («Analista de compras» in `abastecimiento`, for instance) and assign the people with their role.
 2. In the owner area, open «Rutas de formación». The migration leaves the three routes from the matrix as unpublished shells with their sections.
 3. Add the audience areas, give each section its roles (or mark it «Para todos»), and add the steps from the area's repository. Add a quiz where the step needs one.
-4. Publish. The «Reporte» tab shows attendance and evaluation for each person and step, and downloads as CSV.
+4. Optionally, assign the route to people outside its areas in «Personas asignadas».
+5. Publish. The «Reporte» tab shows attendance and evaluation for each person and step, and downloads as CSV.
 
 ## API contract
 
@@ -56,6 +62,7 @@ Base `/api/v1`. Fields are snake_case, dates are ISO 8601 with time zone, and id
 {
   "id": "…", "slug": "abastecimiento-logistica", "title": "…", "description": "…" | null,
   "owner_area": { "slug": "abastecimiento", "name": "Abastecimiento" },
+  "assigned_directly": false,        // true: assigned to the person, every section shown
   "locked": false,                   // area routes: true until the general route is complete
   "total_steps": 8, "completed_steps": 3,
   "sections": [{ "id": "…", "title": "…", "steps": [StepSummary] }]  // only the sections the person sees, empty ones left out
@@ -128,6 +135,10 @@ Base `/api/v1`. Fields are snake_case, dates are ISO 8601 with time zone, and id
 | `DELETE /steps/{id}` | | `RouteAdminDetail`. 409 if it has attendance |
 | `PUT /sections/{id}/steps/order` | `{ ids: [] }` | `RouteAdminDetail` |
 | `PUT /steps/{id}/quiz` | `{ passing_score: 0–100 \| null, questions: [{ text, options: [2–6], correct_index }] }` | `RouteAdminDetail`. Replaces the whole quiz; `null` with `[]` removes it. Earlier attempts are kept |
+| `GET /routes/{id}/assignees` | | `[{ user_id, name, email, assigned_by, assigned_at }]`, by name |
+| `POST /routes/{id}/assignees` | `{ user_ids: [] }` | The whole list. 201; assigning someone twice is not an error |
+| `DELETE /routes/{id}/assignees/{user_id}` | | 204. Their records stay |
+| `GET /people?q=` | | `[{ id, display_name, email }]`: up to 20 active platform users, by name or email |
 | `GET /routes/{id}/report` | `?format=csv` returns `text/csv` | `RouteReport` |
 
 Validation rules:
@@ -138,7 +149,7 @@ Validation rules:
 ```jsonc
 // RouteAdmin
 { "id", "slug", "title", "description", "published", "audience": [{ "slug", "name" }],
-  "section_count", "step_count", "updated_at" }
+  "section_count", "step_count", "assignee_count", "updated_at" }
 // RouteAdminDetail
 { ...RouteAdmin,
   "sections": [{ "id", "title", "position", "for_everyone",
@@ -149,13 +160,15 @@ Validation rules:
       "attendance_count": 0 }] }] }
 // RouteReport
 { "steps": [{ "id", "title", "section_title", "has_quiz" }],
-  "people": [{ "user_id", "name", "email", "area_name", "role_name", "hire_date": "2026-11-02" | null,
+  "people": [{ "user_id", "name", "email", "area_name", "role_name", "assigned_directly": false, "hire_date": "2026-11-02" | null,
     "completed_steps", "total_steps",
     "cells": [{ "step_id", "assigned": true, "attended_at": null, "best_score": null, "passed": false, "attempts": 0 }] }] }
 ```
 
-The report has one row per active member of the audience areas, including people whose route has no step assigned to them yet.
+The report has one row per active member of the audience areas, including people whose route has no step assigned to them yet, plus every directly assigned person.
 - Someone in two audience areas still gets one row, with `area_name` and `role_name` joined by commas.
+- A person who only has the route by direct assignment comes with `area_name` `""` and `role_name` null, and every cell has `assigned: true`.
+- The CSV has an «Asignación» column: `área`, `directa` or `área y directa`.
 - `passed` is true when any attempt passed, and always false on steps without a quiz.
 - `hire_date` comes from the directory, so the list can be narrowed to new hires.
 - The CSV is UTF-8 with BOM and uses `;` as separator. It has one row per assigned step and attempt; a step without attempts takes one row.
