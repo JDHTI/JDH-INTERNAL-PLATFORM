@@ -1,13 +1,3 @@
-import { TRAINING_SEGMENT } from "@/shared/config/areas.config";
-
-export function trainingHref(area: string): string {
-  return `/${area}/${TRAINING_SEGMENT}`;
-}
-
-export function routeHref(area: string, routeId: string): string {
-  return `${trainingHref(area)}/${routeId}`;
-}
-
 const DAY = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Bogota" });
 
 /** "2026-11-30T15:04:00Z" → "30 nov 2026". */

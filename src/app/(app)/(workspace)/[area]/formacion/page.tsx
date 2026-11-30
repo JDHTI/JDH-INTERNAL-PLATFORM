@@ -13,7 +13,7 @@ export default async function FormacionPage({ params }: { params: Promise<{ area
         title="Rutas de formación"
         description="Lo que lee cada persona nueva del área según su rol, en orden, con registro de lectura y evaluación."
       />
-      <TrainingScreen area={area} />
+      <TrainingScreen scope={{ kind: "area", area }} />
     </div>
   );
 }

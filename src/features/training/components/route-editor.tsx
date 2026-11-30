@@ -38,7 +38,7 @@ import {
   useTrainingPermissions,
   useUpdateRoute,
 } from "../hooks/use-training";
-import { trainingHref } from "../lib/format";
+import { scopeHref, scopeTitle, type TrainingScope } from "../lib/scope";
 import {
   createSection,
   createStep,
@@ -53,13 +53,14 @@ import {
 } from "../services/training.service";
 import type { RouteAdminDetail, SectionAdmin, StepAdmin } from "../types/training.types";
 import QuizDialog from "./quiz-dialog";
+import RouteAssignees from "./route-assignees";
 import RouteFormDialog from "./route-form-dialog";
 import RouteReport from "./route-report";
 import SectionDialog from "./section-dialog";
 import StepDialog from "./step-dialog";
 import { LoadError } from "./training-screen";
 
-type Tab = "contenido" | "reporte";
+type Tab = "contenido" | "personas" | "reporte";
 
 type Deleting =
   | { kind: "route" }
@@ -81,20 +82,20 @@ function sectionAudience(section: SectionAdmin): string {
 }
 
 /**
- * One route of the area: its sections and steps (Contenido) and the record of
+ * One route, opened from its area or from «Gestión de formación»: its sections and steps (Contenido), who it is assigned to, and the record of
  * who read and passed what (Reporte). Every edit answers with the whole
  * route, which replaces the cached one; there is nothing to save at the end.
  */
-export default function RouteEditor({ area, routeId }: { area: string; routeId: string }) {
+export default function RouteEditor({ scope, routeId }: { scope: TrainingScope; routeId: string }) {
   const router = useRouter();
   const client = useQueryClient();
-  const permissions = useTrainingPermissions(area);
+  const permissions = useTrainingPermissions(scope);
   const canRead = permissions.data?.can_read === true;
   const canManage = permissions.data?.can_manage === true;
-  const route = useRoute(area, routeId, canRead);
-  const options = useTrainingOptions(area, canManage);
-  const edit = useRouteEdit(area, routeId, (run: () => Promise<RouteAdminDetail>) => run());
-  const updateRoute = useUpdateRoute(area, routeId);
+  const route = useRoute(scope, routeId, canRead);
+  const options = useTrainingOptions(scope, canManage);
+  const edit = useRouteEdit(scope, routeId, (run: () => Promise<RouteAdminDetail>) => run());
+  const updateRoute = useUpdateRoute(scope, routeId);
 
   const [tab, setTab] = useState<Tab>("contenido");
   const [editingRoute, setEditingRoute] = useState(false);
@@ -123,14 +124,14 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
       return (
         <StatePanel
           icon={SearchX}
-          title="Esta ruta no existe en el área"
+          title={scope.kind === "area" ? "Esta ruta no existe en el área" : "Esta ruta no existe"}
           action={
-            <Button variant="outline" onClick={() => router.push(trainingHref(area) as Route)}>
-              Ver las rutas del área
+            <Button variant="outline" onClick={() => router.push(scopeHref(scope) as Route)}>
+              Ver las rutas
             </Button>
           }
         >
-          Puede que la hayan eliminado o que sea de otra área.
+          {scope.kind === "area" ? "Puede que la hayan eliminado o que sea de otra área." : "Puede que la hayan eliminado."}
         </StatePanel>
       );
     }
@@ -159,15 +160,15 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
     try {
       if (deleting.kind === "route") {
         setDeletingRoute(true);
-        await deleteRoute(area, routeId);
-        client.removeQueries({ queryKey: trainingKeys.route(area, routeId) });
-        await client.invalidateQueries({ queryKey: trainingKeys.routes(area) });
+        await deleteRoute(scope, routeId);
+        client.removeQueries({ queryKey: trainingKeys.route(scope, routeId) });
+        await client.invalidateQueries({ queryKey: trainingKeys.routes(scope) });
         toast.success("Ruta eliminada.");
-        router.push(trainingHref(area) as Route);
+        router.push(scopeHref(scope) as Route);
         return;
       }
       const task =
-        deleting.kind === "section" ? () => deleteSection(area, deleting.section.id) : () => deleteStep(area, deleting.step.id);
+        deleting.kind === "section" ? () => deleteSection(scope, deleting.section.id) : () => deleteStep(scope, deleting.step.id);
       await edit.mutateAsync(task);
       toast.success(deleting.kind === "section" ? "Tramo eliminado." : "Paso eliminado.");
       setDeleting(null);
@@ -190,17 +191,22 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
   return (
     <div className="space-y-6">
       <Link
-        href={trainingHref(area) as Route}
+        href={scopeHref(scope) as Route}
         className="inline-flex items-center gap-1.5 text-[13px] text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" /> Rutas de formación
+        <ArrowLeft className="size-4" aria-hidden="true" /> {scopeTitle(scope)}
       </Link>
 
       <PageHeader title={data.title} description={data.description ?? undefined} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={data.published ? "success" : "neutral"}>{data.published ? "Publicada" : "Borrador"}</Badge>
-        <span className="text-[13px] text-text-secondary">La siguen: {data.audience.map((item) => item.name).join(", ")}</span>
+        <span className="text-[13px] text-text-secondary">
+          {scope.kind === "global" && data.owner_area ? `Área dueña: ${data.owner_area.name} · ` : ""}
+          La siguen: {data.audience.map((item) => item.name).join(", ")}
+          {data.assignee_count > 0 &&
+            ` y ${data.assignee_count} ${data.assignee_count === 1 ? "persona asignada" : "personas asignadas"}`}
+        </span>
         {canManage && (
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => setEditingRoute(true)} className="max-md:h-11">
@@ -221,6 +227,9 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
           <ViewTab selected={tab === "contenido"} onSelect={() => setTab("contenido")} controls="route-panel">
             Contenido
           </ViewTab>
+          <ViewTab selected={tab === "personas"} onSelect={() => setTab("personas")} controls="route-panel">
+            Personas asignadas{data.assignee_count > 0 ? ` (${data.assignee_count})` : ""}
+          </ViewTab>
           <ViewTab selected={tab === "reporte"} onSelect={() => setTab("reporte")} controls="route-panel">
             Reporte
           </ViewTab>
@@ -229,7 +238,9 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
 
       <div id="route-panel" role={canManage ? "tabpanel" : undefined}>
         {tab === "reporte" && canManage ? (
-          <RouteReport area={area} routeId={routeId} slug={data.slug} />
+          <RouteReport scope={scope} routeId={routeId} slug={data.slug} />
+        ) : tab === "personas" && canManage ? (
+          <RouteAssignees scope={scope} routeId={routeId} published={data.published} />
         ) : (
           <div className="space-y-4">
             {data.sections.length === 0 && (
@@ -261,7 +272,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
                         variant="ghost"
                         size="icon-sm"
                         disabled={sectionIndex === 0 || edit.isPending}
-                        onClick={() => run(() => orderSections(area, routeId, moved(data.sections, sectionIndex, -1)), "Orden actualizado.")}
+                        onClick={() => run(() => orderSections(scope, routeId, moved(data.sections, sectionIndex, -1)), "Orden actualizado.")}
                         aria-label={`Subir el tramo ${section.title}`}
                         className="max-md:size-11"
                       >
@@ -271,7 +282,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
                         variant="ghost"
                         size="icon-sm"
                         disabled={sectionIndex === data.sections.length - 1 || edit.isPending}
-                        onClick={() => run(() => orderSections(area, routeId, moved(data.sections, sectionIndex, 1)), "Orden actualizado.")}
+                        onClick={() => run(() => orderSections(scope, routeId, moved(data.sections, sectionIndex, 1)), "Orden actualizado.")}
                         aria-label={`Bajar el tramo ${section.title}`}
                         className="max-md:size-11"
                       >
@@ -307,7 +318,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
                         isFirst={stepIndex === 0}
                         isLast={stepIndex === section.steps.length - 1}
                         onMove={(direction) =>
-                          run(() => orderSteps(area, section.id, moved(section.steps, stepIndex, direction)), "Orden actualizado.")
+                          run(() => orderSteps(scope, section.id, moved(section.steps, stepIndex, direction)), "Orden actualizado.")
                         }
                         onEdit={() => setStepDialog({ section, step })}
                         onQuiz={() => setQuizStep(step)}
@@ -341,7 +352,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
           <RouteFormDialog
             open={editingRoute}
             onOpenChange={setEditingRoute}
-            area={area}
+            scope={scope}
             route={data}
             options={options.data}
             isPending={updateRoute.isPending}
@@ -361,7 +372,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
             onSubmit={async (input) => {
               const current = sectionDialog;
               await edit.mutateAsync(
-                current === "new" || current === null ? () => createSection(area, routeId, input) : () => updateSection(area, current.id, input)
+                current === "new" || current === null ? () => createSection(scope, routeId, input) : () => updateSection(scope, current.id, input)
               );
               toast.success(current === "new" ? "Tramo agregado." : "Tramo actualizado.");
               setSectionDialog(null);
@@ -370,13 +381,18 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
           <StepDialog
             open={stepDialog !== null}
             onOpenChange={(open) => !open && setStepDialog(null)}
-            area={area}
+            source={{
+              scope,
+              routeId,
+              // In an area its routes are its own; older API answers may lack the field.
+              ownerArea: data.owner_area?.slug ?? scope.area,
+            }}
             step={stepDialog?.step ?? null}
             isPending={edit.isPending}
             onSubmit={async (input) => {
               if (!stepDialog) return;
               const { section, step } = stepDialog;
-              await edit.mutateAsync(step ? () => updateStep(area, step.id, input) : () => createStep(area, section.id, input));
+              await edit.mutateAsync(step ? () => updateStep(scope, step.id, input) : () => createStep(scope, section.id, input));
               toast.success(step ? "Paso actualizado." : "Paso agregado.");
               setStepDialog(null);
             }}
@@ -388,7 +404,7 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
             isPending={edit.isPending}
             onSubmit={async (input) => {
               if (!quizStep) return;
-              await edit.mutateAsync(() => saveQuiz(area, quizStep.id, input));
+              await edit.mutateAsync(() => saveQuiz(scope, quizStep.id, input));
               toast.success(input.passing_score === null ? "Evaluación quitada." : "Evaluación guardada.");
               setQuizStep(null);
             }}

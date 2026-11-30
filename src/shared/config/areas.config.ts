@@ -39,6 +39,7 @@ import {
   PackageSearch,
   Palette,
   ReceiptText,
+  School,
   Settings,
   Target,
   TrendingUp,
@@ -91,6 +92,9 @@ export const ACTION_PLANS_SEGMENT = "planes-accion";
 
 /** The area's training routes, followed by its people at /induccion (features/training). */
 export const TRAINING_SEGMENT = "formacion";
+
+/** Every area's training routes in one place, for whoever is in charge of training. On in TI to begin with. */
+export const TRAINING_ADMIN_SEGMENT = "gestion-formacion";
 
 /** Platform administration is a TI module, not a third place outside the workspace. */
 export const ADMIN_AREA_SLUG = "ti";
@@ -641,6 +645,15 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     icon: GraduationCap,
     available: true,
     permission: "rutas-formacion",
+  },
+  {
+    // On in TI by default, not locked: whoever is in charge of training manages every area's routes from here.
+    key: TRAINING_ADMIN_SEGMENT,
+    name: "Gestión de formación",
+    category: "Administración",
+    icon: School,
+    available: true,
+    permission: "gestion-formacion",
   },
 ];
 
