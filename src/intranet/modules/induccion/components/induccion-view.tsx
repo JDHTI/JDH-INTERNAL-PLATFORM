@@ -61,11 +61,13 @@ function Etapas({ formacion }: { formacion: MiFormacion }) {
           <RutaBloque
             key={ruta.id}
             ruta={ruta}
-            eyebrow={
-              ruta.asignadaDirectamente
-                ? `Etapa 2 · ${ruta.area.nombre} · Asignada a ti`
-                : `Etapa 2 · ${ruta.area.nombre}`
-            }
+            eyebrow={[
+              "Etapa 2",
+              ruta.area?.nombre,
+              ruta.asignadaDirectamente ? "Asignada a ti" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             avisoBloqueo="Se habilita cuando completes la inducción general."
           />
         ))

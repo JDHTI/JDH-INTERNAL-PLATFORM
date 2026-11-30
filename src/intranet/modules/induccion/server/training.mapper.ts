@@ -33,7 +33,8 @@ interface RouteProgressDto {
   slug: string
   title: string
   description: string | null
-  owner_area: { slug: string; name: string }
+  /** Null on the general route: it belongs to no area. */
+  owner_area: { slug: string; name: string } | null
   assigned_directly?: boolean
   locked: boolean
   total_steps: number
@@ -103,7 +104,9 @@ function toRuta(route: RouteProgressDto): RutaProgreso {
     slug: route.slug,
     titulo: route.title,
     descripcion: route.description,
-    area: { slug: route.owner_area.slug, nombre: route.owner_area.name },
+    area: route.owner_area
+      ? { slug: route.owner_area.slug, nombre: route.owner_area.name }
+      : null,
     // La ruta general no tiene asignaciones: llega sin el campo.
     asignadaDirectamente: route.assigned_directly === true,
     bloqueada: route.locked,
