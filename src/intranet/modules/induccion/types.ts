@@ -38,7 +38,8 @@ export interface RutaProgreso {
   slug: string
   titulo: string
   descripcion: string | null
-  area: { slug: string; nombre: string }
+  /** Área dueña. `null` en la ruta general, que no es de ningún área. */
+  area: { slug: string; nombre: string } | null
   /** Asignada a la persona por quien gestiona la ruta, no por su área: ve todos los tramos. */
   asignadaDirectamente: boolean
   bloqueada: boolean
