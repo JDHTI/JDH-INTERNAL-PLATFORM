@@ -20,10 +20,11 @@ const numberFormat = new Intl.NumberFormat("es-CO");
 
 /**
  * The supplier's MAESTRA, back with its new costs. Choosing the file reads it
- * and reports what it would create and every problem by sheet row; any
- * problem blocks it. An optional support (PDF, picture, Excel or Word) goes
- * with both. «Crear solicitud» sends it again to create the request in
- * review, and opens it.
+ * and reports what it would create, the rows that stay out with their problem,
+ * and the supplier novelties (inactive references, rows marked DESCONTINUADO).
+ * Bad rows no longer stop it: only a file with nothing to save does. An
+ * optional support (PDF, picture, Excel or Word) goes with both. «Crear
+ * solicitud» sends it again to create the request in review, and opens it.
  */
 export default function IncreaseUploadDialog({
   supplier,
@@ -89,7 +90,16 @@ function Uploader({ supplierCode, basePath, onClose }: { supplierCode: string; b
       { supplier: supplierCode, file, note, support, apply: true },
       {
         onSuccess: (applied) => {
-          toast.success(`Solicitud creada con ${numberFormat.format(applied.lines.length)} líneas, en revisión.`);
+          const extras = [
+            applied.issues.length > 0 ? `${numberFormat.format(applied.issues.length)} ${applied.issues.length === 1 ? "fila quedó" : "filas quedaron"} por fuera` : null,
+            applied.novelties_recorded > 0
+              ? `${numberFormat.format(applied.novelties_recorded)} ${applied.novelties_recorded === 1 ? "novedad guardada" : "novedades guardadas"}`
+              : null,
+          ].filter(Boolean);
+          const head = applied.request_id
+            ? `Solicitud creada con ${numberFormat.format(applied.lines.length)} líneas, en revisión.`
+            : "El archivo no trae alzas: no se creó solicitud.";
+          toast.success(`${head}${extras.length > 0 ? ` ${extras.join(" y ")}.` : ""}`);
           onClose();
           if (applied.request_id) router.push(`${basePath}/${applied.request_id}`);
         },
@@ -98,7 +108,7 @@ function Uploader({ supplierCode, basePath, onClose }: { supplierCode: string; b
   };
 
   const error = localError ?? (upload.isError ? errorMessage(upload.error) : null);
-  const canApply = report !== null && !report.blocked && report.lines.length > 0 && !upload.isPending;
+  const canApply = report !== null && !report.blocked && (report.lines.length > 0 || report.novelties.length > 0) && !upload.isPending;
 
   return (
     <div className="space-y-4">
@@ -142,34 +152,50 @@ function Uploader({ supplierCode, basePath, onClose }: { supplierCode: string; b
           Cancelar
         </Button>
         <Button onClick={apply} disabled={!canApply}>
-          {upload.isPending && report ? "Creando…" : "Crear solicitud"}
+          {upload.isPending && report ? "Guardando…" : report && report.lines.length === 0 && report.novelties.length > 0 ? "Guardar novedades" : "Crear solicitud"}
         </Button>
       </DialogFooter>
     </div>
   );
 }
 
+const tableHead = "sticky top-0 bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary";
+
 function Report({ report }: { report: IncreaseUploadReport }) {
+  const lines = report.lines.length;
   return (
     <section className="space-y-3" aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
-        {report.blocked ? <Badge tone="danger">No se puede cargar</Badge> : <Badge tone="info">Lectura sin guardar</Badge>}
+        {report.blocked ? (
+          <Badge tone="danger">Nada que cargar</Badge>
+        ) : report.applied ? (
+          <Badge tone="success">Cargada</Badge>
+        ) : (
+          <Badge tone="info">Lectura sin guardar</Badge>
+        )}
         <span className="text-sm text-text-secondary">
-          {numberFormat.format(report.rows_read)} filas leídas · {numberFormat.format(report.lines.length)} con costo nuevo
+          {numberFormat.format(report.rows_read)} filas leídas · {numberFormat.format(lines)} con costo nuevo
+          {report.novelties.length > 0 && <> · {numberFormat.format(report.novelties.length)} novedades</>}
           {report.issues.length > 0 && <> · {numberFormat.format(report.issues.length)} con problemas</>}
         </span>
       </div>
-      {report.blocked && (
-        <p className="text-sm">Corrige estas filas en el archivo y vuelve a elegirlo. Mientras haya un problema, la solicitud no se crea.</p>
+      {report.blocked ? (
+        <p className="text-sm">Ninguna fila se puede guardar: corrige el archivo y vuelve a elegirlo.</p>
+      ) : (
+        report.issues.length > 0 && (
+          <p className="text-sm">
+            Se {report.applied ? "cargaron" : "cargan"} {numberFormat.format(lines)} {lines === 1 ? "línea" : "líneas"} y{" "}
+            {numberFormat.format(report.issues.length)} {report.issues.length === 1 ? "fila queda" : "filas quedan"} por fuera, con su
+            problema abajo.
+          </p>
+        )
       )}
-      {!report.blocked && report.lines.length === 0 && (
-        <p className="text-sm">Ninguna fila trae costo nuevo: no hay nada que revisar.</p>
-      )}
+      {!report.blocked && lines === 0 && report.novelties.length === 0 && <p className="text-sm">Ninguna fila trae costo nuevo: no hay nada que revisar.</p>}
       {report.issues.length > 0 && (
         <div className="max-h-56 overflow-auto rounded-lg border border-border">
           <table className="w-full text-left text-[13px]">
-            <caption className="sr-only">Problemas por fila de la hoja</caption>
-            <thead className="sticky top-0 bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+            <caption className="sr-only">Filas que quedan por fuera, con su problema</caption>
+            <thead className={tableHead}>
               <tr>
                 <th scope="col" className="px-3 py-1.5 text-right">Fila</th>
                 <th scope="col" className="px-3 py-1.5">Referencia</th>
@@ -179,13 +205,58 @@ function Report({ report }: { report: IncreaseUploadReport }) {
             <tbody className="divide-y divide-border">
               {report.issues.map((issue, index) => (
                 <tr key={`${issue.row_number}-${index}`}>
-                  <td className="px-3 py-1 text-right tabular-nums">{issue.row_number}</td>
-                  <td className="px-3 py-1 font-mono">{issue.sku ?? "—"}</td>
-                  <td className="px-3 py-1">{issue.problem}</td>
+                  <td className="px-3 py-1 align-top text-right tabular-nums">{issue.row_number}</td>
+                  <td className="px-3 py-1 align-top">
+                    <span className="font-mono">{issue.sku ?? "—"}</span>
+                    {issue.description && <span className="block text-xs text-text-secondary">{issue.description}</span>}
+                  </td>
+                  <td className="px-3 py-1 align-top">{issue.problem}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {report.novelties.length > 0 && (
+        <div className="space-y-1.5">
+          <h3 className="text-sm font-medium">
+            Novedades del proveedor
+            {report.applied && report.novelties_recorded > 0 && (
+              <span className="font-normal text-text-secondary"> · {numberFormat.format(report.novelties_recorded)} guardadas</span>
+            )}
+          </h3>
+          <p className="text-xs text-text-secondary">
+            Referencias inactivas y filas que el proveedor marcó (DESCONTINUADO…). No son alzas: {report.applied ? "quedaron" : "quedan"} en
+            Novedades de proveedor.
+          </p>
+          <div className="max-h-56 overflow-auto rounded-lg border border-border">
+            <table className="w-full text-left text-[13px]">
+              <caption className="sr-only">Novedades del proveedor en la MAESTRA</caption>
+              <thead className={tableHead}>
+                <tr>
+                  <th scope="col" className="px-3 py-1.5 text-right">Fila</th>
+                  <th scope="col" className="px-3 py-1.5">Referencia</th>
+                  <th scope="col" className="px-3 py-1.5">Novedad</th>
+                  <th scope="col" className="px-3 py-1.5">Observación</th>
+                  <th scope="col" className="px-3 py-1.5">Estado del ítem</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {report.novelties.map((novelty, index) => (
+                  <tr key={`${novelty.sku}-${index}`}>
+                    <td className="px-3 py-1 align-top text-right tabular-nums">{novelty.row_number ?? "—"}</td>
+                    <td className="px-3 py-1 align-top">
+                      <span className="font-mono">{novelty.sku}</span>
+                      {novelty.description && <span className="block text-xs text-text-secondary">{novelty.description}</span>}
+                    </td>
+                    <td className="px-3 py-1 align-top">{novelty.kind_label}</td>
+                    <td className="px-3 py-1 align-top">{novelty.observation ?? "—"}</td>
+                    <td className="px-3 py-1 align-top">{novelty.item_state ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {report.lines.length > 0 && (

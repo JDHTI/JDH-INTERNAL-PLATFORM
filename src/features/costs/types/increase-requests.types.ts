@@ -98,7 +98,7 @@ export interface IncreaseRequest {
   decision_note: string | null;
   line_count: number;
   accepted_count: number;
-  /** Approved lines SIESA already has (their load confirmed): what the notice takes. */
+  /** Approved lines SIESA already has (their load confirmed). */
   loaded_count: number;
 }
 
@@ -120,18 +120,74 @@ export interface IncreaseRequestPage {
 export interface UploadIssue {
   row_number: number;
   sku: string | null;
+  /** The item's name, when the reference exists. */
+  description: string | null;
   problem: string;
+}
+
+export type SupplierNoveltyKind = "referencia_inactiva" | "novedad_proveedor";
+
+/** A row of the MAESTRA that is news about the item, not a cost: an inactive reference, or one the supplier marked (DESCONTINUADO). */
+export interface NoveltyDraft {
+  sku: string;
+  kind: SupplierNoveltyKind;
+  kind_label: string;
+  description: string | null;
+  observation: string | null;
+  item_state: string | null;
+  row_number: number | null;
 }
 
 export interface IncreaseUploadReport {
   applied: boolean;
-  /** Any issue blocks the load. */
+  /** Only when nothing is left to save: rows with problems stay out and the good ones load. */
   blocked: boolean;
   supplier_code: string;
   rows_read: number;
   lines: RequestLine[];
   issues: UploadIssue[];
+  novelties: NoveltyDraft[];
+  /** How many novelties the apply saved. */
+  novelties_recorded: number;
   request_id: string | null;
+}
+
+export interface SupplierNovelty {
+  id: string;
+  supplier_code: string;
+  supplier_name: string | null;
+  sku: string;
+  kind: SupplierNoveltyKind;
+  kind_label: string;
+  description: string | null;
+  observation: string | null;
+  item_state: string | null;
+  request_id: string | null;
+  file_name: string | null;
+  row_number: number | null;
+  first_reported_on: string;
+  last_reported_on: string;
+  times_reported: number;
+  reported_by: string;
+  updated_at: string;
+}
+
+export interface SupplierNoveltyFilters {
+  supplier: string;
+  kind: SupplierNoveltyKind | "";
+  observation: string;
+  q: string;
+  /** The last report, from and to. */
+  since: string;
+  until: string;
+}
+
+export interface SupplierNoveltyPage {
+  items: SupplierNovelty[];
+  total: number;
+  page: number;
+  size: number;
+  counts: Partial<Record<SupplierNoveltyKind, number>>;
 }
 
 export interface LineInput {

@@ -9,12 +9,14 @@ import EntriesView from "./entries-view";
 import IncreaseRequestDetailView from "./increase-request-detail";
 import IncreaseRequestsView from "./increase-requests-view";
 import NoveltiesView from "./novelties-view";
+import SupplierNoveltiesView from "./supplier-novelties-view";
 
 export type CostsView =
   | { kind: "entries" }
   | { kind: "novelties" }
   | { kind: "requests"; basePath: string }
   | { kind: "request"; basePath: string; requestId: string }
+  | { kind: "supplier-novelties" }
   | { kind: "ledger" }
   | { kind: "ledger-analysis" }
   | { kind: "ledger-loads" };
@@ -42,6 +44,8 @@ export default function CostsScreen({ view }: { view: CostsView }) {
           {(permissions) => <IncreaseRequestDetailView requestId={view.requestId} permissions={permissions} basePath={view.basePath} />}
         </CostsAccess>
       );
+    case "supplier-novelties":
+      return <CostsAccess module="alzas-proveedor">{() => <SupplierNoveltiesView />}</CostsAccess>;
     case "ledger":
       return <CostsAccess module="acumulado-alzas">{() => <PriceIncreasesView />}</CostsAccess>;
     case "ledger-analysis":

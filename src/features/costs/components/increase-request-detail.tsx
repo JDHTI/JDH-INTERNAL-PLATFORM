@@ -179,7 +179,7 @@ function Detail({ request, manages, back }: { request: IncreaseRequestDetail; ma
               {numberFormat.format(request.loaded_count)} de {numberFormat.format(accepted.length)} en SIESA.
             </span>{" "}
             Las líneas incluidas están en el acumulado de alzas, una fila por regional; llegan a SIESA con un lote de cargue y, mientras no,
-            el cotizador compara su costo nuevo. El comunicado lleva solo las que SIESA ya tiene.
+            el cotizador compara su costo nuevo. El comunicado no espera a SIESA: lleva todas y dice cuáles siguen pendientes.
           </p>
         )}
       </section>

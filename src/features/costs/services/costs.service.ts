@@ -35,6 +35,7 @@ export function listEntries(params: EntryParams): Promise<EntryPage> {
       status: params.status || undefined,
       // `novelty` and `status` exclude each other: a status chip is the narrower one.
       novelty: params.novelty && !params.status ? "true" : undefined,
+      without_reason: params.withoutReason ? "true" : undefined,
       supplier: params.supplier || undefined,
       co: params.co || undefined,
       warehouse: params.warehouse || undefined,
@@ -64,6 +65,11 @@ export function setEntryReason(lineKey: string, reasonId: string | null): Promis
     method: "PUT",
     body: { reason_id: reasonId },
   });
+}
+
+/** The same reason, or none, for up to 500 lines at once; each becomes a novelty if it was not one. */
+export function setEntryReasons(lineKeys: string[], reasonId: string | null): Promise<{ updated: number; items: NoveltyDetail[] }> {
+  return apiFetch(`${COSTS}/entries/reason`, { method: "PUT", body: { line_keys: lineKeys, reason_id: reasonId } });
 }
 
 export function listNovelties(params: NoveltyParams): Promise<NoveltyPage> {

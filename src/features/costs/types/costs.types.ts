@@ -112,6 +112,9 @@ export interface EntryParams {
   q: string;
   status: EntryStatus | "";
   novelty: boolean;
+  /** Only the lines that have no reason yet. */
+  withoutReason: boolean;
+  /** The commercial supplier's code, or the NIT that invoiced. */
   supplier: string;
   co: string;
   warehouse: string;

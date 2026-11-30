@@ -28,8 +28,12 @@ de la clave ve por qué, no una pantalla de 403. Los permisos nunca se deducen d
   día. El API lee hasta 200 días a la vez; si el rango pasa de eso, la vista lo dice y no consulta.
 - **«Solo novedades»** (`novelty=true`: con novedad y sin cotización) es un chip, apagado al
   abrir. Un chip de estado lo reemplaza; los conteos salen de `counts`.
-- **Filtros:** búsqueda, proveedor (buscador de `GET /commercial/suppliers`, manda el `code`), C.O.,
-  bodega y motivo. C.O. y bodega son desplegables con los del periodo (`GET /costs/entries/options`;
+- **«Novedades sin motivo»** (`without_reason=true`, desde el PR #152 del API): las líneas con novedad
+  que aún no tienen motivo. Es otro chip del mismo grupo y excluye a los demás.
+- **Filtros:** búsqueda, proveedor, C.O., bodega y motivo.
+  - El proveedor es el buscador de `GET /commercial/suppliers`, que manda el `code`. Si se escribe un
+    NIT (`890928577`, `890.928.577-1`), el buscador lo ofrece como primera opción y lo manda tal cual:
+    entradas y novedades aceptan también el NIT que facturó (`typedOption` de `BasePicker`). C.O. y bodega son desplegables con los del periodo (`GET /costs/entries/options`;
   Novedades usa `GET /costs/novelties/options` con el periodo de la bandeja, o todas sin fechas).
   Al elegir un C.O., las bodegas se reducen a las suyas; cambiar el periodo limpia los dos.
 - **Campos resaltados:** C.O., bodega, proveedor y cantidad con unidad de compra van en chips
@@ -38,6 +42,11 @@ de la clave ve por qué, no una pantalla de 403. Los permisos nunca se deducen d
   motivos activos que guarda al elegir (`PUT /costs/entries/{line_key}/reason`); elegir el mismo o
   «Quitar el motivo» lo quita. Un motivo desactivado que la línea ya tenía se muestra, pero no se
   puede elegir.
+- **Motivo en bloque** (con `can_set_reasons`), como en Nivel de servicio:
+  - Cada línea tiene casilla, y el encabezado marca las de la página.
+  - «Asignar motivo» da a las marcadas, hasta 500, el mismo motivo (`PUT /costs/entries/reason`).
+  - Las entradas y las novedades se vuelven a leer.
+  - La selección se pierde al cambiar de filtro.
 - **Columnas** (las mismas en Novedades): entrada, producto, **Precio de compra** (Actual en
   negrita, Anterior y Antepenúltimo, uno debajo del otro: `unit_price`, `previous_price`,
   `antepenultimate_price`), Cotización, Diferencia y estado con el motivo.
@@ -71,10 +80,19 @@ digita, corrige, aprueba y rechaza.
   filtra la bandeja; sin proveedor, la bandeja muestra las solicitudes de todos.
 - **Descargar MAESTRA:** `GET /template` se guarda con el nombre que da el API en
   `Content-Disposition` (`MAESTRA 50 - ASCENDER S.A. 23-11-2026.xlsx`).
-- **Cargar la MAESTRA diligenciada** (`IncreaseUploadDialog`): elegir el archivo lo lee sin guardar
-  (`apply=false`) y muestra filas leídas, las referencias con costo nuevo y los problemas por fila.
-  Un problema bloquea la carga (`blocked`). «Crear solicitud» la envía con `apply=true` y abre la
-  solicitud creada.
+- **Cargar la MAESTRA diligenciada** (`IncreaseUploadDialog`):
+  - Elegir el archivo lo lee sin guardar (`apply=false`). Muestra las filas leídas, las referencias
+    con costo nuevo, las filas que quedan por fuera (con la descripción del ítem y su problema) y las
+    novedades del proveedor.
+  - Desde el PR #152 del API, una fila con problema ya no frena la carga: queda por fuera y las demás
+    se cargan. `blocked` solo es true cuando no queda nada que guardar.
+  - «Crear solicitud» la envía con `apply=true` y abre la solicitud creada. El aviso dice cuántas filas
+    quedaron por fuera y cuántas novedades se guardaron (`novelties_recorded`).
+- **Novedades de la MAESTRA** (`novelties`): no son alzas.
+  - Referencias que no son productos activos del proveedor (inactivas, de otro proveedor o que no
+    existen en SIESA).
+  - Filas que el proveedor marcó (DESCONTINUADO, u otra observación de la lista) con costo 0 o vacío.
+  - Al aplicar quedan en Novedades de proveedor.
 - **Digitar alzas** (`ManualRequestDialog`): busca entre los productos activos del proveedor
   (`GET /items`). Cada línea lleva regional, costo nuevo, fecha (la de la anterior por defecto),
   descuento regular, PVP sin IVA (opcional) y observación (la lista de la MAESTRA).
@@ -102,11 +120,31 @@ digita, corrige, aprueba y rechaza.
   pestaña nueva) y «Descargar», para cualquiera con `read`. En revisión, quien gestiona adjunta,
   reemplaza o quita (con confirmación); decidida la solicitud, solo se ve y se descarga.
 
-- **Comunicado** (PR #127 del API): cada solicitud trae `loaded_count`, las líneas aprobadas que
-  SIESA ya tiene; la bandeja y el detalle lo muestran («3 de 5 en SIESA»). Cualquiera con `read`
-  marca solicitudes aprobadas (o toma todas las aprobadas, del proveedor elegido si hay uno) y
-  «Generar comunicado» descarga el xlsx (`POST /notice`). Si `X-Notice-Skipped` es mayor que cero,
-  un aviso dice cuántas alzas aún no están en SIESA; si ninguna lo está, el 422 del API.
+- **Comunicado** (PR #127 del API, cambiado en el #152):
+  - Cada solicitud trae `loaded_count`, las líneas aprobadas que SIESA ya tiene, y la bandeja y el
+    detalle lo muestran («3 de 5 en SIESA»).
+  - Cualquiera con `read` marca solicitudes aprobadas (o toma todas las aprobadas, del proveedor
+    elegido si hay uno), y «Generar comunicado» descarga el xlsx (`POST /notice`).
+  - Ya no espera a SIESA: lleva todas las alzas aprobadas y, al final, las novedades del proveedor de
+    esas solicitudes.
+  - El aviso dice cuántas filas lleva, cuántas siguen pendientes de SIESA (`X-Notice-Pending`) y
+    cuántas novedades (`X-Notice-Novelties`). El 422 solo llega si no hay nada que comunicar.
+
+## Novedades de proveedor
+
+`/{área}/alzas-proveedor?vista=novedades` (`SupplierNoveltiesView`), con la clave `alzas-proveedor`
+(`read`). API: `GET /costs/supplier-novelties` (PR #152).
+
+- **Qué muestra:** una fila por proveedor y referencia. Las columnas son el proveedor
+  (`código - nombre`), la referencia con su descripción, el tipo con la observación y el estado del
+  ítem. Además, el último reporte con cuántas veces volvió y desde cuándo, el archivo con su fila y
+  quién lo cargó.
+- **Filtros:** proveedor, búsqueda (referencia o descripción), observación y el periodo del último
+  reporte. El tipo va en chips con sus `counts`.
+- **«Comunicado de novedades»** (`POST /costs/supplier-novelties/notice`):
+  - Lleva las novedades marcadas o, sin selección, todas las del filtro.
+  - Descarga «Comunicado novedades proveedor dd-mm-aaaa.xlsx».
+  - La selección se pierde al cambiar de filtro.
 
 ## Acumulado de alzas
 
