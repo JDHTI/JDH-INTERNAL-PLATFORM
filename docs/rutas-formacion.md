@@ -18,6 +18,8 @@ Each person follows a training route for their area, ordered by their role in th
   - Everyone in the audience, when it is `for_everyone`.
   - Otherwise, only the people whose **area role** is listed for it. These are the roles from `/ti/administracion/areas`: «Auxiliar logístico», «Analista de compras», «Ejecutivo comercial»…
   - A person's role in each area comes from their membership (`area_members`). Assigning someone to an area with a role is what switches their route on.
+  - The area's responsible person who is not also a member with a role gets no route.
+  - A route that gives the person no visible step does not appear at `/induccion` at all.
 - **A step points to what already exists:**
   - a document in the owner area's repository (Documentos module, S3), never a copy;
   - a link;
@@ -152,7 +154,13 @@ Validation rules:
     "cells": [{ "step_id", "assigned": true, "attended_at": null, "best_score": null, "passed": false, "attempts": 0 }] }] }
 ```
 
-The report has one row per member of the audience areas, including people whose route has no step assigned to them yet. `hire_date` comes from the directory, so the list can be narrowed to new hires.
+The report has one row per active member of the audience areas, including people whose route has no step assigned to them yet.
+- Someone in two audience areas still gets one row, with `area_name` and `role_name` joined by commas.
+- `passed` is true when any attempt passed, and always false on steps without a quiz.
+- `hire_date` comes from the directory, so the list can be narrowed to new hires.
+- The CSV is UTF-8 with BOM and uses `;` as separator. It has one row per assigned step and attempt; a step without attempts takes one row.
+
+Creating a route, section or step, and posting an attempt, answer 201. Deleting a route answers 204, and everything else 200. FastAPI's own validation errors come back as 422 with `detail` as a list; the service's 404, 409 and 422 send `detail` as text.
 
 ## Deployment
 
