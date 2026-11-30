@@ -83,5 +83,4 @@ export const CLASS_OPTIONS = [
   { value: "B", label: "Clase B" },
   { value: "C", label: "Clase C" },
   { value: "D", label: "Clase D" },
-  { value: "none", label: "Sin clase" },
 ];

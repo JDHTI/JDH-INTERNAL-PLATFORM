@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CloudOff, FileX2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import OptionFilter from "@/shared/components/option-filter";
 import Pager from "@/shared/components/pager";
 import SortHeader, { td, type SortOrder } from "@/shared/components/sort-header";
 import StatePanel from "@/shared/components/state-panel";
@@ -19,11 +18,22 @@ import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 import { useBreakdown, useClassStatus, useDashboard, usePareto, useRecomputeClasses } from "../hooks/use-service-level";
-import { bandLook, bandOf, formatCop, formatDay, formatNumber, formatPct, formatWhen } from "../lib/format";
-import type { Bands, Dashboard, Dimension, Group, GroupSort, Kpis, ParetoKind, ServiceLevelFilters, ServiceLevelPermissions } from "../types/service-level.types";
+import { bandLook, bandOf, formatCompactCop, formatCop, formatDay, formatNumber, formatPct, formatWhen } from "../lib/format";
+import type {
+  AbcdClass,
+  Bands,
+  Dashboard,
+  Dimension,
+  Group,
+  GroupSort,
+  Kpis,
+  ParetoKind,
+  ServiceLevelFilters,
+  ServiceLevelPermissions,
+} from "../types/service-level.types";
 import { CoLevels, DailyLevels, ParetoChart, ResponsibleBars } from "./charts";
 import KpiCards from "./kpi-cards";
-import ServiceLevelFilterPanel, { EMPTY_FILTERS, hasFilters } from "./service-level-filters";
+import ServiceLevelFilterPanel, { EMPTY_FILTERS, hasFilters, type FilterNames } from "./service-level-filters";
 
 const count = new Intl.NumberFormat("es-CO");
 
@@ -34,14 +44,20 @@ const count = new Intl.NumberFormat("es-CO");
  */
 export default function ServiceLevelDashboard({ permissions }: { permissions: ServiceLevelPermissions }) {
   const [filters, setFilters] = useState<ServiceLevelFilters>(EMPTY_FILTERS);
+  const [names, setNames] = useState<FilterNames>({});
   const q = useDebouncedValue(filters.q.trim());
   const applied = { ...filters, q };
   const query = useDashboard(applied);
   const board = query.data;
+  // A table row narrows the whole board, and names its chip.
+  const drill = (patch: Partial<ServiceLevelFilters>, named: FilterNames) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setNames((current) => ({ ...current, ...named }));
+  };
 
   return (
     <div className="space-y-4">
-      <ServiceLevelFilterPanel filters={filters} onChange={setFilters} period={board ? { since: board.since, until: board.until } : null} />
+      <ServiceLevelFilterPanel filters={filters} onChange={setFilters} names={names} period={board ? { since: board.since, until: board.until } : null} />
 
       {!board && !query.isError ? (
         <div className="h-96 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando el tablero" />
@@ -103,8 +119,15 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
             </Panel>
           </div>
 
-          <Breakdowns filters={applied} bands={board.bands} />
-          <Classes board={board} canManage={permissions.can_manage} />
+          <Breakdowns
+            title="Clases, motivos y responsables"
+            dimensions={TOP_DIMENSIONS}
+            filters={applied}
+            bands={board.bands}
+            onDrill={drill}
+          />
+          <Breakdowns title="Proveedores, vendedores, clientes, bodegas y productos" dimensions={BOTTOM_DIMENSIONS} filters={applied} bands={board.bands} onDrill={drill} />
+          <Classes filters={applied} canManage={permissions.can_manage} />
         </div>
       )}
     </div>
@@ -175,44 +198,102 @@ function CoTable({ byCo, bands }: { byCo: Dashboard["by_co"]; bands: Bands }) {
   );
 }
 
-const DIMENSIONS: { key: Dimension; label: string; column: string; pendingOnly?: boolean }[] = [
+interface DimensionLook {
+  key: Dimension;
+  label: string;
+  column: string;
+  /** Only the lines with something pending: the table shows the pending quantity and value. */
+  pendingOnly?: boolean;
+}
+
+/** The upper table: what explains the pending, from the class to the reason of each item. */
+const TOP_DIMENSIONS: DimensionLook[] = [
+  { key: "product_class", label: "Clase de producto", column: "Clase" },
+  { key: "customer_class", label: "Clase de cliente", column: "Clase" },
+  { key: "reason", label: "Motivo", column: "Motivo", pendingOnly: true },
+  { key: "responsible", label: "Responsable", column: "Responsable", pendingOnly: true },
+  { key: "reason_item", label: "Motivo por ítem", column: "Motivo e ítem", pendingOnly: true },
+];
+
+/** The lower table: who and what the orders are about. */
+const BOTTOM_DIMENSIONS: DimensionLook[] = [
   { key: "supplier", label: "Proveedor", column: "Proveedor" },
   { key: "seller", label: "Vendedor", column: "Vendedor" },
   { key: "customer", label: "Cliente", column: "Cliente" },
   { key: "warehouse", label: "Bodega", column: "Bodega" },
-  { key: "responsible", label: "Responsable", column: "Responsable", pendingOnly: true },
-  { key: "reason", label: "Motivo", column: "Motivo", pendingOnly: true },
   { key: "product", label: "Productos con pendiente", column: "Producto", pendingOnly: true },
-  { key: "reason_item", label: "Motivo por ítem", column: "Motivo e ítem", pendingOnly: true },
-  { key: "product_class", label: "Clase de producto", column: "Clase" },
-  { key: "customer_class", label: "Clase de cliente", column: "Clase" },
 ];
 const PAGE_SIZE = 20;
 
-/**
- * A group's name. The pending lines without a reason come with no key and the API's «SIN MOTIVO»;
- * an item without an ABCD class comes with neither key nor name.
- */
+const WITHOUT_REASON_DIMENSIONS: Dimension[] = ["responsible", "reason", "reason_item"];
+
+/** A group's name. The pending lines without a reason come with no key and the API's «SIN MOTIVO». */
 function groupName(row: Group, dimension: Dimension): string {
-  if (row.key === null && (dimension === "responsible" || dimension === "reason" || dimension === "reason_item")) return "Sin motivo";
-  if (row.key === null && (dimension === "product_class" || dimension === "customer_class")) return "Sin clasificar";
-  if (dimension === "product_class" || dimension === "customer_class") return `Clase ${row.name || row.key}`;
+  if (row.key === null && WITHOUT_REASON_DIMENSIONS.includes(dimension)) return "Sin motivo";
+  if (dimension === "product_class" || dimension === "customer_class") return `Clase ${row.key ?? row.name}`;
   return row.name || row.key || "Sin dato";
 }
 
-/** The lines grouped by one dimension at a time, with the value asked, invoiced and pending. */
-function Breakdowns({ filters, bands }: { filters: ServiceLevelFilters; bands: Bands }) {
-  const [dimension, setDimension] = useState<Dimension>("supplier");
-  const [sort, setSort] = useState<GroupSort>("value");
+/**
+ * The filter a row stands for, and the names its chips show. A responsible or
+ * reason without a key is the lines without a reason; a reason × item row
+ * narrows to both.
+ */
+function drillOf(row: Group, dimension: Dimension): { patch: Partial<ServiceLevelFilters>; names: FilterNames } | null {
+  const name = groupName(row, dimension);
+  switch (dimension) {
+    case "product_class":
+    case "customer_class":
+      return row.key ? { patch: { [dimension]: row.key as AbcdClass }, names: {} } : null;
+    case "reason":
+      return { patch: { reason: row.key ?? "none" }, names: { reason: name } };
+    case "responsible":
+      return row.key === null ? { patch: { reason: "none" }, names: {} } : { patch: { responsible: row.key }, names: {} };
+    case "reason_item":
+      return row.detail_key
+        ? { patch: { reason: row.key ?? "none", sku: row.detail_key }, names: { reason: name, sku: `${row.detail_key} · ${row.detail_name ?? ""}`.trim() } }
+        : null;
+    case "product":
+      return row.key ? { patch: { sku: row.key }, names: { sku: `${row.key} · ${row.name ?? ""}`.trim() } } : null;
+    case "supplier":
+    case "seller":
+    case "customer":
+    case "warehouse":
+      return row.key ? { patch: { [dimension]: row.key }, names: { [dimension]: name } } : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The lines grouped by one dimension at a time, with the value asked, invoiced
+ * and pending. A row's name applies it as a filter to the whole board.
+ */
+function Breakdowns({
+  title,
+  dimensions,
+  filters,
+  bands,
+  onDrill,
+}: {
+  title: string;
+  dimensions: DimensionLook[];
+  filters: ServiceLevelFilters;
+  bands: Bands;
+  onDrill: (patch: Partial<ServiceLevelFilters>, names: FilterNames) => void;
+}) {
+  const DIMENSIONS = dimensions;
+  const [dimension, setDimension] = useState<Dimension>(dimensions[0].key);
+  // Grouped by what is pending, the sum asked is not the point: those tables open on the pending value.
+  const [sort, setSort] = useState<GroupSort>(dimensions[0].pendingOnly ? "value_pending" : "value");
   const [order, setOrder] = useState<SortOrder>("desc");
   const [page, setPage] = useState(1);
   const look = DIMENSIONS.find((item) => item.key === dimension)!;
   const pendingOnly = look.pendingOnly === true;
-  // Grouped by what is pending, the sum asked is not the point: those tables open on the pending value.
   const query = useBreakdown({ ...filters, dimension, sort, order, page, size: PAGE_SIZE });
   const result = query.data;
   const rows = result?.items ?? [];
-  const panelId = "service-level-breakdown";
+  const panelId = useId();
 
   const choose = (next: Dimension) => {
     setDimension(next);
@@ -228,7 +309,10 @@ function Breakdowns({ filters, bands }: { filters: ServiceLevelFilters; bands: B
   const sortProps = { sort, order, onSort: changeSort, onReset: () => changeSort(pendingOnly ? "value_pending" : "value", "desc") };
 
   return (
-    <Panel title="Desgloses" note={pendingOnly ? "Solo las líneas con pendiente." : undefined}>
+    <Panel
+      title={title}
+      note={`${pendingOnly ? "Solo las líneas con pendiente. " : ""}Un clic en el nombre filtra todo el tablero; el filtro se quita desde su chip, arriba.`}
+    >
       <div role="tablist" aria-label="Agrupar por" className="flex flex-wrap border-b border-border">
         {DIMENSIONS.map((item) => (
           <ViewTab key={item.key} selected={item.key === dimension} onSelect={() => choose(item.key)} controls={panelId}>
@@ -282,12 +366,31 @@ function Breakdowns({ filters, bands }: { filters: ServiceLevelFilters; bands: B
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {rows.map((row, index) => (
-                    <tr key={`${row.key ?? "none"}-${row.detail_key ?? ""}-${index}`} className="hover:bg-primary-subtle">
+                  {rows.map((row, index) => {
+                    const drill = drillOf(row, dimension);
+                    const name = groupName(row, dimension);
+                    return (
+                    <tr
+                      key={`${row.key ?? "none"}-${row.detail_key ?? ""}-${index}`}
+                      className={cn("hover:bg-primary-subtle", drill && "cursor-pointer")}
+                      onClick={drill ? () => onDrill(drill.patch, drill.names) : undefined}
+                    >
                       <td className={td}>
-                        <span className="block truncate" title={row.name ?? undefined}>
-                          {groupName(row, dimension)}
-                        </span>
+                        {drill ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onDrill(drill.patch, drill.names);
+                            }}
+                            title={`Filtrar el tablero por ${name}`}
+                            className="block max-w-full truncate rounded-sm text-left font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {name}
+                          </button>
+                        ) : (
+                          <span className="block truncate">{name}</span>
+                        )}
                         {row.detail_key && (
                           <span className="block truncate text-xs text-text-secondary" title={row.detail_name ?? undefined}>
                             <span className="font-mono">{row.detail_key}</span> {row.detail_name}
@@ -300,7 +403,8 @@ function Breakdowns({ filters, bands }: { filters: ServiceLevelFilters; bands: B
                       <td className={cn(td, "text-right tabular-nums")}>{pendingOnly ? formatCop(row.value_pending) : <LevelBadge level={row.ns_value} bands={bands} />}</td>
                       <td className={cn(td, "text-right tabular-nums")}>{formatPct(row.pending_pct)}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -320,20 +424,19 @@ function Breakdowns({ filters, bands }: { filters: ServiceLevelFilters; bands: B
 }
 
 /** The last ABCD classification, its cuts, the months the next one reads and the Pareto curve. */
-function Classes({ board, canManage }: { board: Dashboard; canManage: boolean }) {
+function Classes({ filters, canManage }: { filters: ServiceLevelFilters; canManage: boolean }) {
   const [kind, setKind] = useState<ParetoKind>("producto");
-  const [co, setCo] = useState("");
   const status = useClassStatus();
-  const pareto = usePareto(kind, kind === "producto" ? co : "");
+  const pareto = usePareto(kind, filters);
   const recompute = useRecomputeClasses();
-  const run = status.data?.run ?? board.classes;
+  const run = status.data?.run ?? pareto.data?.run ?? null;
   const cuts = status.data ? [status.data.cuts.a, status.data.cuts.b, status.data.cuts.c].map((cut) => toNumber(cut) ?? 0) : [];
-  const coOptions = board.by_co.filter((item) => item.co).map((item) => ({ value: item.co!, label: item.name ?? item.co! }));
+  const noun = kind === "producto" ? "productos" : "clientes";
 
   return (
     <Panel
       title="Clasificación ABCD"
-      note="Ordena el valor solicitado de los meses cerrados: los productos dentro de cada C.O. y los clientes por NIT. No cambia con el periodo de arriba."
+      note="La clase sale del valor solicitado de los meses cerrados: los productos dentro de cada C.O. y los clientes por NIT; lo que el cálculo no alcanzó es D. La curva y la tabla cambian con el periodo y los filtros de arriba."
       end={
         canManage && (
           <Button
@@ -363,11 +466,6 @@ function Classes({ board, canManage }: { board: Dashboard; canManage: boolean })
                 Clientes
               </ToggleChip>
             </div>
-            {kind === "producto" && (
-              <div className="w-56">
-                <OptionFilter label="C.O. de la curva" allLabel="Todos los C.O." value={co} options={coOptions} loading={false} onChange={setCo} />
-              </div>
-            )}
           </div>
           {pareto.isPending ? (
             <div className="h-60 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando la curva" />
@@ -377,10 +475,9 @@ function Classes({ board, canManage }: { board: Dashboard; canManage: boolean })
             </p>
           ) : (
             <div className={cn(pareto.isPlaceholderData && "opacity-60")}>
-              <ParetoChart pareto={pareto.data} cuts={cuts} noun={kind === "producto" ? "productos" : "clientes"} />
+              <ParetoChart pareto={pareto.data} cuts={cuts} noun={noun} />
               <p className="text-xs tabular-nums text-text-secondary">
-                {count.format(pareto.data.items)} {kind === "producto" ? "productos" : "clientes"} clasificados. Las líneas punteadas son los
-                cortes de A, B y C.
+                {count.format(pareto.data.items)} {noun} con los filtros. Las líneas punteadas son los cortes de A, B y C.
               </p>
             </div>
           )}
@@ -413,27 +510,31 @@ function Classes({ board, canManage }: { board: Dashboard; canManage: boolean })
               </dd>
             </div>
           )}
-          {run && (
+          {pareto.data && (
             <div>
-              <dt className="text-xs text-text-secondary">Ítems por clase</dt>
-              <dd>
+              <dt className="text-xs text-text-secondary">{noun === "productos" ? "Productos" : "Clientes"} por clase, con los filtros</dt>
+              <dd className={cn(pareto.isPlaceholderData && "opacity-60")}>
                 <table className="mt-1 w-full text-left text-sm">
-                  <caption className="sr-only">Ítems por clase del último cálculo</caption>
+                  <caption className="sr-only">
+                    {noun === "productos" ? "Productos" : "Clientes"} por clase y valor solicitado, con los filtros del tablero
+                  </caption>
                   <thead className="text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                     <tr>
                       <th scope="col" className="py-1">Clase</th>
-                      <th scope="col" className="py-1 text-right">Productos</th>
-                      <th scope="col" className="py-1 text-right">Clientes</th>
+                      <th scope="col" className="py-1 text-right">Ítems</th>
+                      <th scope="col" className="py-1 text-right">Valor</th>
+                      <th scope="col" className="py-1 text-right">%</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {["A", "B", "C", "D"].map((letter) => (
-                      <tr key={letter}>
+                    {pareto.data.classes.map((item) => (
+                      <tr key={item.klass}>
                         <th scope="row" className="py-1 font-normal">
-                          {letter}
+                          {item.klass}
                         </th>
-                        <td className="py-1 text-right tabular-nums">{count.format(run.counts.producto?.[letter] ?? 0)}</td>
-                        <td className="py-1 text-right tabular-nums">{count.format(run.counts.cliente?.[letter] ?? 0)}</td>
+                        <td className="py-1 text-right tabular-nums">{count.format(item.items)}</td>
+                        <td className="py-1 text-right tabular-nums">{formatCompactCop(item.value)}</td>
+                        <td className="py-1 text-right tabular-nums">{formatPct(item.share)}</td>
                       </tr>
                     ))}
                   </tbody>

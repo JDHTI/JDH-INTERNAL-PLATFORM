@@ -10,6 +10,7 @@ import type {
   LinesPage,
   Pareto,
   ParetoKind,
+  ReasonUpload,
   ServiceLevelFilters,
   ServiceLevelLine,
   ServiceLevelOptions,
@@ -34,6 +35,7 @@ function filterQuery(filters: ServiceLevelFilters) {
     responsible: filters.responsible,
     product_class: filters.product_class,
     customer_class: filters.customer_class,
+    sku: filters.sku,
   };
 }
 
@@ -94,9 +96,29 @@ export function getBreakdown(params: BreakdownParams): Promise<BreakdownPage> {
   });
 }
 
-/** The last classification's Pareto curve; it does not take the period. */
-export function getPareto(kind: ParetoKind, co: string): Promise<Pareto> {
-  return apiFetch<Pareto>(`${BASE}/pareto`, { query: { kind, co } });
+/** The Pareto curve of the filter's requested value and its items by class; every filter moves it. */
+export function getPareto(kind: ParetoKind, filters: ServiceLevelFilters): Promise<Pareto> {
+  return apiFetch<Pareto>(`${BASE}/pareto`, { query: { kind, ...filterQuery(filters) } });
+}
+
+/**
+ * Sends the area's workbook of historical reasons. Answers 202 with the
+ * upload «procesando»: reading it takes about a minute, so the caller polls
+ * `getReasonUpload` until it ends.
+ */
+export function uploadReasons(file: File, apply: boolean, overwrite: boolean): Promise<ReasonUpload> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<ReasonUpload>(`${BASE}/reasons/upload`, { method: "POST", body, query: { apply: String(apply), overwrite: String(overwrite) } });
+}
+
+export function getReasonUpload(id: string): Promise<ReasonUpload> {
+  return apiFetch<ReasonUpload>(`${BASE}/reasons/uploads/${encodeURIComponent(id)}`);
+}
+
+/** The last 20 uploads. */
+export function listReasonUploads(): Promise<ReasonUpload[]> {
+  return apiFetch<ReasonUpload[]>(`${BASE}/reasons/uploads`);
 }
 
 export function getClassStatus(): Promise<ClassStatus> {

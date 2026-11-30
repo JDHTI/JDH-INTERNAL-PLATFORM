@@ -78,8 +78,9 @@ export interface ServiceLevelLine {
   note: string | null;
   reason_by: string | null;
   reason_at: string | null;
-  product_class: string | null;
-  customer_class: string | null;
+  /** Never null: an item the last ranking did not reach is D. */
+  product_class: AbcdClass;
+  customer_class: AbcdClass;
 }
 
 export interface LinesPage {
@@ -111,8 +112,10 @@ export interface ServiceLevelFilters {
   /** A reason id, or «none» for the lines without one. */
   reason: string;
   responsible: string;
-  product_class: AbcdClass | "none" | "";
-  customer_class: AbcdClass | "none" | "";
+  product_class: AbcdClass | "";
+  customer_class: AbcdClass | "";
+  /** One exact reference, set from the product rows of the breakdowns. */
+  sku: string;
 }
 
 export interface LineParams extends ServiceLevelFilters {
@@ -200,13 +203,64 @@ export interface BreakdownPage {
 
 export type ParetoKind = "producto" | "cliente";
 
+/** The Pareto curve of the filter's requested value, and its items by class. */
 export interface Pareto {
   kind: ParetoKind;
-  co: string | null;
   items: number;
   /** From (0, 0) to (1, 1): `items` of the items ask for `value` of the value. */
   points: { items: Decimal; value: Decimal }[];
+  /** Always A, B, C and D; `share` is the fraction of the filter's value, null without value. */
+  classes: { klass: AbcdClass; items: number; value: Decimal; share: Decimal | null }[];
   run: ClassRun | null;
+}
+
+export interface UploadIssue {
+  row: number | null;
+  document: string | null;
+  sku: string | null;
+  co: string | null;
+  reason: string | null;
+  problem: string;
+}
+
+/** What a reasons workbook upload did, or would do when simulated. */
+export interface UploadReport {
+  rows: number;
+  with_reason: number;
+  /** Lines that take the reason. */
+  assigned: number;
+  /** Lines that already had it. */
+  unchanged: number;
+  /** Lines with another reason, kept. */
+  kept: number;
+  not_found: number;
+  not_pending: number;
+  unknown_reason: number;
+  conflicts: number;
+  invalid: number;
+  /** "YYYY-MM" → rows of the workbook and how many matched a line. */
+  months: Record<string, { rows: number; matched: number }>;
+  /** Months the platform has not copied from the DWH yet. */
+  months_not_copied: string[];
+  /** Up to 300. */
+  issues: UploadIssue[];
+  issues_total: number;
+}
+
+export type UploadStatus = "procesando" | "terminada" | "fallida";
+
+export interface ReasonUpload {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  apply: boolean;
+  overwrite: boolean;
+  status: UploadStatus;
+  report: UploadReport | null;
+  error: string | null;
+  uploaded_by: string;
+  created_at: string;
+  finished_at: string | null;
 }
 
 export interface ClassStatus {

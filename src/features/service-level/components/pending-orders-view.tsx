@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CloudOff, FileX2, ListChecks, NotebookPen, RefreshCw, Tags } from "lucide-react";
+import { CloudOff, FileX2, ListChecks, NotebookPen, RefreshCw, Tags, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -21,6 +21,7 @@ import type { LineSort, ServiceLevelFilters, ServiceLevelLine, ServiceLevelPermi
 import AssignReasonDialog, { type Assignment } from "./assign-reason-dialog";
 import KpiCards from "./kpi-cards";
 import ReasonsDialog from "./reasons-dialog";
+import ReasonsUploadDialog from "./reasons-upload-dialog";
 import ServiceLevelFilterPanel, { EMPTY_FILTERS, hasFilters } from "./service-level-filters";
 
 const PAGE_SIZE = 50;
@@ -40,6 +41,7 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
   const [page, setPage] = useState(1);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const q = useDebouncedValue(filters.q.trim());
   const query = useLines({ ...filters, q, pending: pendingOnly, sort, order, page, size: PAGE_SIZE });
@@ -103,9 +105,14 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
         }
         end={
           canManage && (
-            <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
-              <Tags aria-hidden="true" /> Motivos
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
+                <Upload aria-hidden="true" /> Cargar motivos
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
+                <Tags aria-hidden="true" /> Motivos
+              </Button>
+            </>
           )
         }
       />
@@ -312,6 +319,7 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
 
       <AssignReasonDialog assignment={assignment} reasons={reasons.data} onClose={() => setAssignment(null)} onDone={clearSelection} />
       <ReasonsDialog open={catalogOpen} onClose={() => setCatalogOpen(false)} />
+      {canManage && <ReasonsUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />}
     </div>
   );
 }
@@ -355,7 +363,7 @@ function ProductCell({ row }: { row: ServiceLevelLine }) {
       </span>
       <span className="flex flex-wrap gap-1">
         {row.warehouse_name && <Tag title={`Bodega ${row.warehouse_code ?? ""}`}>{row.warehouse_name}</Tag>}
-        <Tag title="Clase ABCD de la referencia en su C.O.">{row.product_class ? `Clase ${row.product_class}` : "Sin clase"}</Tag>
+        <Tag title="Clase ABCD de la referencia en su C.O.">Clase {row.product_class}</Tag>
       </span>
     </div>
   );
@@ -371,7 +379,7 @@ function CustomerCell({ row }: { row: ServiceLevelLine }) {
       <span className={secondary} title={row.seller_name ?? undefined}>
         {row.seller_name ?? "Sin vendedor"}
       </span>
-      <Tag title="Clase ABCD del cliente por NIT">{row.customer_class ? `Clase ${row.customer_class}` : "Sin clase"}</Tag>
+      <Tag title="Clase ABCD del cliente por NIT">Clase {row.customer_class}</Tag>
     </div>
   );
 }
