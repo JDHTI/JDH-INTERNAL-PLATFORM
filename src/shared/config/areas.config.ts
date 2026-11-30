@@ -24,6 +24,7 @@ import {
   FolderKanban,
   FolderOpen,
   Gauge,
+  GraduationCap,
   HandCoins,
   Handshake,
   History,
@@ -87,6 +88,9 @@ export const COMMERCIAL_MAP_SEGMENT = "mapa-comercial";
 
 /** The P.04.F.02 action plan matrix. A responsible from another area reaches theirs by /mis-planes-de-accion. */
 export const ACTION_PLANS_SEGMENT = "planes-accion";
+
+/** The area's training routes, followed by its people at /induccion (features/training). */
+export const TRAINING_SEGMENT = "formacion";
 
 /** Platform administration is a TI module, not a third place outside the workspace. */
 export const ADMIN_AREA_SLUG = "ti";
@@ -628,6 +632,16 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
       })),
   },
   { key: "documentos", name: "Gestor documental", category: "Documentación", icon: FolderOpen, available: true, permission: "documentos" },
+  {
+    // On in every area, like the document manager whose files its steps point to.
+    key: "rutas-formacion",
+    segment: TRAINING_SEGMENT,
+    name: "Rutas de formación",
+    category: "Documentación",
+    icon: GraduationCap,
+    available: true,
+    permission: "rutas-formacion",
+  },
 ];
 
 function buildModule({ key, segment, subItems, ...template }: ModuleTemplate, areaSlug: string): ModuleItem {
