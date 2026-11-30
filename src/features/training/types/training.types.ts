@@ -28,7 +28,26 @@ export interface RouteAdmin {
   audience: AreaRef[];
   section_count: number;
   step_count: number;
+  /** People assigned one by one, on top of the audience areas. */
+  assignee_count: number;
   updated_at: string;
+}
+
+/** Someone the route was assigned to directly: they see every section. */
+export interface Assignee {
+  user_id: string;
+  name: string;
+  email: string;
+  /** Email of whoever assigned it. */
+  assigned_by: string;
+  assigned_at: string;
+}
+
+/** A platform user, as the assignee search returns them. */
+export interface TrainingPerson {
+  id: string;
+  display_name: string | null;
+  email: string | null;
 }
 
 export type StepKind = "documento" | "enlace";
@@ -114,8 +133,10 @@ export interface ReportPerson {
   user_id: string;
   name: string;
   email: string;
+  /** Empty when the person only has the route by direct assignment. */
   area_name: string;
   role_name: string | null;
+  assigned_directly: boolean;
   hire_date: string | null;
   completed_steps: number;
   total_steps: number;

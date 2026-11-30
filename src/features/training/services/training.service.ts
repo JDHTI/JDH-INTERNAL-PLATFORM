@@ -1,6 +1,7 @@
 import { apiDownload, apiFetch } from "@/shared/lib/api-client";
 
 import type {
+  Assignee,
   QuizInput,
   RouteAdmin,
   RouteAdminDetail,
@@ -10,6 +11,7 @@ import type {
   StepInput,
   TrainingOptions,
   TrainingPermissions,
+  TrainingPerson,
 } from "../types/training.types";
 
 const base = (area: string) => `/areas/${encodeURIComponent(area)}/training`;
@@ -81,6 +83,24 @@ export function orderSteps(area: string, sectionId: string, ids: string[]): Prom
 /** Replaces the whole quiz; `{ passing_score: null, questions: [] }` removes it. */
 export function saveQuiz(area: string, stepId: string, input: QuizInput): Promise<RouteAdminDetail> {
   return apiFetch<RouteAdminDetail>(`${base(area)}/steps/${stepId}/quiz`, { method: "PUT", body: input });
+}
+
+export function listAssignees(area: string, routeId: string): Promise<Assignee[]> {
+  return apiFetch<Assignee[]>(`${base(area)}/routes/${routeId}/assignees`);
+}
+
+/** Idempotent: assigning someone who already has it is not an error. Answers the whole list. */
+export function addAssignees(area: string, routeId: string, userIds: string[]): Promise<Assignee[]> {
+  return apiFetch<Assignee[]>(`${base(area)}/routes/${routeId}/assignees`, { method: "POST", body: { user_ids: userIds } });
+}
+
+/** Their attendance and attempts stay in the record. */
+export function removeAssignee(area: string, routeId: string, userId: string): Promise<void> {
+  return apiFetch<void>(`${base(area)}/routes/${routeId}/assignees/${userId}`, { method: "DELETE" });
+}
+
+export function searchPeople(area: string, q: string): Promise<TrainingPerson[]> {
+  return apiFetch<TrainingPerson[]>(`${base(area)}/people`, { query: { q } });
 }
 
 export function getReport(area: string, routeId: string): Promise<RouteReport> {

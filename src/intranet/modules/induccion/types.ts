@@ -39,6 +39,8 @@ export interface RutaProgreso {
   titulo: string
   descripcion: string | null
   area: { slug: string; nombre: string }
+  /** Asignada a la persona por quien gestiona la ruta, no por su área: ve todos los tramos. */
+  asignadaDirectamente: boolean
   bloqueada: boolean
   totalPasos: number
   pasosCompletos: number

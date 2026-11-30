@@ -74,7 +74,7 @@ export default function RouteReport({ area, routeId, slug }: { area: string; rou
         <StatePanel icon={Users} title={onlyNew ? "Nadie entró en los últimos 90 días" : "Nadie sigue esta ruta todavía"}>
           {onlyNew
             ? "Quita el filtro para ver a todas las personas de las áreas de la ruta."
-            : "Aparecen aquí las personas asignadas a las áreas de la ruta. TI las asigna en Administración › Áreas y equipos."}
+            : "Aparecen aquí las personas de las áreas de la ruta y las que se asignen en «Personas asignadas»."}
         </StatePanel>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
@@ -102,7 +102,12 @@ export default function RouteReport({ area, routeId, slug }: { area: string; rou
                   <th scope="row" className="sticky left-0 max-w-64 bg-surface px-3 py-2 text-left font-normal">
                     <span className="block truncate font-medium">{person.name}</span>
                     <span className="block truncate text-[13px] text-text-secondary">
-                      {[person.area_name, person.role_name ?? "Sin rol"].join(" · ")}
+                      {[
+                        person.area_name ? `${person.area_name} · ${person.role_name ?? "Sin rol"}` : null,
+                        person.assigned_directly ? "Asignación directa" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                     {person.hire_date && (
                       <span className="block text-[13px] text-text-secondary">Ingreso {formatPlainDay(person.hire_date)}</span>

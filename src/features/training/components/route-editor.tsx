@@ -53,13 +53,14 @@ import {
 } from "../services/training.service";
 import type { RouteAdminDetail, SectionAdmin, StepAdmin } from "../types/training.types";
 import QuizDialog from "./quiz-dialog";
+import RouteAssignees from "./route-assignees";
 import RouteFormDialog from "./route-form-dialog";
 import RouteReport from "./route-report";
 import SectionDialog from "./section-dialog";
 import StepDialog from "./step-dialog";
 import { LoadError } from "./training-screen";
 
-type Tab = "contenido" | "reporte";
+type Tab = "contenido" | "personas" | "reporte";
 
 type Deleting =
   | { kind: "route" }
@@ -200,7 +201,11 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={data.published ? "success" : "neutral"}>{data.published ? "Publicada" : "Borrador"}</Badge>
-        <span className="text-[13px] text-text-secondary">La siguen: {data.audience.map((item) => item.name).join(", ")}</span>
+        <span className="text-[13px] text-text-secondary">
+          La siguen: {data.audience.map((item) => item.name).join(", ")}
+          {data.assignee_count > 0 &&
+            ` y ${data.assignee_count} ${data.assignee_count === 1 ? "persona asignada" : "personas asignadas"}`}
+        </span>
         {canManage && (
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button variant="outline" onClick={() => setEditingRoute(true)} className="max-md:h-11">
@@ -221,6 +226,9 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
           <ViewTab selected={tab === "contenido"} onSelect={() => setTab("contenido")} controls="route-panel">
             Contenido
           </ViewTab>
+          <ViewTab selected={tab === "personas"} onSelect={() => setTab("personas")} controls="route-panel">
+            Personas asignadas{data.assignee_count > 0 ? ` (${data.assignee_count})` : ""}
+          </ViewTab>
           <ViewTab selected={tab === "reporte"} onSelect={() => setTab("reporte")} controls="route-panel">
             Reporte
           </ViewTab>
@@ -230,6 +238,8 @@ export default function RouteEditor({ area, routeId }: { area: string; routeId: 
       <div id="route-panel" role={canManage ? "tabpanel" : undefined}>
         {tab === "reporte" && canManage ? (
           <RouteReport area={area} routeId={routeId} slug={data.slug} />
+        ) : tab === "personas" && canManage ? (
+          <RouteAssignees area={area} routeId={routeId} published={data.published} />
         ) : (
           <div className="space-y-4">
             {data.sections.length === 0 && (
