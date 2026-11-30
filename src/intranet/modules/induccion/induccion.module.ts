@@ -10,9 +10,9 @@ import { defineModule } from "@/intranet/lib/modules"
  */
 export const induccionModule = defineModule({
   id: "induccion",
-  title: "Inducción corporativa",
+  title: "Mi ruta de formación",
   description:
-    "Programa de inducción para nuevos colaboradores: historia, cultura, políticas y primeros pasos en JDH.",
+    "La inducción general y la ruta de tu área según tu cargo, con registro de lectura y evaluación.",
   href: "/induccion",
   icon: GraduationCap,
   nav: { section: "main", order: 40, label: "Inducción" },
