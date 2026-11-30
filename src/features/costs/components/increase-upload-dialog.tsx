@@ -138,6 +138,11 @@ function Uploader({ supplierCode, basePath, onClose }: { supplierCode: string; b
       </div>
 
       <SupportPicker file={support} onChange={chooseSupport} onProblem={setLocalError} disabled={upload.isPending} />
+      {support && report && !report.blocked && report.lines.length === 0 && (
+        <p className="text-[13px] text-text-secondary">
+          El archivo no trae alzas, así que no se crea solicitud y el soporte no se guarda: el soporte va con la solicitud.
+        </p>
+      )}
 
       <Field label="Nota para la revisión" htmlFor={noteId} optional>
         <Textarea id={noteId} value={note} maxLength={500} rows={2} onChange={(event) => setNote(event.target.value)} />
