@@ -4,6 +4,11 @@ Each person follows a training route for their area, ordered by their role in th
 
 - **Learners** see their route at `/induccion` in the general view (`src/intranet/modules/induccion`).
 - **The owner area builds and follows up** in the workspace module «Rutas de formación», at `/[area]/formacion` (`src/features/training`). The API module key is `rutas-formacion`.
+- **Whoever is in charge of training manages every area's routes** in «Gestión de formación», at `/[area]/gestion-formacion`.
+  - It uses the same editor, with the `global` scope in `src/features/training/lib/scope.ts`.
+  - The API module key is `gestion-formacion`. It starts on in TI only, and an admin can switch it on elsewhere, for example in Gestión Humana.
+  - Creating a route there asks for its owner area.
+  - The step's document search goes through the route, so the person in charge needs no access to each area's document manager.
 - **The API owns everything:** routes, attendance, attempts and grading (`app/modules/training` in internal-platform-api). The CMS is not involved.
 
 ## How it fits together
@@ -146,8 +151,16 @@ Validation rules:
 - **`document_id`** must be a document of the owner area. The FK uses `ON DELETE RESTRICT`, so the Documentos module answers 409 when someone tries to delete a document that a route uses.
 - **`url`** is http(s) only.
 
+#### Global management (`gestion-formacion`)
+
+`/training/admin/*` takes the same endpoints as `/areas/{slug}/training/*`, without the owner-area restriction, and answers the same shapes:
+- `read` lets the person see every route and report; `manage` lets them edit and assign.
+- `POST /training/admin/routes` also takes `owner_area_slug`.
+
+Both prefixes have `GET /routes/{id}/documents?q=&page=&size=`. It searches the route owner's repository without the `documentos` permission and answers like `/documents/search`.
+
 ```jsonc
-// RouteAdmin
+// RouteAdmin (also carries "owner_area": { slug, name })
 { "id", "slug", "title", "description", "published", "audience": [{ "slug", "name" }],
   "section_count", "step_count", "assignee_count", "updated_at" }
 // RouteAdminDetail

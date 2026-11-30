@@ -1,10 +1,8 @@
 "use client";
 
 import { useDeferredValue, useId, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { FileText, Loader2, Search } from "lucide-react";
 
-import { searchDocuments } from "@/features/documents/services/documents.service";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { Field, Textarea } from "@/shared/components/ui/field";
@@ -13,9 +11,18 @@ import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
+import { useRouteDocuments } from "../hooks/use-training";
+import type { TrainingScope } from "../lib/scope";
 import type { StepAdmin, StepInput, StepKind } from "../types/training.types";
 
 type PickedDocument = { id: string; name: string; extension: string };
+
+/** Where the document search looks: the route's owner area repository. */
+interface DocumentSource {
+  scope: TrainingScope;
+  routeId: string;
+  ownerArea: string;
+}
 
 /**
  * A step: a document of the area's repository (only a pointer, the file is
@@ -24,14 +31,14 @@ type PickedDocument = { id: string; name: string; extension: string };
 export default function StepDialog({
   open,
   onOpenChange,
-  area,
+  source,
   step,
   onSubmit,
   isPending,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  area: string;
+  source: DocumentSource;
   step: StepAdmin | null;
   onSubmit: (input: StepInput) => Promise<unknown>;
   isPending: boolean;
@@ -41,14 +48,14 @@ export default function StepDialog({
       open={open}
       onOpenChange={(next) => !isPending && onOpenChange(next)}
       title={step ? "Editar paso" : "Nuevo paso"}
-      description="Lo que la persona debe leer en este paso. Primero sube el archivo al Gestor documental del área; aquí solo se enlaza."
+      description="Lo que la persona debe leer en este paso. Primero se sube el archivo al gestor documental del área dueña; aquí solo se enlaza."
       isForm
       wide
     >
       {open && (
         <StepForm
           key={step?.id ?? "new"}
-          area={area}
+          source={source}
           step={step}
           onSubmit={onSubmit}
           onCancel={() => onOpenChange(false)}
@@ -60,13 +67,13 @@ export default function StepDialog({
 }
 
 function StepForm({
-  area,
+  source,
   step,
   onSubmit,
   onCancel,
   isPending,
 }: {
-  area: string;
+  source: DocumentSource;
   step: StepAdmin | null;
   onSubmit: (input: StepInput) => Promise<unknown>;
   onCancel: () => void;
@@ -119,7 +126,7 @@ function StepForm({
         </fieldset>
 
         {kind === "documento" ? (
-          <DocumentPicker area={area} value={document} onChange={setDocument} error={errors.document} />
+          <DocumentPicker source={source} value={document} onChange={setDocument} error={errors.document} />
         ) : (
           <Field label="Enlace" htmlFor={`${id}-url`} error={errors.url} hint="Por ejemplo, un video o una página interna.">
             <Input
@@ -167,12 +174,12 @@ function StepForm({
 
 /** Searches the owner area's repository; the first page of matches is enough to pick one. */
 function DocumentPicker({
-  area,
+  source,
   value,
   onChange,
   error,
 }: {
-  area: string;
+  source: DocumentSource;
   value: PickedDocument | null;
   onChange: (document: PickedDocument) => void;
   error?: string;
@@ -180,11 +187,7 @@ function DocumentPicker({
   const id = useId();
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query.trim());
-  const results = useQuery({
-    queryKey: ["training", area, "document-search", deferred],
-    queryFn: () => searchDocuments({ area, q: deferred || undefined, page: 1, size: 8 }),
-    staleTime: 30_000,
-  });
+  const results = useRouteDocuments(source.scope, source.routeId, source.ownerArea, deferred);
 
   return (
     <div className="space-y-2">
@@ -196,7 +199,7 @@ function DocumentPicker({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Busca por nombre en el Gestor documental del área"
+            placeholder="Busca por nombre en el gestor documental del área dueña"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-search-error` : undefined}
             className="pl-8 max-md:h-11"

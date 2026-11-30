@@ -12,6 +12,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 
 import { useAddAssignees, useAssignees, usePeopleSearch, useRemoveAssignee } from "../hooks/use-training";
 import { formatDay } from "../lib/format";
+import type { TrainingScope } from "../lib/scope";
 import type { Assignee, TrainingPerson } from "../types/training.types";
 import { LoadError } from "./training-screen";
 
@@ -20,13 +21,21 @@ import { LoadError } from "./training-screen";
  * from another area who also needs it, or a QA user. They see every section,
  * since they have no role in the route's areas to filter by.
  */
-export default function RouteAssignees({ area, routeId, published }: { area: string; routeId: string; published: boolean }) {
+export default function RouteAssignees({
+  scope,
+  routeId,
+  published,
+}: {
+  scope: TrainingScope;
+  routeId: string;
+  published: boolean;
+}) {
   const id = useId();
-  const assignees = useAssignees(area, routeId);
-  const add = useAddAssignees(area, routeId);
-  const remove = useRemoveAssignee(area, routeId);
+  const assignees = useAssignees(scope, routeId);
+  const add = useAddAssignees(scope, routeId);
+  const remove = useRemoveAssignee(scope, routeId);
   const search = usePersonSearchState();
-  const people = usePeopleSearch(area, search.q, search.enabled);
+  const people = usePeopleSearch(scope, search.q, search.enabled);
   const [removing, setRemoving] = useState<Assignee | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 

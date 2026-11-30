@@ -24,6 +24,8 @@ export interface RouteAdmin {
   slug: string;
   title: string;
   description: string | null;
+  /** The area that edits it and whose repository its steps point to. */
+  owner_area: AreaRef;
   published: boolean;
   audience: AreaRef[];
   section_count: number;
@@ -98,6 +100,11 @@ export interface RouteInput {
   title: string;
   description: string | null;
   audience_area_slugs: string[];
+}
+
+/** Only the global scope picks the owner; inside an area it is that area. */
+export interface NewRouteInput extends RouteInput {
+  owner_area_slug: string;
 }
 
 export interface SectionInput {

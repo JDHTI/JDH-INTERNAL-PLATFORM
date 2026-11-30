@@ -5,21 +5,25 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
+import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Field, Textarea } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
 
-import type { RouteAdmin, RouteInput, TrainingOptions } from "../types/training.types";
+import type { TrainingScope } from "../lib/scope";
+import type { NewRouteInput, RouteAdmin, TrainingOptions } from "../types/training.types";
 
 /**
  * The route's name, what it is for, and which areas follow it. The owner area
- * is always in the audience: the API adds it, so its chip cannot be pressed.
+ * is always in the audience (the API adds it), so its chip cannot be pressed.
+ * Inside an area the owner is that area; «Gestión de formación» picks it when
+ * creating, and it never changes afterwards.
  */
 export default function RouteFormDialog({
   open,
   onOpenChange,
-  area,
+  scope,
   route,
   options,
   onSubmit,
@@ -27,10 +31,10 @@ export default function RouteFormDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  area: string;
+  scope: TrainingScope;
   route: RouteAdmin | null;
   options: TrainingOptions | undefined;
-  onSubmit: (input: RouteInput) => Promise<unknown>;
+  onSubmit: (input: NewRouteInput) => Promise<unknown>;
   isPending: boolean;
 }) {
   return (
@@ -38,13 +42,13 @@ export default function RouteFormDialog({
       open={open}
       onOpenChange={(next) => !isPending && onOpenChange(next)}
       title={route ? "Datos de la ruta" : "Nueva ruta"}
-      description="La ruta la siguen las personas de las áreas elegidas. Qué tramo ve cada una depende de su rol en el área."
+      description="La ruta la siguen las personas de las áreas elegidas, según su rol, y las que se le asignen directamente."
       isForm
     >
       {open && (
         <RouteForm
           key={route?.id ?? "new"}
-          area={area}
+          scope={scope}
           route={route}
           options={options}
           onSubmit={onSubmit}
@@ -56,30 +60,37 @@ export default function RouteFormDialog({
   );
 }
 
+function initialOwner(scope: TrainingScope, route: RouteAdmin | null): string {
+  if (route) return route.owner_area?.slug ?? "";
+  return scope.kind === "area" ? scope.area : "";
+}
+
 function RouteForm({
-  area,
+  scope,
   route,
   options,
   onSubmit,
   onCancel,
   isPending,
 }: {
-  area: string;
+  scope: TrainingScope;
   route: RouteAdmin | null;
   options: TrainingOptions | undefined;
-  onSubmit: (input: RouteInput) => Promise<unknown>;
+  onSubmit: (input: NewRouteInput) => Promise<unknown>;
   onCancel: () => void;
   isPending: boolean;
 }) {
   const id = useId();
+  const picksOwner = scope.kind === "global" && route === null;
+  const [owner, setOwner] = useState(() => initialOwner(scope, route));
   const [title, setTitle] = useState(route?.title ?? "");
   const [description, setDescription] = useState(route?.description ?? "");
-  const [audience, setAudience] = useState<string[]>(() => {
-    const slugs = route?.audience.map((item) => item.slug) ?? [];
-    return slugs.includes(area) ? slugs : [area, ...slugs];
-  });
-  const [titleError, setTitleError] = useState<string | null>(null);
+  const [audience, setAudience] = useState<string[]>(() => route?.audience.map((item) => item.slug) ?? []);
+  const [errors, setErrors] = useState<{ title?: string; owner?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  // The owner always follows its own route.
+  const withOwner = owner && !audience.includes(owner) ? [owner, ...audience] : audience;
 
   const toggle = (slug: string) =>
     setAudience((current) => (current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug]));
@@ -87,13 +98,18 @@ function RouteForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
-    if (!title.trim()) {
-      setTitleError("Escribe el nombre de la ruta.");
-      return;
-    }
-    setTitleError(null);
+    const found: typeof errors = {};
+    if (!title.trim()) found.title = "Escribe el nombre de la ruta.";
+    if (picksOwner && !owner) found.owner = "Elige el área dueña.";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
     try {
-      await onSubmit({ title: title.trim(), description: description.trim() || null, audience_area_slugs: audience });
+      await onSubmit({
+        owner_area_slug: owner,
+        title: title.trim(),
+        description: description.trim() || null,
+        audience_area_slugs: withOwner,
+      });
     } catch (failure) {
       setFormError(errorMessage(failure as Error));
     }
@@ -102,14 +118,32 @@ function RouteForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       <fieldset disabled={isPending} className="min-w-0 space-y-4">
-        <Field label="Nombre" htmlFor={`${id}-title`} error={titleError}>
+        {picksOwner && (
+          <Field
+            label="Área dueña"
+            htmlFor={`${id}-owner`}
+            error={errors.owner}
+            hint="La que la edita. Los pasos enlazan documentos de su gestor documental."
+          >
+            <Dropdown
+              id={`${id}-owner`}
+              options={(options?.areas ?? []).map((area) => ({ value: area.slug, label: area.name }))}
+              value={owner}
+              onValueChange={setOwner}
+              placeholder={options ? "Elige un área" : "Cargando las áreas…"}
+              searchable
+              searchPlaceholder="Buscar área"
+            />
+          </Field>
+        )}
+        <Field label="Nombre" htmlFor={`${id}-title`} error={errors.title}>
           <Input
             id={`${id}-title`}
             value={title}
             maxLength={150}
             onChange={(event) => setTitle(event.target.value)}
-            aria-invalid={titleError ? true : undefined}
-            aria-describedby={titleError ? `${id}-title-error` : undefined}
+            aria-invalid={errors.title ? true : undefined}
+            aria-describedby={errors.title ? `${id}-title-error` : undefined}
             className="max-md:h-11"
           />
         </Field>
@@ -130,10 +164,10 @@ function RouteForm({
               {options.areas.map((option) => (
                 <ToggleChip
                   key={option.slug}
-                  active={audience.includes(option.slug)}
+                  active={withOwner.includes(option.slug)}
                   onClick={() => toggle(option.slug)}
-                  disabled={option.slug === area}
-                  title={option.slug === area ? "El área dueña siempre sigue su ruta." : undefined}
+                  disabled={option.slug === owner}
+                  title={option.slug === owner ? "El área dueña siempre sigue su ruta." : undefined}
                 >
                   {option.name}
                 </ToggleChip>
@@ -142,9 +176,7 @@ function RouteForm({
           ) : (
             <p className="text-[13px] text-text-secondary">Cargando las áreas…</p>
           )}
-          <p className="text-[13px] text-text-secondary">
-            Quitar un área le quita sus roles a todos los tramos.
-          </p>
+          <p className="text-[13px] text-text-secondary">Quitar un área le quita sus roles a todos los tramos.</p>
         </fieldset>
       </fieldset>
 

@@ -11,6 +11,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 
 import { useReport } from "../hooks/use-training";
 import { daysSince, formatDay, formatPlainDay } from "../lib/format";
+import type { TrainingScope } from "../lib/scope";
 import { downloadReport } from "../services/training.service";
 import type { ReportCell } from "../types/training.types";
 import { LoadError } from "./training-screen";
@@ -32,8 +33,8 @@ function cellText(cell: ReportCell, hasQuiz: boolean): string {
  * reading they confirmed and their evaluation, step by step. The CSV carries
  * every attempt; the table shows the best one.
  */
-export default function RouteReport({ area, routeId, slug }: { area: string; routeId: string; slug: string }) {
-  const report = useReport(area, routeId);
+export default function RouteReport({ scope, routeId, slug }: { scope: TrainingScope; routeId: string; slug: string }) {
+  const report = useReport(scope, routeId);
   const [onlyNew, setOnlyNew] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -50,7 +51,7 @@ export default function RouteReport({ area, routeId, slug }: { area: string; rou
   const download = async () => {
     setDownloading(true);
     try {
-      await downloadReport(area, routeId, slug);
+      await downloadReport(scope, routeId, slug);
     } catch (failure) {
       toast.error(errorMessage(failure as Error));
     } finally {
