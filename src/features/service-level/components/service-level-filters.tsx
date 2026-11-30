@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import FilterPanel from "@/shared/components/filter-panel";
 import OptionFilter from "@/shared/components/option-filter";
@@ -29,7 +29,26 @@ export const EMPTY_FILTERS: ServiceLevelFilters = {
   responsible: "",
   product_class: "",
   customer_class: "",
+  sku: "",
 };
+
+/** What each filter is called in its chip. */
+const FILTER_LABELS: Record<Exclude<keyof ServiceLevelFilters, "since" | "until">, string> = {
+  q: "Búsqueda",
+  co: "C.O.",
+  warehouse: "Bodega",
+  supplier: "Proveedor",
+  seller: "Vendedor",
+  customer: "Cliente",
+  reason: "Motivo",
+  responsible: "Responsable",
+  product_class: "Clase de producto",
+  customer_class: "Clase de cliente",
+  sku: "Referencia",
+};
+
+/** Names for filters set from a table row, whose dropdown may not list the value (a customer, a reference). */
+export type FilterNames = Partial<Record<keyof ServiceLevelFilters, string>>;
 
 const CUSTOMER_FILTER: BasePickerConfig = { ...CUSTOMER_PICKER, placeholder: "Cliente: nombre o NIT" };
 
@@ -45,11 +64,14 @@ export function hasFilters(filters: ServiceLevelFilters): boolean {
  * The filters both views share. The period is the order date, the current
  * month until someone picks another; the C.O., warehouse, supplier and seller
  * dropdowns list the period's own, and changing the period starts them over.
+ * Every filter in use is also a chip that takes it off, including the
+ * reference, which only a table row sets.
  */
 export default function ServiceLevelFilterPanel({
   filters,
   onChange,
   period,
+  names = {},
   chips,
   end,
 }: {
@@ -57,6 +79,7 @@ export default function ServiceLevelFilterPanel({
   onChange: (next: ServiceLevelFilters) => void;
   /** The period the API answered, shown while no other is picked. */
   period: { since: string; until: string } | null;
+  names?: FilterNames;
   chips?: React.ReactNode;
   end?: React.ReactNode;
 }) {
@@ -77,6 +100,30 @@ export default function ServiceLevelFilterPanel({
     () => (options.data?.responsibles ?? []).map((name) => ({ value: name, label: name })),
     [options.data]
   );
+
+  const valueName = (key: keyof typeof FILTER_LABELS, value: string): string => {
+    const named = (items: Choice[] | undefined) => items?.find((item) => item.code === value)?.name;
+    switch (key) {
+      case "co":
+        return named(options.data?.cos) ?? names.co ?? value;
+      case "warehouse":
+        return named(options.data?.warehouses) ?? names.warehouse ?? value;
+      case "supplier":
+        return named(options.data?.suppliers) ?? names.supplier ?? value;
+      case "seller":
+        return named(options.data?.sellers) ?? names.seller ?? value;
+      case "customer":
+        return (customer?.value === value ? customer.label : null) ?? names.customer ?? value;
+      case "reason":
+        return value === "none" ? "Sin motivo" : (reasons.data?.find((reason) => reason.id === value)?.name ?? names.reason ?? value);
+      case "sku":
+        return names.sku ?? value;
+      default:
+        return value;
+    }
+  };
+  // The search already shows in its own box.
+  const active = (Object.keys(FILTER_LABELS) as (keyof typeof FILTER_LABELS)[]).filter((key) => key !== "q" && filters[key] !== "");
 
   return (
     <FilterPanel
@@ -184,7 +231,34 @@ export default function ServiceLevelFilterPanel({
           />
         </>
       }
-      chips={chips}
+      chips={
+        (chips || active.length > 0) && (
+          <>
+            {chips}
+            {active.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5" aria-label="Filtros aplicados">
+                {active.map((key) => {
+                  const text = `${FILTER_LABELS[key]}: ${valueName(key, filters[key])}`;
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        onClick={() => set({ [key]: "" })}
+                        aria-label={`Quitar el filtro ${text}`}
+                        title={text}
+                        className="inline-flex h-7 max-w-72 items-center gap-1 rounded-full border border-border-control bg-canvas-subtle pl-2.5 pr-1.5 text-xs hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:h-11"
+                      >
+                        <span className="truncate">{text}</span>
+                        <X className="size-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )
+      }
       end={
         <>
           {end}

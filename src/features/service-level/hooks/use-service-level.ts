@@ -10,14 +10,17 @@ import {
   getClassStatus,
   getDashboard,
   getPareto,
+  getReasonUpload,
   getServiceLevelOptions,
   getServiceLevelPermissions,
   listLines,
+  listReasonUploads,
   listReasons,
   recomputeClasses,
   setLineReason,
   setLinesReason,
   updateReason,
+  uploadReasons,
 } from "../services/service-level.service";
 import type { BreakdownParams, LineParams, ParetoKind, ServiceLevelFilters, ServiceLevelReason } from "../types/service-level.types";
 
@@ -26,6 +29,8 @@ const keys = {
   permissions: () => [...keys.all, "permissions"] as const,
   reasons: () => [...keys.all, "reasons"] as const,
   data: () => [...keys.all, "data"] as const,
+  // Outside `data`: refreshing the data after an upload must not refetch the uploads.
+  uploads: () => [...keys.all, "uploads"] as const,
 };
 
 const retryTransient = (count: number, error: Error) =>
@@ -114,10 +119,10 @@ export function useBreakdown(params: BreakdownParams) {
   });
 }
 
-export function usePareto(kind: ParetoKind, co: string) {
+export function usePareto(kind: ParetoKind, filters: ServiceLevelFilters) {
   return useQuery({
-    queryKey: [...keys.data(), "pareto", kind, co] as const,
-    queryFn: () => getPareto(kind, co),
+    queryKey: [...keys.data(), "pareto", kind, filters] as const,
+    queryFn: () => getPareto(kind, filters),
     retry: retryTransient,
     placeholderData: keepPreviousData,
   });
@@ -135,6 +140,56 @@ export function useClassStatus() {
 export function useRecomputeClasses() {
   const invalidate = useInvalidateData();
   return useMutation({ mutationFn: recomputeClasses, onSuccess: invalidate });
+}
+
+export const MAX_FOLLOW_MS = 10 * 60_000;
+
+/** Applied uploads whose finish already refreshed the data, so a refetch of a finished one does not do it again. */
+const refreshedUploads = new Set<string>();
+
+/** Sending the workbook answers at once with the upload «procesando»; `useReasonUpload` follows it. */
+export function useUploadReasons() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, apply, overwrite }: { file: File; apply: boolean; overwrite: boolean }) => uploadReasons(file, apply, overwrite),
+    onSuccess: (upload) => {
+      client.setQueryData([...keys.uploads(), upload.id], upload);
+      return client.invalidateQueries({ queryKey: keys.uploads(), exact: true });
+    },
+  });
+}
+
+/**
+ * One upload, polled every 4 s while the server reads it, for up to ten minutes. When an applied one
+ * ends, the lines, the board, the breakdowns and the Pareto read again.
+ */
+export function useReasonUpload(id: string | null) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: [...keys.uploads(), id ?? ""] as const,
+    queryFn: async () => {
+      const upload = await getReasonUpload(id!);
+      if (upload.status !== "procesando") {
+        void client.invalidateQueries({ queryKey: keys.uploads(), exact: true });
+        if (upload.status === "terminada" && upload.apply && !refreshedUploads.has(upload.id)) {
+          refreshedUploads.add(upload.id);
+          void client.invalidateQueries({ queryKey: keys.data() });
+        }
+      }
+      return upload;
+    },
+    enabled: id !== null,
+    // The real workbook takes about two minutes; after ten the dialog stops asking and says where to look.
+    refetchInterval: (query) => {
+      const upload = query.state.data;
+      return upload?.status === "procesando" && Date.now() - Date.parse(upload.created_at) < MAX_FOLLOW_MS ? 4000 : false;
+    },
+    retry: retryTransient,
+  });
+}
+
+export function useReasonUploads(enabled: boolean) {
+  return useQuery({ queryKey: keys.uploads(), queryFn: listReasonUploads, enabled, retry: retryTransient });
 }
 
 /** A renamed reason shows in the lines too, so both the catalog and the data read again. */

@@ -25,8 +25,13 @@ Código: `src/features/service-level/`. Cada página llama a `requireModule` y m
 - **Cliente:** el buscador de `/commercial/customers`; manda el NIT.
 - **Motivo:** incluye «Sin motivo» (`reason=none`).
 - **Responsable:** sale de `responsibles` de `/options`.
-- **Clases:** clase del producto y del cliente (A–D o «Sin clase»).
+- **Clases:** clase del producto y del cliente, A a D. Lo que el ranking no alcanzó es D, así que
+  no hay «sin clase».
 - **Búsqueda:** referencia, descripción o documento.
+- **Referencia exacta** (`sku`): no tiene campo; la pone un clic en una fila de producto o de motivo
+  por ítem.
+- **Chips:** cada filtro en uso, salvo la búsqueda, es un chip que lo quita. Los valores puestos
+  desde una tabla llevan el nombre de la fila.
 
 ## Pendientes de pedidos
 
@@ -56,6 +61,19 @@ Solo con `can_manage`:
 - **Catálogo** («Motivos»): crear con responsable, renombrar, cambiar responsable y activar o
   desactivar (`POST /reasons` y `PATCH /reasons/{id}`). Los motivos no se borran. El responsable
   sugiere los que ya existen.
+- **«Cargar motivos»** (`ReasonsUploadDialog`): el libro del área con los motivos históricos
+  (`PEDIDOS 10-2026.xlsx`, unas 190.000 filas).
+  - Interruptor Simular / Aplicar (Simular por defecto) y «Reemplazar motivos ya asignados»
+    (`overwrite`).
+  - `POST /reasons/upload` responde 202 con la carga «procesando». El diálogo consulta
+    `GET /reasons/uploads/{id}` cada 4 s, hasta 10 minutos (el libro de un mes tarda unos 2), y dice
+    cuánto lleva.
+  - El reporte muestra cuántas líneas toman el motivo, ya lo tenían o conservan otro, los que no se
+    aplicaron por causa, una tabla por mes y las filas con problema.
+  - Los meses que la plataforma aún no copia del DWH salen en un aviso: el proceso diario los copiará y
+    se puede volver a cargar.
+  - Una carga aplicada que termina vuelve a leer las líneas, el tablero, los desgloses y el Pareto.
+  - Las últimas 20 cargas (`GET /reasons/uploads`) se listan abajo y «Ver» abre su reporte.
 
 ## Tablero
 
@@ -69,21 +87,28 @@ Solo con `can_manage`:
 - **Valor pendiente por responsable:** barras horizontales ordenadas, con el valor y su participación.
   El brief pedía una dona, pero con más de cuatro o cinco responsables el ranking se lee mejor y no
   hace falta una paleta categórica nueva en DESIGN.md.
-- **Desgloses:** una pestaña por dimensión (`GET /dashboard/breakdown`), con paginación de 20.
-  - Proveedor, vendedor, cliente, bodega y las clases muestran solicitado, facturado, NS Valor (badge
-    con la banda) y % pendiente.
-  - Responsable, motivo, productos con pendiente y motivo por ítem cuentan solo lo pendiente:
-    solicitado, cantidad pendiente, valor pendiente y % pendiente.
+- **Desgloses** (`GET /dashboard/breakdown`), en dos tablas con pestañas y paginación de 20:
+  - Arriba: clase de producto, clase de cliente, motivo, responsable y motivo por ítem.
+  - Abajo: proveedor, vendedor, cliente, bodega y productos con pendiente.
+  - Las dimensiones generales muestran solicitado, facturado, NS Valor (badge con la banda) y %
+    pendiente. Responsable, motivo, productos y motivo por ítem cuentan solo lo pendiente: solicitado,
+    cantidad pendiente, valor pendiente y % pendiente.
+  - **Un clic en una fila filtra todo el tablero** (KPIs, gráficos, Pareto y las dos tablas):
+    - una clase pone `product_class` o `customer_class`;
+    - un motivo pone `reason`, y «Sin motivo» pone `reason=none`;
+    - un responsable pone `responsible`; «Sin motivo» pone `reason=none`;
+    - un motivo por ítem pone `reason` y `sku`;
+    - proveedor, vendedor, cliente y bodega usan su código, y un producto pone `sku`.
 - **Clasificación ABCD:**
-  - La curva de Pareto (`GET /pareto`) se ve por productos (por C.O. o todos) o por clientes.
-  - Al lado: el último cálculo, la ventana del próximo, los cortes y los ítems por clase.
+  - La curva de Pareto (`GET /pareto`) se ve por productos o por clientes y toma todos los filtros,
+    periodo incluido. El C.O. sale del filtro común; la curva ya no tiene uno propio.
+  - Al lado: el último cálculo (`GET /classes`), la ventana del próximo, los cortes y una tabla con
+    ítems, valor y % de cada clase (`pareto.classes`), que cambia con los filtros.
   - «Recalcular» (`POST /classes/recompute`) aparece con `can_manage`.
-  - No toma el periodo de los filtros.
 
 Mientras el job no haya copiado nada, el API responde vacío con `as_of` en null, y las dos vistas
 dicen que todavía no hay pedidos copiados. Un filtro sin resultados también trae los niveles en
 null, pero con `as_of`. Ahí la vista dice que nada coincide y ofrece limpiar los filtros.
 
 En los desgloses, las líneas pendientes sin motivo llegan con `key` en null y el «SIN MOTIVO» del
-API; se muestran como «Sin motivo». Un ítem sin clase ABCD llega con `key` y `name` en null y se
-muestra como «Sin clasificar».
+API; se muestran como «Sin motivo».
