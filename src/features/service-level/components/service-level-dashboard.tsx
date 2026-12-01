@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CloudOff, FileX2, RefreshCw } from "lucide-react";
+import { CloudOff, FileX2, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -33,6 +33,7 @@ import type {
 } from "../types/service-level.types";
 import { CoLevels, DailyLevels, ParetoChart, ResponsibleBars } from "./charts";
 import KpiCards from "./kpi-cards";
+import ReasonsUploadDialog from "./reasons-upload-dialog";
 import ServiceLevelFilterPanel, { EMPTY_FILTERS, hasFilters, type FilterNames } from "./service-level-filters";
 
 const count = new Intl.NumberFormat("es-CO");
@@ -45,7 +46,8 @@ const count = new Intl.NumberFormat("es-CO");
 export default function ServiceLevelDashboard({ permissions }: { permissions: ServiceLevelPermissions }) {
   const [filters, setFilters] = useState<ServiceLevelFilters>(EMPTY_FILTERS);
   const [names, setNames] = useState<FilterNames>({});
-  const q = useDebouncedValue(filters.q.trim());
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const q =useDebouncedValue(filters.q.trim());
   const applied = { ...filters, q };
   const query = useDashboard(applied);
   const board = query.data;
@@ -57,7 +59,21 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
 
   return (
     <div className="space-y-4">
-      <ServiceLevelFilterPanel filters={filters} onChange={setFilters} names={names} period={board ? { since: board.since, until: board.until } : null} />
+      <ServiceLevelFilterPanel
+        filters={filters}
+        onChange={setFilters}
+        names={names}
+        period={board ? { since: board.since, until: board.until } : null}
+        end={
+          // The historical reasons are loaded from the board too: it is where the area looks first.
+          permissions.can_manage && (
+            <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
+              <Upload aria-hidden="true" /> Cargar motivos
+            </Button>
+          )
+        }
+      />
+      {permissions.can_manage && <ReasonsUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />}
 
       {!board && !query.isError ? (
         <div className="h-96 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando el tablero" />

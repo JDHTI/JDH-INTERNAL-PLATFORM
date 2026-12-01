@@ -61,7 +61,8 @@ Solo con `can_manage`:
 - **Catálogo** («Motivos»): crear con responsable, renombrar, cambiar responsable y activar o
   desactivar (`POST /reasons` y `PATCH /reasons/{id}`). Los motivos no se borran. El responsable
   sugiere los que ya existen.
-- **«Cargar motivos»** (`ReasonsUploadDialog`): el libro del área con los motivos históricos
+- **«Cargar motivos»** (`ReasonsUploadDialog`, también en el panel de filtros del tablero, con el
+  mismo `can_manage`): el libro del área con los motivos históricos
   (`PEDIDOS 10-2026.xlsx`, unas 190.000 filas).
   - Interruptor Simular / Aplicar (Simular por defecto) y «Reemplazar motivos ya asignados»
     (`overwrite`).
