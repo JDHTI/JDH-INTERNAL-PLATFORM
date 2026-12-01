@@ -9,9 +9,12 @@ import type {
   NoticeSelection,
   RequestStatus,
   SupplierItem,
+  SupplierNoveltyFilters,
+  SupplierNoveltyPage,
 } from "../types/increase-requests.types";
 
-const REQUESTS = "/costs/increase-requests";
+const COSTS = "/costs";
+const REQUESTS = `${COSTS}/increase-requests`;
 const requestPath = (id: string) => `${REQUESTS}/${encodeURIComponent(id)}`;
 
 /** The supplier's active products with their old cost, for the manual form. */
@@ -76,18 +79,44 @@ export function downloadRequestFile(id: string, fallbackName: string): Promise<v
 }
 
 /**
- * «Comunicado Alza de precios proveedor»: one row per approved line SIESA
- * already has. `skipped` counts the lines left out because SIESA does not have
- * them yet; 422 when none is in SIESA.
+ * The increase notice: every approved line, loaded in SIESA or not
+ * (`X-Notice-Pending` counts the ones still pending), then the supplier
+ * novelties of the picked requests (`X-Notice-Novelties`). 422 only when there
+ * is nothing to tell.
  */
-export async function generateNotice(selection: NoticeSelection): Promise<{ blob: Blob; filename: string | null; rows: number; skipped: number }> {
+export async function generateNotice(
+  selection: NoticeSelection
+): Promise<{ blob: Blob; filename: string | null; rows: number; pending: number; novelties: number }> {
   const { blob, filename, headers } = await apiBlob(`${REQUESTS}/notice`, undefined, { body: selection });
   return {
     blob,
     filename,
     rows: Number(headers.get("X-Notice-Rows") ?? 0),
-    skipped: Number(headers.get("X-Notice-Skipped") ?? 0),
+    pending: Number(headers.get("X-Notice-Pending") ?? 0),
+    novelties: Number(headers.get("X-Notice-Novelties") ?? 0),
   };
+}
+
+export function listSupplierNovelties(params: SupplierNoveltyFilters & { page: number; size: number }): Promise<SupplierNoveltyPage> {
+  return apiFetch<SupplierNoveltyPage>(`${COSTS}/supplier-novelties`, {
+    query: {
+      supplier: params.supplier,
+      kind: params.kind,
+      observation: params.observation,
+      q: params.q,
+      since: params.since,
+      until: params.until,
+      page: params.page,
+      size: params.size,
+    },
+  });
+}
+
+/** «Comunicado novedades proveedor»: the picked novelties, or without ids every one of the filters. */
+export async function generateNoveltyNotice(selection: { ids: string[] } | SupplierNoveltyFilters): Promise<{ blob: Blob; filename: string | null }> {
+  const body = "ids" in selection ? selection : Object.fromEntries(Object.entries(selection).map(([key, value]) => [key, value || null]));
+  const { blob, filename } = await apiBlob(`${COSTS}/supplier-novelties/notice`, undefined, { body });
+  return { blob, filename };
 }
 
 /** The support's file; `inline` serves it to show in the browser. */

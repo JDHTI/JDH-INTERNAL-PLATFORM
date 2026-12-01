@@ -29,8 +29,19 @@ export const NOVELTY_STATUS: Record<NoveltyStatus, { label: string; tone: BadgeT
   anulada: { label: "Anulada", tone: "neutral", help: "El documento se anuló en SIESA; vuelve si la línea reaparece." },
 };
 
-/** The supplier search in a filter row, where the placeholder stands in for the hidden label. */
-export const SUPPLIER_FILTER: BasePickerConfig = { ...SUPPLIER_PICKER, placeholder: "Proveedor: nombre o código" };
+/** A NIT as people type it: 890928577, 890.928.577-1. */
+const NIT_TEXT = /^\d[\d.\s]{5,}(-\d)?$/;
+
+/**
+ * The supplier search in a filter row, where the placeholder stands in for the
+ * hidden label. A typed NIT is offered as is: the entries and the novelties take
+ * the NIT that invoiced as well as the commercial supplier's code.
+ */
+export const SUPPLIER_FILTER: BasePickerConfig = {
+  ...SUPPLIER_PICKER,
+  placeholder: "Proveedor: nombre, código o NIT",
+  typedOption: (text) => (NIT_TEXT.test(text) ? { value: text, label: `NIT ${text}`, hint: "El NIT que facturó" } : null),
+};
 
 /** A request in review asks for work; a rejected one is closed and says why. */
 export const REQUEST_STATUS: Record<RequestStatus, { label: string; tone: BadgeTone }> = {

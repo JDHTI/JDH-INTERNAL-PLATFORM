@@ -13,14 +13,16 @@ import {
   putRequestSupport,
   downloadTemplate,
   generateNotice,
+  generateNoveltyNotice,
   getIncreaseRequest,
   listIncreaseRequests,
   listSupplierItems,
+  listSupplierNovelties,
   rejectIncreaseRequest,
   updateRequestLine,
   uploadIncreaseWorkbook,
 } from "../services/increase-requests.service";
-import type { LineInput, LinePatch, NoticeSelection, RequestStatus } from "../types/increase-requests.types";
+import type { LineInput, LinePatch, NoticeSelection, RequestStatus, SupplierNoveltyFilters } from "../types/increase-requests.types";
 import { costKeys } from "./use-costs";
 
 export const requestKeys = {
@@ -67,7 +69,25 @@ export function useGenerateNotice() {
     mutationFn: async (selection: NoticeSelection) => {
       const notice = await generateNotice(selection);
       saveBlob(notice.blob, notice.filename ?? "Comunicado Alza de precios proveedor.xlsx");
-      return { rows: notice.rows, skipped: notice.skipped };
+      return { rows: notice.rows, pending: notice.pending, novelties: notice.novelties };
+    },
+  });
+}
+
+export function useSupplierNovelties(params: SupplierNoveltyFilters & { page: number; size: number }) {
+  return useQuery({
+    queryKey: [...requestKeys.all, "supplier-novelties", params] as const,
+    queryFn: () => listSupplierNovelties(params),
+    retry: retryTransient,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useGenerateNoveltyNotice() {
+  return useMutation({
+    mutationFn: async (selection: { ids: string[] } | SupplierNoveltyFilters) => {
+      const notice = await generateNoveltyNotice(selection);
+      saveBlob(notice.blob, notice.filename ?? "Comunicado novedades proveedor.xlsx");
     },
   });
 }

@@ -32,6 +32,12 @@ export interface BasePickerConfig {
   emptyText?: string;
   /** One option per distinct value: the masters repeat a NIT once per branch. */
   toOption: (row: Row) => AutocompleteOption;
+  /**
+   * An option made from the typed text itself, listed first, for a filter that
+   * takes a value the endpoint does not list (the NIT that invoiced). Null when
+   * the text is not one.
+   */
+  typedOption?: (text: string) => AutocompleteOption | null;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -110,6 +116,8 @@ export default function BasePicker({
   const options = (suggestions.data?.pages.flatMap(page => page.items) ?? []).map(config.toOption)
     .filter(option => option.value !== "" && !seen.has(option.value) && seen.add(option.value));
   const currentInput = enabled && input.trim() === q;
+  const typed = selected === null ? (config.typedOption?.(input.trim()) ?? null) : null;
+  const shown = [...(typed ? [typed] : []), ...(currentInput ? options.filter((option) => option.value !== typed?.value) : [])];
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -139,9 +147,9 @@ export default function BasePicker({
           id={id}
           value={input}
           onValueChange={setInput}
-          options={currentInput ? options : []}
+          options={shown}
           isLoading={enabled && suggestions.isFetching}
-          emptyText={currentInput && suggestions.isSuccess ? (config.emptyText ?? "Sin coincidencias. Prueba con el NIT o menos palabras del nombre.") : undefined}
+          emptyText={currentInput && suggestions.isSuccess && !typed ? (config.emptyText ?? "Sin coincidencias. Prueba con el NIT o menos palabras del nombre.") : undefined}
           onSelect={(option) => {
             setInput("");
             onSelect(option);

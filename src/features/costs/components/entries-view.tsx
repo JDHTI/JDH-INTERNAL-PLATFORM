@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CloudOff, FileX2, RefreshCw, Search } from "lucide-react";
+import { CloudOff, FileX2, ListChecks, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import FilterPanel from "@/shared/components/filter-panel";
@@ -30,10 +30,13 @@ import {
   PurchaseCell,
   QuotationCell,
 } from "./line-cells";
+import EntryReasonsDialog from "./entry-reasons-dialog";
 import { CoFilter, WarehouseFilter } from "./place-filters";
 import ReasonFilter from "./reason-filter";
 
 const PAGE_SIZE = 50;
+/** The API's limit for one bulk reason. */
+const MAX_AT_ONCE = 500;
 const numberFormat = new Intl.NumberFormat("es-CO");
 const timeFormat = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
 
@@ -63,6 +66,8 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
   const [reasonId, setReasonId] = useState("");
   const [status, setStatus] = useState<EntryStatus | "">("");
   const [noveltyOnly, setNoveltyOnly] = useState(false);
+  const [withoutReason, setWithoutReason] = useState(false);
+  const [assigning, setAssigning] = useState<string[] | null>(null);
   const [sort, setSort] = useState<EntrySort>("date");
   const [order, setOrder] = useState<SortOrder>("desc");
   const [page, setPage] = useState(1);
@@ -83,6 +88,7 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
       q,
       status,
       novelty: noveltyOnly,
+      withoutReason,
       supplier: supplier?.value ?? "",
       co: coQuery,
       warehouse: warehouseQuery,
@@ -100,6 +106,29 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
   const counts = result?.counts;
   const filtered = q !== "" || supplier !== null || coQuery !== "" || warehouseQuery !== "" || reasonId !== "" || status !== "";
 
+  // The selection belongs to the filter it was made under: another filter starts empty.
+  const filterKey = JSON.stringify([range, q, supplier?.value, co, warehouse, reasonId, status, noveltyOnly, withoutReason]);
+  const [picked, setPicked] = useState<{ key: string; keys: Set<string> }>({ key: "", keys: new Set() });
+  const selected = picked.key === filterKey ? picked.keys : new Set<string>();
+  const pageKeys = rows.map((row) => row.line_key);
+  const allChecked = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
+  const someChecked = pageKeys.some((key) => selected.has(key));
+  const toggle = (lineKey: string) => {
+    const next = new Set(selected);
+    if (next.has(lineKey)) next.delete(lineKey);
+    else next.add(lineKey);
+    setPicked({ key: filterKey, keys: next });
+  };
+  const togglePage = (on: boolean) => {
+    const next = new Set(selected);
+    for (const key of pageKeys) {
+      if (on) next.add(key);
+      else next.delete(key);
+    }
+    setPicked({ key: filterKey, keys: next });
+  };
+  const clearSelection = () => setPicked({ key: filterKey, keys: new Set() });
+
   const reset = (apply: () => void) => {
     apply();
     setPage(1);
@@ -108,6 +137,7 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
     reset(() => {
       setStatus((current) => (current === next ? "" : next));
       setNoveltyOnly(false);
+      setWithoutReason(false);
     });
   const clear = () =>
     reset(() => {
@@ -195,12 +225,26 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
                 reset(() => {
                   setNoveltyOnly((current) => !(current && status === ""));
                   setStatus("");
+                  setWithoutReason(false);
                 })
               }
               count={counts ? counts.novedad + counts.sin_cotizacion : undefined}
               title="Las líneas con novedad y las que no tienen cotización"
             >
               Solo novedades
+            </ToggleChip>
+            <ToggleChip
+              active={withoutReason}
+              onClick={() =>
+                reset(() => {
+                  setWithoutReason((current) => !current);
+                  setNoveltyOnly(false);
+                  setStatus("");
+                })
+              }
+              title="Las líneas con novedad que todavía no tienen motivo"
+            >
+              Novedades sin motivo
             </ToggleChip>
             {(Object.keys(ENTRY_STATUS) as EntryStatus[]).map((key) => (
               <ToggleChip key={key} active={status === key} onClick={() => chooseStatus(key)} count={counts?.[key]}>
@@ -217,6 +261,25 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
           )
         }
       />
+
+      {canSetReasons && selected.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2" role="region" aria-label="Líneas seleccionadas">
+          <span className="text-sm tabular-nums">
+            {numberFormat.format(selected.size)} {selected.size === 1 ? "línea seleccionada" : "líneas seleccionadas"}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" className="max-md:h-11" onClick={clearSelection}>
+              Quitar la selección
+            </Button>
+            <Button size="sm" className="max-md:h-11" onClick={() => setAssigning([...selected])} disabled={selected.size > MAX_AT_ONCE}>
+              <ListChecks aria-hidden="true" /> Asignar motivo
+            </Button>
+          </div>
+          {selected.size > MAX_AT_ONCE && (
+            <p className="w-full text-xs text-text-secondary">Se asignan hasta {numberFormat.format(MAX_AT_ONCE)} líneas a la vez.</p>
+          )}
+        </div>
+      )}
 
       {range && tooLong ? (
         <StatePanel icon={FileX2} title={`El periodo pasa de ${MAX_RANGE_DAYS} días`}>
@@ -239,17 +302,31 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
           {errorMessage(query.error)}
         </StatePanel>
       ) : rows.length === 0 ? (
-        filtered || noveltyOnly ? (
+        filtered || noveltyOnly || withoutReason ? (
           <StatePanel
             icon={FileX2}
-            title={noveltyOnly && !filtered ? "Ninguna línea con novedad en el periodo" : "Ninguna entrada coincide con los filtros"}
+            title={
+              withoutReason && !filtered
+                ? "Todas las novedades del periodo tienen motivo"
+                : noveltyOnly && !filtered
+                  ? "Ninguna línea con novedad en el periodo"
+                  : "Ninguna entrada coincide con los filtros"
+            }
             action={
               filtered ? (
                 <Button variant="outline" onClick={clear}>
                   Limpiar filtros
                 </Button>
               ) : (
-                <Button variant="outline" onClick={() => reset(() => setNoveltyOnly(false))}>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    reset(() => {
+                      setNoveltyOnly(false);
+                      setWithoutReason(false);
+                    })
+                  }
+                >
                   Ver todas las líneas
                 </Button>
               )
@@ -267,7 +344,14 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
           {/* Phones: one card per line, the reason at hand. */}
           <ul className="space-y-2 md:hidden" aria-label="Entradas de compra">
             {rows.map((row) => (
-              <EntryCard key={row.line_key} row={row} reasons={reasons.data} canSetReasons={canSetReasons} />
+              <EntryCard
+                key={row.line_key}
+                row={row}
+                reasons={reasons.data}
+                canSetReasons={canSetReasons}
+                checked={selected.has(row.line_key)}
+                onToggle={() => toggle(row.line_key)}
+              />
             ))}
           </ul>
 
@@ -276,6 +360,7 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
             <table className="w-full min-w-[50rem] table-fixed text-left text-sm">
               <caption className="sr-only">Entradas de compra contra la cotización vigente, {period}</caption>
               <colgroup>
+                {canSetReasons && <col style={{ width: "2.5rem" }} />}
                 <col style={{ width: "12%" }} />
                 <col />
                 <col style={{ width: "16%" }} />
@@ -285,6 +370,20 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
               </colgroup>
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                 <tr>
+                  {canSetReasons && (
+                    <th scope="col" className="py-1.5 pl-3 pr-0 align-middle">
+                      <input
+                        type="checkbox"
+                        checked={allChecked}
+                        ref={(element) => {
+                          if (element) element.indeterminate = someChecked && !allChecked;
+                        }}
+                        onChange={(event) => togglePage(event.target.checked)}
+                        aria-label="Seleccionar las líneas de esta página"
+                        className="size-4 accent-[var(--primary)]"
+                      />
+                    </th>
+                  )}
                   <SortHeader label="Entrada" fields={[["date", "Fecha"]]} {...sortProps} />
                   <SortHeader
                     label="Producto"
@@ -314,7 +413,14 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((row) => (
-                  <EntryRow key={row.line_key} row={row} reasons={reasons.data} canSetReasons={canSetReasons} />
+                  <EntryRow
+                    key={row.line_key}
+                    row={row}
+                    reasons={reasons.data}
+                    canSetReasons={canSetReasons}
+                    checked={selected.has(row.line_key)}
+                    onToggle={() => toggle(row.line_key)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -344,6 +450,8 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
           )}
         </div>
       )}
+
+      <EntryReasonsDialog lineKeys={assigning} reasons={reasons.data} onClose={() => setAssigning(null)} onDone={clearSelection} />
     </div>
   );
 }
@@ -386,9 +494,24 @@ function StatusReason({ row, reasons, canSetReasons }: { row: Entry; reasons: Co
   );
 }
 
-function EntryRow({ row, reasons, canSetReasons }: { row: Entry; reasons: CostReason[] | undefined; canSetReasons: boolean }) {
+interface RowProps {
+  row: Entry;
+  reasons: CostReason[] | undefined;
+  canSetReasons: boolean;
+  checked: boolean;
+  onToggle: () => void;
+}
+
+const lineLabel = (row: Entry) => `${row.document ?? "la entrada"}, referencia ${row.sku}`;
+
+function EntryRow({ row, reasons, canSetReasons, checked, onToggle }: RowProps) {
   return (
-    <tr className="hover:bg-primary-subtle">
+    <tr className={cn("hover:bg-primary-subtle", checked && "bg-primary-subtle")}>
+      {canSetReasons && (
+        <td className="py-2 pl-3 pr-0 align-top">
+          <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Seleccionar ${lineLabel(row)}`} className="mt-0.5 size-4 accent-[var(--primary)]" />
+        </td>
+      )}
       <td className={td}>
         <EntryCell line={row} />
       </td>
@@ -411,10 +534,15 @@ function EntryRow({ row, reasons, canSetReasons }: { row: Entry; reasons: CostRe
   );
 }
 
-function EntryCard({ row, reasons, canSetReasons }: { row: Entry; reasons: CostReason[] | undefined; canSetReasons: boolean }) {
+function EntryCard({ row, reasons, canSetReasons, checked, onToggle }: RowProps) {
   return (
     <li className="space-y-3 rounded-lg border border-border bg-surface p-3 text-sm">
-      <div className="grid grid-cols-[1fr_auto] gap-3">
+      <div className={cn("grid gap-3", canSetReasons ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[1fr_auto]")}>
+        {canSetReasons && (
+          <label className="-ml-3 -mt-3 flex size-11 items-center justify-center">
+            <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Seleccionar ${lineLabel(row)}`} className="size-4 accent-[var(--primary)]" />
+          </label>
+        )}
         <ProductCell line={row} />
         <div className="text-right">
           <EntryCell line={row} />

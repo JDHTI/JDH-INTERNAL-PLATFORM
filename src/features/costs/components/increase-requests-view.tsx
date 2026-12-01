@@ -29,9 +29,9 @@ const numberFormat = new Intl.NumberFormat("es-CO");
 /**
  * Where a supplier's increases come in: pick the supplier, hand them their
  * MAESTRA, load it back or type a few references, and review the requests.
- * The tray opens on the ones in review; the supplier narrows it too. Once SIESA
- * has the approved increases, anyone who reads the tray builds the notice to
- * email, from the approved requests picked or all of them.
+ * The tray opens on the ones in review; the supplier narrows it too. Anyone who
+ * reads the tray builds the notice to email from the approved requests picked
+ * or all of them, without waiting for SIESA: it says which lines are pending.
  */
 export default function IncreaseRequestsView({ permissions, basePath }: { permissions: CostPermissions; basePath: string }) {
   const [supplier, setSupplier] = useState<AutocompleteOption | null>(null);
@@ -69,14 +69,12 @@ export default function IncreaseRequestsView({ permissions, basePath }: { permis
   const notice = useGenerateNotice();
   const generate = () =>
     notice.mutate(selection.all ? { all: true, supplier: supplier?.value ?? null } : { request_ids: [...selection.ids] }, {
-      onSuccess: ({ rows: count, skipped }) => {
-        toast.success(`Comunicado descargado con ${numberFormat.format(count)} ${count === 1 ? "alza" : "alzas"}.`);
-        if (skipped > 0) {
-          toast.warning(
-            `${numberFormat.format(skipped)} ${skipped === 1 ? "alza aún no está cargada" : "alzas aún no están cargadas"} en SIESA y no van en el comunicado.`,
-            { duration: 10_000 }
-          );
-        }
+      onSuccess: ({ rows: count, pending, novelties }) => {
+        const parts = [
+          pending > 0 ? `${numberFormat.format(pending)} ${pending === 1 ? "pendiente" : "pendientes"} de SIESA` : null,
+          novelties > 0 ? `${numberFormat.format(novelties)} ${novelties === 1 ? "novedad" : "novedades"}` : null,
+        ].filter(Boolean);
+        toast.success(`Comunicado con ${numberFormat.format(count)} ${count === 1 ? "fila" : "filas"}${parts.length > 0 ? `: ${parts.join(" y ")}` : ""}.`);
       },
       onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
     });
@@ -172,7 +170,7 @@ export default function IncreaseRequestsView({ permissions, basePath }: { permis
             className="ml-auto max-md:h-11"
             onClick={generate}
             disabled={notice.isPending || (!selection.all && selection.ids.size === 0)}
-            title="Solo van las alzas que SIESA ya tiene"
+            title="Van las alzas aprobadas, estén o no en SIESA, y al final las novedades del proveedor"
           >
             {notice.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileDown aria-hidden="true" />} Generar comunicado
           </Button>
@@ -307,7 +305,7 @@ export default function IncreaseRequestsView({ permissions, basePath }: { permis
                         {approved && (
                           <span
                             className={cn("block text-xs", row.loaded_count < row.accepted_count ? "text-text-secondary" : "text-success")}
-                            title="Líneas aprobadas que SIESA ya tiene: las que van en el comunicado"
+                            title="Líneas aprobadas que SIESA ya tiene; el comunicado lleva también las pendientes"
                           >
                             {numberFormat.format(row.loaded_count)} de {numberFormat.format(row.accepted_count)} en SIESA
                           </span>

@@ -15,6 +15,7 @@ import {
   listEntries,
   listNovelties,
   setEntryReason,
+  setEntryReasons,
   setNoveltyReason,
 } from "../services/costs.service";
 import type { CostReason, CreditNoteInput, EntryParams, NoveltyParams } from "../types/costs.types";
@@ -80,6 +81,7 @@ export function useLatestEntryDate() {
         until: "",
         q: "",
         status: "",
+        withoutReason: false,
         novelty: false,
         supplier: "",
         co: "",
@@ -156,6 +158,10 @@ export function useSetEntryReason() {
   return useCostMutation(({ lineKey, reasonId }: { lineKey: string; reasonId: string | null }) =>
     setEntryReason(lineKey, reasonId)
   );
+}
+
+export function useSetEntryReasons() {
+  return useCostMutation(({ lineKeys, reasonId }: { lineKeys: string[]; reasonId: string | null }) => setEntryReasons(lineKeys, reasonId));
 }
 
 export function useSetNoveltyReason() {
