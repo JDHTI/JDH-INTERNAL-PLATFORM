@@ -101,8 +101,8 @@ Solo con `can_manage`:
     - un responsable pone `responsible`; «Sin motivo» pone `reason=none`;
     - un motivo por ítem pone `reason` y `sku`;
     - proveedor, vendedor, cliente y bodega usan su código, y un producto pone `sku`.
-  - **«Restablecer filtros»**, arriba a la derecha de cada tabla, quita todos los filtros y vuelve al
-    mes actual, como abre el tablero. Ya en ese estado, queda deshabilitado.
+  - **«Restablecer filtros»**, arriba a la derecha de cada tabla, quita todos los filtros. El periodo
+    se queda: solo cambia a mano, en su selector. Sin filtros, el botón queda deshabilitado.
 - **Clasificación ABCD:**
   - La curva de Pareto (`GET /pareto`) se ve por productos o por clientes y toma todos los filtros,
     periodo incluido. El C.O. sale del filtro común; la curva ya no tiene uno propio.

@@ -56,10 +56,10 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
     setFilters((current) => ({ ...current, ...patch }));
     setNames((current) => ({ ...current, ...named }));
   };
-  // Back to the board as it opens: the current month and no filter.
-  const atDefault = !hasFilters(filters) && filters.since === "";
+  // Every filter off; the period stays, it only changes by hand.
+  const atDefault = !hasFilters(filters);
   const resetFilters = () => {
-    setFilters(EMPTY_FILTERS);
+    setFilters((current) => ({ ...EMPTY_FILTERS, since: current.since, until: current.until }));
     setNames({});
   };
 
@@ -352,7 +352,7 @@ function Breakdowns({
           className="max-md:h-11"
           onClick={onReset ?? undefined}
           disabled={onReset === null}
-          title={onReset ? "Quita todos los filtros y vuelve al mes actual" : "El tablero ya está sin filtros, en el mes actual"}
+          title={onReset ? "Quita todos los filtros; el periodo se mantiene" : "El tablero ya está sin filtros"}
         >
           <RotateCcw aria-hidden="true" /> Restablecer filtros
         </Button>
