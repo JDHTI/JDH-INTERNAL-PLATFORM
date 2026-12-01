@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CloudOff, FileX2, ListChecks, NotebookPen, RefreshCw, Tags, Upload } from "lucide-react";
+import { CloudOff, FileX2, History, ListChecks, NotebookPen, RefreshCw, Tags } from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -107,7 +107,7 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
           canManage && (
             <>
               <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-                <Upload aria-hidden="true" /> Cargar motivos
+                <History aria-hidden="true" /> Carga histórica de motivos
               </Button>
               <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
                 <Tags aria-hidden="true" /> Motivos

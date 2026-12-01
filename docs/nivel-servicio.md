@@ -61,8 +61,9 @@ Solo con `can_manage`:
 - **Catálogo** («Motivos»): crear con responsable, renombrar, cambiar responsable y activar o
   desactivar (`POST /reasons` y `PATCH /reasons/{id}`). Los motivos no se borran. El responsable
   sugiere los que ya existen.
-- **«Cargar motivos»** (`ReasonsUploadDialog`, también en el panel de filtros del tablero, con el
-  mismo `can_manage`): el libro del área con los motivos históricos
+- **«Carga histórica de motivos»** (`ReasonsUploadDialog`, también en el panel de filtros del
+  tablero, con el mismo `can_manage`). No se llama «Cargar motivos» para que no se confunda con el
+  catálogo («Motivos»). Carga el libro del área con los motivos históricos
   (`PEDIDOS 10-2026.xlsx`, unas 190.000 filas).
   - Interruptor Simular / Aplicar (Simular por defecto) y «Reemplazar motivos ya asignados»
     (`overwrite`).
@@ -100,6 +101,8 @@ Solo con `can_manage`:
     - un responsable pone `responsible`; «Sin motivo» pone `reason=none`;
     - un motivo por ítem pone `reason` y `sku`;
     - proveedor, vendedor, cliente y bodega usan su código, y un producto pone `sku`.
+  - **«Restablecer filtros»**, arriba a la derecha de cada tabla, quita todos los filtros y vuelve al
+    mes actual, como abre el tablero. Ya en ese estado, queda deshabilitado.
 - **Clasificación ABCD:**
   - La curva de Pareto (`GET /pareto`) se ve por productos o por clientes y toma todos los filtros,
     periodo incluido. El C.O. sale del filtro común; la curva ya no tiene uno propio.

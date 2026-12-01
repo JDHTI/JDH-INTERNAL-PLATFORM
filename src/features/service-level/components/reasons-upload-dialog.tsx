@@ -28,7 +28,9 @@ const monthName = (key: string) => monthFormat.format(Date.parse(`${key}-01T00:0
  */
 export default function ReasonsUploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()} wide isForm title="Cargar motivos del libro de pedidos">
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} wide isForm title="Carga histórica de motivos"
+      description="Asigna a las líneas pendientes los motivos que el área llevaba en su libro de pedidos (PEDIDOS mm-aaaa.xlsx). El catálogo de motivos se crea y se edita en Pendientes de pedidos, con «Motivos»."
+    >
       {open && <Uploader onClose={onClose} />}
     </Dialog>
   );

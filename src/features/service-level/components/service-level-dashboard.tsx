@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CloudOff, FileX2, RefreshCw, Upload } from "lucide-react";
+import { CloudOff, FileX2, History, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -56,6 +56,12 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
     setFilters((current) => ({ ...current, ...patch }));
     setNames((current) => ({ ...current, ...named }));
   };
+  // Back to the board as it opens: the current month and no filter.
+  const atDefault = !hasFilters(filters) && filters.since === "";
+  const resetFilters = () => {
+    setFilters(EMPTY_FILTERS);
+    setNames({});
+  };
 
   return (
     <div className="space-y-4">
@@ -68,7 +74,7 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
           // The historical reasons are loaded from the board too: it is where the area looks first.
           permissions.can_manage && (
             <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-              <Upload aria-hidden="true" /> Cargar motivos
+              <History aria-hidden="true" /> Carga histórica de motivos
             </Button>
           )
         }
@@ -141,8 +147,16 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
             filters={applied}
             bands={board.bands}
             onDrill={drill}
+            onReset={atDefault ? null : resetFilters}
           />
-          <Breakdowns title="Proveedores, vendedores, clientes, bodegas y productos" dimensions={BOTTOM_DIMENSIONS} filters={applied} bands={board.bands} onDrill={drill} />
+          <Breakdowns
+            title="Proveedores, vendedores, clientes, bodegas y productos"
+            dimensions={BOTTOM_DIMENSIONS}
+            filters={applied}
+            bands={board.bands}
+            onDrill={drill}
+            onReset={atDefault ? null : resetFilters}
+          />
           <Classes filters={applied} canManage={permissions.can_manage} />
         </div>
       )}
@@ -291,12 +305,15 @@ function Breakdowns({
   filters,
   bands,
   onDrill,
+  onReset,
 }: {
   title: string;
   dimensions: DimensionLook[];
   filters: ServiceLevelFilters;
   bands: Bands;
   onDrill: (patch: Partial<ServiceLevelFilters>, names: FilterNames) => void;
+  /** Back to the board as it opens; null when it already is. */
+  onReset: (() => void) | null;
 }) {
   const DIMENSIONS = dimensions;
   const [dimension, setDimension] = useState<Dimension>(dimensions[0].key);
@@ -328,6 +345,18 @@ function Breakdowns({
     <Panel
       title={title}
       note={`${pendingOnly ? "Solo las líneas con pendiente. " : ""}Un clic en el nombre filtra todo el tablero; el filtro se quita desde su chip, arriba.`}
+      end={
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-md:h-11"
+          onClick={onReset ?? undefined}
+          disabled={onReset === null}
+          title={onReset ? "Quita todos los filtros y vuelve al mes actual" : "El tablero ya está sin filtros, en el mes actual"}
+        >
+          <RotateCcw aria-hidden="true" /> Restablecer filtros
+        </Button>
+      }
     >
       <div role="tablist" aria-label="Agrupar por" className="flex flex-wrap border-b border-border">
         {DIMENSIONS.map((item) => (
