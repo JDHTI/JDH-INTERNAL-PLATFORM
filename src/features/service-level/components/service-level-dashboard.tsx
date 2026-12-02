@@ -119,7 +119,7 @@ export default function ServiceLevelDashboard({ permissions }: { permissions: Se
         <div className={cn("space-y-4", query.isPlaceholderData && "opacity-60")}>
           <KpiCards kpis={board.kpis} bands={board.bands} />
           <p className="text-xs text-text-secondary">
-            {formatIsoRange({ from: board.since, to: board.until })} · por fecha del pedido
+            {formatIsoRange({ from: board.since, to: board.until })} · por fecha de cumplido
             {board.as_of && <> · Copia del DWH del {formatWhen(board.as_of)}</>}
           </p>
 

@@ -18,8 +18,10 @@ Código: `src/features/service-level/`. Cada página llama a `requireModule` y m
 ## Filtros (las dos vistas)
 
 `ServiceLevelFilterPanel`:
-- **Periodo:** la fecha del pedido. Sin elegir, el API lee el mes actual y el selector muestra el
-  periodo que respondió. Limpiar el selector vuelve al mes actual.
+- **Periodo:** la «Fecha de cumplido», el día en que SIESA cerró el pedido como Cumplido (desde el
+  PR #153 del API; antes era la fecha del pedido). Por ella cuentan los KPIs, el NS día a día, las
+  opciones, el Pareto y la ABCD. Sin elegir, el API lee el mes actual y el selector muestra el periodo
+  que respondió. Limpiar el selector vuelve al mes actual.
 - **Desplegables del periodo:** C.O., bodega, proveedor y vendedor salen de `GET /options`, y cambiar
   el periodo los limpia.
 - **Cliente:** el buscador de `/commercial/customers`; manda el NIT.
@@ -38,15 +40,28 @@ Código: `src/features/service-level/`. Cada página llama a `requireModule` y m
 - **Tarjetas:** las cinco de KPI (`KpiCards`) con los totales de todo el filtro, no solo de la
   página.
 - **Tabla:** compacta como la del cotizador, y en el teléfono una tarjeta por línea. Las columnas:
-  - Pedido: documento, fecha, C.O. y última modificación en SIESA.
+  - Pedido: documento, fecha del pedido (`order_date`), fecha de cumplido (`fulfilled_on`), C.O. y
+    última modificación en SIESA.
   - Producto: referencia, proveedor, bodega y clase.
   - Cliente: razón social, NIT, vendedor y clase.
   - Cantidad: pedida, despachada y pendiente.
   - Valor: subtotal y pendiente.
   - Motivo: el motivo, su responsable y la nota.
-- **Orden:** desde los encabezados, como en Costos.
+- **Orden:** desde los encabezados, como en Costos. En «Pedido», `date` ordena por la fecha de cumplido
+  y `order_date` por la del pedido.
 - **«Solo líneas con pendiente»:** abre encendido (`pending=true`). Apagado, la tabla muestra también
   las líneas despachadas completas, que no llevan motivo.
+- **«Descargar Excel»** (`LinesReportDialog`): para cualquiera con `pendientes-pedidos`. Un lector de
+  `nivel-servicio` recibe 403.
+  - Pide el reporte con los filtros de la pantalla, `pending` incluido (`POST /lines/export`).
+  - El API lo escribe en segundo plano, porque un mes son unas 190.000 líneas. El diálogo consulta
+    `GET /lines/exports/{id}` cada 4 s, hasta 10 minutos, y dice cuánto lleva. Con «terminado»,
+    «Descargar Excel» baja `GET /lines/exports/{id}/file` con el nombre que da el API.
+  - El archivo trae dos hojas: «Resumen», con los KPIs y los KPIs por C.O., y «Detalle», con todas las
+    líneas.
+  - Un reporte fallido muestra su error; por encima de 400.000 líneas, el API pide acotar los filtros.
+  - «Mis reportes de los últimos 7 días» (`GET /lines/exports`, los últimos 20) permite descargar uno
+    listo o seguir uno en curso después de cerrar el diálogo.
 
 ### Motivos
 
@@ -84,7 +99,8 @@ Solo con `can_manage`:
   El color siempre va con su texto («Entre 90,0 % y 96,0 %»).
 - **NS Valor por C.O.:** un punto por C.O. sobre una escala que va de un piso redondo a 100 %. Las
   barras desde cero aplanarían diferencias de pocos puntos. Las líneas punteadas marcan las bandas.
-- **NS Total día a día:** línea con las bandas punteadas. Al pasar sobre un día se ven sus niveles.
+- **NS Total día a día:** línea por fecha de cumplido, con las bandas punteadas. Al pasar sobre un día
+  se ven sus niveles.
 - **Niveles por C.O.:** tabla con los cinco niveles de cada C.O.
 - **Valor pendiente por responsable:** barras horizontales ordenadas, con el valor y su participación.
   El brief pedía una dona, pero con más de cuatro o cinco responsables el ranking se lee mejor y no

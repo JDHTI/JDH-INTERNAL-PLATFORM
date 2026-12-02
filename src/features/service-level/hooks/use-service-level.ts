@@ -6,19 +6,23 @@ import { ApiError } from "@/shared/lib/api-client";
 
 import {
   createReason,
+  downloadLinesReport,
   getBreakdown,
   getClassStatus,
   getDashboard,
+  getLinesReport,
   getPareto,
   getReasonUpload,
   getServiceLevelOptions,
   getServiceLevelPermissions,
   listLines,
+  listLinesReports,
   listReasonUploads,
   listReasons,
   recomputeClasses,
   setLineReason,
   setLinesReason,
+  startLinesReport,
   updateReason,
   uploadReasons,
 } from "../services/service-level.service";
@@ -31,7 +35,47 @@ const keys = {
   data: () => [...keys.all, "data"] as const,
   // Outside `data`: refreshing the data after an upload must not refetch the uploads.
   uploads: () => [...keys.all, "uploads"] as const,
+  reports: () => [...keys.all, "reports"] as const,
 };
+
+/** Asking for the Excel answers at once with the report «procesando»; `useLinesReport` follows it. */
+export function useStartLinesReport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ filters, pending }: { filters: ServiceLevelFilters; pending: boolean }) => startLinesReport(filters, pending),
+    onSuccess: (report) => {
+      client.setQueryData([...keys.reports(), report.id], report);
+      return client.invalidateQueries({ queryKey: keys.reports(), exact: true });
+    },
+  });
+}
+
+/** One report, polled every 4 s while it is written, for up to ten minutes. */
+export function useLinesReport(id: string | null) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: [...keys.reports(), id ?? ""] as const,
+    queryFn: async () => {
+      const report = await getLinesReport(id!);
+      if (report.status !== "procesando") void client.invalidateQueries({ queryKey: keys.reports(), exact: true });
+      return report;
+    },
+    enabled: id !== null,
+    refetchInterval: (query) => {
+      const report = query.state.data;
+      return report?.status === "procesando" && Date.now() - Date.parse(report.created_at) < MAX_FOLLOW_MS ? 4000 : false;
+    },
+    retry: retryTransient,
+  });
+}
+
+export function useLinesReports(enabled: boolean) {
+  return useQuery({ queryKey: keys.reports(), queryFn: listLinesReports, enabled, retry: retryTransient });
+}
+
+export function useDownloadLinesReport() {
+  return useMutation({ mutationFn: downloadLinesReport });
+}
 
 const retryTransient = (count: number, error: Error) =>
   !(error instanceof ApiError && [401, 403, 404, 422, 429].includes(error.status)) && count < 1;

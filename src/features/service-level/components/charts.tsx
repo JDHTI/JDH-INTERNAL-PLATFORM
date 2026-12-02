@@ -136,7 +136,7 @@ export function DailyLevels({ daily, bands }: { daily: Dashboard["daily"]; bands
           ) : null
         )}
         <text x={(PAD.left + plotRight) / 2} y={HEIGHT - 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="currentColor">
-          Fecha del pedido
+          Fecha de cumplido
         </text>
         {active !== null && <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={plotBottom} stroke="currentColor" strokeWidth={1} />}
         <path d={path} fill="none" stroke="var(--text-primary)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

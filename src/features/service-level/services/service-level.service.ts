@@ -1,4 +1,4 @@
-import { apiFetch } from "@/shared/lib/api-client";
+import { apiBlob, apiFetch, saveBlob } from "@/shared/lib/api-client";
 
 import type {
   BreakdownPage,
@@ -8,6 +8,7 @@ import type {
   Dashboard,
   LineParams,
   LinesPage,
+  LinesReport,
   Pareto,
   ParetoKind,
   ReasonUpload,
@@ -60,6 +61,29 @@ export function listLines(params: LineParams): Promise<LinesPage> {
       size: params.size,
     },
   });
+}
+
+/**
+ * Asks for the Excel report of the filter (a «Resumen» and every line in «Detalle»). Answers 202
+ * with the report «procesando»: a month is about 190.000 lines, so the caller polls it.
+ */
+export function startLinesReport(filters: ServiceLevelFilters, pending: boolean): Promise<LinesReport> {
+  return apiFetch<LinesReport>(`${BASE}/lines/export`, { method: "POST", query: { ...filterQuery(filters), pending } });
+}
+
+export function getLinesReport(id: string): Promise<LinesReport> {
+  return apiFetch<LinesReport>(`${BASE}/lines/exports/${encodeURIComponent(id)}`);
+}
+
+/** The caller's last 20 reports, kept 7 days. */
+export function listLinesReports(): Promise<LinesReport[]> {
+  return apiFetch<LinesReport[]>(`${BASE}/lines/exports`);
+}
+
+/** A finished report's file, saved under the name the API gives it; 404 while it is being written. */
+export async function downloadLinesReport(report: LinesReport): Promise<void> {
+  const { blob, filename } = await apiBlob(`${BASE}/lines/exports/${encodeURIComponent(report.id)}/file`);
+  saveBlob(blob, filename ?? report.file_name ?? "Pendientes de pedidos.xlsx");
 }
 
 /** A pending line's reason, or none; 422 for a line with nothing pending or a switched-off reason. */

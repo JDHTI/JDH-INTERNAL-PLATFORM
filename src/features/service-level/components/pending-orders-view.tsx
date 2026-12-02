@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CloudOff, FileX2, History, ListChecks, NotebookPen, RefreshCw, Tags } from "lucide-react";
+import { CloudOff, FileDown, FileX2, History, ListChecks, NotebookPen, RefreshCw, Tags } from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -15,11 +15,12 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { formatIsoRange } from "@/shared/components/ui/date-range-picker";
 import { cn } from "@/shared/lib/utils";
 
-import { useLines, useServiceLevelReasons, useSetLineReason } from "../hooks/use-service-level";
+import { useLines, useServiceLevelReasons, useSetLineReason, useStartLinesReport } from "../hooks/use-service-level";
 import { formatCop, formatDay, formatDayOf, formatNumber, formatWhen } from "../lib/format";
 import type { LineSort, ServiceLevelFilters, ServiceLevelLine, ServiceLevelPermissions } from "../types/service-level.types";
 import AssignReasonDialog, { type Assignment } from "./assign-reason-dialog";
 import KpiCards from "./kpi-cards";
+import LinesReportDialog from "./lines-report-dialog";
 import ReasonsDialog from "./reasons-dialog";
 import ReasonsUploadDialog from "./reasons-upload-dialog";
 import ServiceLevelFilterPanel, { EMPTY_FILTERS, hasFilters } from "./service-level-filters";
@@ -42,8 +43,22 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  // The Excel report the dialog follows; `reportOpen` covers the moment before the API answers.
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const startReport = useStartLinesReport();
 
   const q = useDebouncedValue(filters.q.trim());
+  const exportExcel = () => {
+    setReportId(null);
+    setReportOpen(true);
+    startReport.mutate({ filters: { ...filters, q }, pending: pendingOnly }, { onSuccess: (report) => setReportId(report.id) });
+  };
+  const closeReport = () => {
+    setReportOpen(false);
+    setReportId(null);
+    startReport.reset();
+  };
   const query = useLines({ ...filters, q, pending: pendingOnly, sort, order, page, size: PAGE_SIZE });
   const reasons = useServiceLevelReasons();
   const result = query.data;
@@ -104,16 +119,21 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
           </ToggleChip>
         }
         end={
-          canManage && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-                <History aria-hidden="true" /> Carga histórica de motivos
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
-                <Tags aria-hidden="true" /> Motivos
-              </Button>
-            </>
-          )
+          <>
+            <Button variant="outline" size="sm" onClick={exportExcel} disabled={startReport.isPending}>
+              <FileDown aria-hidden="true" /> Descargar Excel
+            </Button>
+            {canManage && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
+                  <History aria-hidden="true" /> Carga histórica de motivos
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
+                  <Tags aria-hidden="true" /> Motivos
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 
@@ -221,7 +241,8 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
                   <SortHeader
                     label="Pedido"
                     fields={[
-                      ["date", "Fecha"],
+                      ["date", "Fecha de cumplido"],
+                      ["order_date", "Fecha del pedido"],
                       ["document", "Documento"],
                       ["co", "C.O."],
                     ]}
@@ -320,6 +341,13 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
       <AssignReasonDialog assignment={assignment} reasons={reasons.data} onClose={() => setAssignment(null)} onDone={clearSelection} />
       <ReasonsDialog open={catalogOpen} onClose={() => setCatalogOpen(false)} />
       {canManage && <ReasonsUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />}
+      <LinesReportDialog
+        reportId={reportOpen ? reportId : null}
+        starting={reportOpen && startReport.isPending}
+        startError={reportOpen && startReport.isError ? errorMessage(startReport.error) : null}
+        onPick={setReportId}
+        onClose={closeReport}
+      />
     </div>
   );
 }
@@ -341,7 +369,12 @@ function OrderCell({ row }: { row: ServiceLevelLine }) {
       <span className="block truncate font-medium" title={row.document ?? undefined}>
         {row.document ?? "—"}
       </span>
-      <span className={cn(secondary, "tabular-nums")}>{formatDay(row.order_date)}</span>
+      <span className={cn(secondary, "tabular-nums")} title="Fecha del pedido">
+        Pedido {formatDay(row.order_date)}
+      </span>
+      <span className={cn(secondary, "tabular-nums")} title="Fecha en que SIESA cerró el pedido como cumplido">
+        Cumplido {formatDay(row.fulfilled_on)}
+      </span>
       {row.co_name && <Tag title={`C.O. ${row.co ?? ""}`}>{row.co_name}</Tag>}
       {row.updated_at && (
         <span className={cn(secondary, "tabular-nums")} title={`Última modificación del pedido en SIESA: ${formatWhen(row.updated_at)}`}>

@@ -54,6 +54,8 @@ export interface ServiceLevelLine {
   co: string | null;
   co_name: string | null;
   order_date: string;
+  /** The day SIESA closed the order as fulfilled: what the period counts by. */
+  fulfilled_on: string;
   /** The order's last change in SIESA. */
   updated_at: string | null;
   warehouse_code: string | null;
@@ -97,7 +99,8 @@ export interface LinesPage {
   as_of: string | null;
 }
 
-export type LineSort = "date" | "document" | "co" | "sku" | "supplier" | "customer" | "seller" | "qty_pending" | "value_pending" | "value";
+/** `date` is the fulfilled day; `order_date` the order's own. */
+export type LineSort = "date" | "order_date" | "document" | "co" | "sku" | "supplier" | "customer" | "seller" | "qty_pending" | "value_pending" | "value";
 
 /** The filters every read takes. Empty strings are «every value»; empty dates are the current month. */
 export interface ServiceLevelFilters {
@@ -247,7 +250,25 @@ export interface UploadReport {
   issues_total: number;
 }
 
-export type UploadStatus = "procesando" | "terminada" | "fallida";
+export type ReportStatus = "procesando" | "terminado" | "fallido";
+
+/** An Excel report of the lines, written in the background and kept 7 days. */
+export interface LinesReport {
+  id: string;
+  since: string;
+  until: string;
+  filters: Record<string, unknown>;
+  status: ReportStatus;
+  file_name: string | null;
+  lines: number | null;
+  size_bytes: number | null;
+  error: string | null;
+  requested_by: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export type UploadStatus ="procesando" | "terminada" | "fallida";
 
 export interface ReasonUpload {
   id: string;
