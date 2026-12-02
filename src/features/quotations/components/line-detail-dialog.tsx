@@ -296,11 +296,11 @@ function Detail({
   const options = line.support_options ?? [];
   const basis = line.margin_basis ? line.margin_basis_label || MARGIN_BASIS_LABELS[line.margin_basis] : null;
   const liquor = toNumber(line.value_tax_amount);
-  // The main lists' floor (API #142): the highest cost at the minimum margin, rounded up to the peso.
-  // Below it the list's price goes up («sube»); at it or above, down («baja»).
-  const floorCost = toNumber(line.cost);
-  const floorMargin = toNumber(line.min_margin_pct);
-  const floor = forList && floorCost !== null && floorMargin !== null && floorMargin < 1 ? Math.ceil(floorCost / (1 - floorMargin)) : null;
+  // The main lists' floor (API #154): the line's minimum price, the highest cost at the minimum
+  // margin net of the supplier's support, as the API's «sube» and «baja» read it. Below it the
+  // list's price goes up; at it or above, down. Without the support it showed rows going up
+  // whose margin with the support already covered the minimum.
+  const floor = forList ? toNumber(line.min_price) : null;
 
   return (
     <div className="space-y-5 text-sm">
@@ -343,7 +343,7 @@ function Detail({
               <Row label="Piso">
                 {formatMoney(String(floor))}{" "}
                 <span className="text-text-secondary">
-                  · costo más alto al margen mínimo{toNumber(line.last_price) !== null ? (Number(line.last_price) < floor ? "; el precio actual está por debajo" : "; el precio actual lo cubre") : ""}
+                  · precio mínimo: costo más alto al margen mínimo, descontando el apoyo{toNumber(line.last_price) !== null ? (Number(line.last_price) < floor ? "; el precio actual está por debajo" : "; el precio actual lo cubre") : ""}
                 </span>
               </Row>
             )}

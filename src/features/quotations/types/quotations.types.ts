@@ -238,6 +238,26 @@ export interface BoardRow extends QuotationLine {
    * Empty until the lists are synced once after it.
    */
   stock_by_warehouse?: WarehouseStock[];
+  /** The SKU's latest supplier price increase, if it has one (API #154). */
+  increase?: BoardIncrease | null;
+}
+
+/** A SKU's latest supplier price increase: when, how much and why (API #154). */
+export interface BoardIncrease {
+  /** When it takes effect. */
+  increased_on: string | null;
+  notified_on: string | null;
+  old_cost: DecimalText | null;
+  new_cost: DecimalText | null;
+  /** A fraction: 0.05 is 5 %. */
+  variation_pct: DecimalText | null;
+  status: "subio" | "bajo" | "estable" | string | null;
+  /** The «Observaciones» of the increases workbook; null when nobody wrote one. */
+  reason: string | null;
+  /** SIESA does not have the new cost yet. */
+  pending: boolean;
+  /** `libro` (the area's workbook) or `solicitud` (a supplier's request in Costos). */
+  source: string;
 }
 
 export type BoardSort = "lista" | "sku" | "precio_actual" | "margen_actual" | "precio_nuevo" | "variacion" | "existencia";

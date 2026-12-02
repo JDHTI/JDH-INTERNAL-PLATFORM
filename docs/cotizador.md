@@ -114,12 +114,17 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     no como más cifras. Las cifras de revisión y margen son un solo bloque.
     - **Desplegable de tendencia:** «Precio actual vs. piso: todas / sube / baja», con el conteo en
       cada opción (API #142, 2026-11-26).
-      - **El piso:** `ceil(costo más alto / (1 − margen mínimo))`. Sube el precio actual que está por
-        debajo; baja el que lo iguala o lo supera.
+      - **El piso** (API #154, 2026-12-02): el **precio mínimo** de la fila (`min_price`), es
+        decir, el costo más alto al margen mínimo descontando el apoyo. Sube el precio actual que
+        está por debajo; baja el que lo iguala o lo supera.
+        - **Antes** era `ceil(costo más alto / (1 − margen mínimo))`, sin el apoyo.
+        - BI veía en «sube» referencias que en realidad bajaban: 401 filas con apoyo cuyo margen
+          ya cubría el mínimo.
       - **Sin «estable»:** ya no existe; el API responde 400 a `trend=estable` y no la cuenta.
       - **Qué envía:** `trend`, y lee `counts.sube|baja`.
-      - **Tooltip:** «Piso = costo más alto al margen mínimo; por debajo sube».
-      - **Detalle:** el de una lista muestra el piso junto al precio actual.
+      - **Tooltip:** «Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo);
+        por debajo sube».
+      - **Detalle:** el de una lista muestra el piso (el precio mínimo) junto al precio actual.
       - **Chips de margen del tablero:** también siguen el piso. Su encabezado dice «Precio actual
         contra el piso y el objetivo», y sus textos están en `BOARD_MARGIN_FILTERS`.
         - **«Con alza»:** el precio actual está bajo el piso.
@@ -131,6 +136,18 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     - **«Sin precio de lista»:** envía `without_list_price=true`, con `counts.sin_precio` en el botón.
       Son las referencias que están en la lista sin precio, o con el precio de $1. Va en el mismo
       grupo que la tendencia, así que elegir uno apaga el otro.
+    - **Alza de la fila** (API #154, 2026-12-02): si el SKU tiene una alza del proveedor, la fila
+      muestra «Alza 15 nov» junto a la existencia (en amarillo si SIESA aún no tiene el costo nuevo;
+      «Baja de costo» si bajó).
+      - Al pasar el cursor, al enfocarla o al tocarla se abre el detalle:
+        - el motivo (columna «Observaciones» del Acumulado de alzas, o «sin motivo registrado»);
+        - las fechas en que rige y en que se notificó;
+        - el costo anterior y el nuevo, la variación y el estado;
+        - si ya está en SIESA y de dónde vino (Acumulado de alzas o solicitud en Costos).
+      - Sale de `increase` de cada fila. Las respuestas de precio, revisión y observación también
+        lo traen.
+    - **Precio nuevo:** si quien lo pone valida las listas principales (`can_validate`), la fila
+      queda «Validada» al instante y pasa a «Por cargar». Si no, queda «Por validar», como antes.
     - **«Por asignar»** (API #154, 2026-12-02): envía `not_listed=true`, con `counts.por_asignar` en
       el botón.
       - Son referencias activas con existencia en las bodegas de la lista que la lista aún no tiene.

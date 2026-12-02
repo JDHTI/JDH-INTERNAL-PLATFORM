@@ -15,7 +15,7 @@ import {
   syncBoard,
 } from "../services/board.service";
 import type { BoardActionResult, BoardFilters, BoardKey, BoardPage, BoardRow, ReviewStatus } from "../types/quotations.types";
-import { quotationKeys } from "./use-quotations";
+import { quotationKeys, useQuotationPermissions } from "./use-quotations";
 
 const retryTransient = (count: number, error: Error) =>
   !(error instanceof ApiError && [401, 403, 404, 409, 422, 429, 503].includes(error.status)) && count < 1;
@@ -124,11 +124,12 @@ function useOptimisticRows() {
 }
 
 /**
- * A price changed: it waits for validation (active and with a unit); cleared,
+ * A price changed (active and with a unit): validated at once when who puts it
+ * validates the main lists (API #154), else it waits for validation; cleared,
  * it is unmarked. Its margins and variation come with the API's answer: until
  * then they are blank rather than the old price's.
  */
-function priced(row: BoardRow, price: string | null): BoardRow {
+function priced(row: BoardRow, price: string | null, validates: boolean): BoardRow {
   const ready = price !== null && row.is_active && !!row.unit;
   return {
     ...row,
@@ -137,7 +138,7 @@ function priced(row: BoardRow, price: string | null): BoardRow {
     new_margin_with_support_pct: null,
     variation_pct: null,
     compliance: null,
-    review_status: ready ? "por_validar" : "sin_marcar",
+    review_status: ready ? (validates ? "validada" : "por_validar") : "sin_marcar",
     load_id: null,
     loaded: false,
   };
@@ -149,11 +150,14 @@ const skippedOf = (keys: BoardKey[], result: BoardActionResult) =>
 
 export function useBoardPrices() {
   const rows = useOptimisticRows();
+  const validates = useQuotationPermissions("principal").data?.can_validate === true;
   return useMutation({
     mutationKey: EDIT,
     mutationFn: (changes: (BoardKey & { new_price: string | null })[]) => setBoardPrices(changes),
     onMutate: (changes) =>
-      rows.begin(new Map(changes.map((change) => [boardRowKey(change), (row: BoardRow) => priced(row, change.new_price)]))),
+      rows.begin(
+        new Map(changes.map((change) => [boardRowKey(change), (row: BoardRow) => priced(row, change.new_price, validates)]))
+      ),
     onSuccess: (result, changes, before) => {
       rows.undo(before, skippedOf(changes, result));
       rows.settle(result.rows);

@@ -3,7 +3,20 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { Eraser, FilterX, ListOrdered, Loader2, MessageSquareText, RefreshCw, Search, Target, Warehouse, X } from "lucide-react";
+import {
+  Eraser,
+  FilterX,
+  ListOrdered,
+  Loader2,
+  MessageSquareText,
+  RefreshCw,
+  Search,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Warehouse,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -24,7 +37,7 @@ import SupportDetail from "@/features/supports/components/support-detail";
 
 import { useBoardApply, useBoardNote, useBoardOverview, useBoardPrices, useBoardReview, useBoardRows, useSyncBoard } from "../hooks/use-board";
 import { useQuotationPermissions } from "../hooks/use-quotations";
-import { formatCount, formatDateTime, formatMoney, formatVariation } from "../lib/format";
+import { formatCount, formatDateTime, formatDay, formatMoney, formatShortDay, formatVariation } from "../lib/format";
 import { lastPriceStanding } from "../lib/line-status";
 import type { ListFilter } from "../lib/list-review";
 import { getBoardKeys } from "../services/board.service";
@@ -52,7 +65,7 @@ const TRENDS: { key: BoardTrend; label: string }[] = [
   { key: "baja", label: "Baja" },
 ];
 
-const FLOOR_HELP = "Piso = costo más alto al margen mínimo; por debajo sube";
+const FLOOR_HELP = "Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo); por debajo sube";
 
 const ALL_TRENDS = "todas";
 
@@ -812,6 +825,71 @@ function StockCell({ row, chosen, onHand, available }: { row: BoardRow; chosen: 
   );
 }
 
+const INCREASE_STATUS: Record<string, string> = { subio: "Subió", bajo: "Bajó", estable: "Estable" };
+
+/**
+ * The SKU's latest supplier price increase (API #154): «Alza 15 nov» on the row and, on hover,
+ * focus or a tap, when it takes effect, when it was notified, the costs, the variation and the
+ * reason, so the analyst does not have to remember them.
+ */
+function IncreaseMark({ row }: { row: BoardRow }) {
+  const increase = row.increase;
+  if (!increase) return null;
+  const when = increase.increased_on ?? increase.notified_on;
+  const down = increase.status === "bajo";
+  const Icon = down ? TrendingDown : TrendingUp;
+  const label = `${down ? "Baja de costo" : "Alza"} ${when ? formatShortDay(when) : ""}`.trim();
+  const facts: [string, string][] = [
+    ["Rige desde", formatDay(increase.increased_on)],
+    ["Notificada", formatDay(increase.notified_on)],
+    [
+      "Costo",
+      toNumber(increase.old_cost) !== null || toNumber(increase.new_cost) !== null
+        ? `${formatMoney(increase.old_cost)} → ${formatMoney(increase.new_cost)}`
+        : "—",
+    ],
+    ["Variación", toNumber(increase.variation_pct) !== null ? formatVariation(increase.variation_pct) : "—"],
+    ["Estado", increase.status ? (INCREASE_STATUS[increase.status] ?? increase.status) : "—"],
+    ["En SIESA", increase.pending ? "Pendiente: SIESA aún no tiene el costo nuevo" : "Cargada"],
+    ["Origen", increase.source === "solicitud" ? "Solicitud del proveedor en Costos" : "Acumulado de alzas"],
+  ];
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        openOnHover
+        delay={150}
+        aria-label={`${label} de ${row.description ?? row.sku}. Motivo: ${increase.reason ?? "sin motivo registrado"}. Ver el detalle`}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-sm tabular-nums underline decoration-dotted underline-offset-4 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-xl:min-h-8",
+          increase.pending && !down && "text-warning"
+        )}
+      >
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        {label}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
+          <Popover.Popup className="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-surface-raised p-2.5 text-[13px] text-text-primary shadow-modal outline-none">
+            <Popover.Title className="mb-1.5 text-xs font-semibold text-text-secondary">Última alza del proveedor · SKU {row.sku}</Popover.Title>
+            <p className="mb-2">
+              <span className="text-text-secondary">Motivo: </span>
+              {increase.reason ?? <span className="text-text-secondary">sin motivo registrado (columna «Observaciones» del Acumulado de alzas)</span>}
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
+              {facts.map(([term, value]) => (
+                <div key={term} className="contents">
+                  <dt className="text-text-secondary">{term}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 function ProductCell({ row, review, chosen, onOpen }: { row: BoardRow; review: ReviewControl; chosen: string[]; onOpen: (row: BoardRow) => void }) {
   const onHand = toNumber(row.stock_on_hand);
   const available = toNumber(row.stock_available);
@@ -833,6 +911,7 @@ function ProductCell({ row, review, chosen, onOpen }: { row: BoardRow; review: R
         <ReviewSelect line={row} control={review} />
         {!row.is_active && <Badge tone="danger" className="px-1.5 py-0 text-xs">Inactiva</Badge>}
         <StockCell row={row} chosen={chosen} onHand={onHand} available={available} />
+        <IncreaseMark row={row} />
         {row.note && (
           <button
             type="button"
@@ -896,9 +975,9 @@ function Suggested({ row, showCost }: { row: BoardRow; showCost: boolean }) {
 
 /**
  * The new price, in whole pesos: saved when the field is left or with Enter;
- * empty clears it. The row takes it at once, «Por validar» included, and the
- * field stays free for the next one; it goes back with the reason if the API
- * refuses it.
+ * empty clears it. The row takes it at once, with its review: «Validada» when
+ * who puts it validates (API #154), else «Por validar». The field stays free for
+ * the next one; it goes back with the reason if the API refuses it.
  */
 function PriceCell({ row, editable, wide = false }: { row: BoardRow; editable: boolean; wide?: boolean }) {
   const save = useBoardPrices();
