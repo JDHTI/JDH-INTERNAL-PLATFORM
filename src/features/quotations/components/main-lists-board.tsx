@@ -3,7 +3,20 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { Eraser, FilterX, ListOrdered, Loader2, MessageSquareText, RefreshCw, Search, Target, Warehouse, X } from "lucide-react";
+import {
+  Eraser,
+  FilterX,
+  ListOrdered,
+  Loader2,
+  MessageSquareText,
+  RefreshCw,
+  Search,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Warehouse,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import Pager from "@/shared/components/pager";
@@ -24,7 +37,7 @@ import SupportDetail from "@/features/supports/components/support-detail";
 
 import { useBoardApply, useBoardNote, useBoardOverview, useBoardPrices, useBoardReview, useBoardRows, useSyncBoard } from "../hooks/use-board";
 import { useQuotationPermissions } from "../hooks/use-quotations";
-import { formatCount, formatDateTime, formatMoney, formatVariation } from "../lib/format";
+import { formatCount, formatDateTime, formatDay, formatMoney, formatShortDay, formatVariation } from "../lib/format";
 import { lastPriceStanding } from "../lib/line-status";
 import type { ListFilter } from "../lib/list-review";
 import { getBoardKeys } from "../services/board.service";
@@ -52,7 +65,7 @@ const TRENDS: { key: BoardTrend; label: string }[] = [
   { key: "baja", label: "Baja" },
 ];
 
-const FLOOR_HELP = "Piso = costo más alto al margen mínimo; por debajo sube";
+const FLOOR_HELP = "Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo); por debajo sube";
 
 const ALL_TRENDS = "todas";
 
@@ -95,6 +108,7 @@ export default function MainListsBoard() {
     chip: null,
     trend: null,
     withoutListPrice: false,
+    notListed: params.get("filtro") === "por-asignar",
     inStock: true,
     sort: "lista",
     desc: false,
@@ -147,10 +161,21 @@ export default function MainListsBoard() {
     filters.chip !== null ||
     filters.trend !== null ||
     filters.withoutListPrice ||
+    filters.notListed ||
     !filters.inStock;
   const clear = () => {
     setText("");
-    change({ lists: [], suppliers: [], categories: [], warehouses: [], chip: null, trend: null, withoutListPrice: false, inStock: true });
+    change({
+      lists: [],
+      suppliers: [],
+      categories: [],
+      warehouses: [],
+      chip: null,
+      trend: null,
+      withoutListPrice: false,
+      notListed: false,
+      inStock: true,
+    });
   };
 
   if (overview.isPending) return <TableSkeleton rows={8} label="Cargando las listas principales" />;
@@ -259,8 +284,10 @@ export default function MainListsBoard() {
               aria-label={`Precio actual contra el piso. ${FLOOR_HELP}`}
               title={FLOOR_HELP}
               value={filters.trend ?? ALL_TRENDS}
-              // One group of options with «Sin precio de lista» in the API (API #131): a trend turns it off.
-              onValueChange={(next) => change({ trend: next === ALL_TRENDS ? null : (next as BoardTrend), withoutListPrice: false })}
+              // One group of options with «Sin precio de lista» and «Por asignar» in the API (API #131, #154): a trend turns them off.
+              onValueChange={(next) =>
+                change({ trend: next === ALL_TRENDS ? null : (next as BoardTrend), withoutListPrice: false, notListed: false })
+              }
               options={[
                 { value: ALL_TRENDS, label: `Precio actual vs. piso: todas${counted(page_?.counts.todos)}` },
                 ...TRENDS.map((item) => ({
@@ -283,11 +310,19 @@ export default function MainListsBoard() {
             </ToggleChip>
             <ToggleChip
               active={filters.withoutListPrice}
-              onClick={() => change({ withoutListPrice: !filters.withoutListPrice, trend: null })}
+              onClick={() => change({ withoutListPrice: !filters.withoutListPrice, notListed: false, trend: null })}
               count={page_?.counts.sin_precio ?? null}
-              title="Referencias que no tienen precio en la lista."
+              title="Referencias que están en la lista sin precio, o con el precio de $1."
             >
               Sin precio de lista
+            </ToggleChip>
+            <ToggleChip
+              active={filters.notListed}
+              onClick={() => change({ notListed: !filters.notListed, withoutListPrice: false, trend: null })}
+              count={page_?.counts.por_asignar ?? null}
+              title="Referencias activas con existencia en las bodegas de la lista que la lista aún no tiene. Ponles precio y valídalas: al cargar el plano quedan en la lista de SIESA."
+            >
+              Por asignar
             </ToggleChip>
             {/* Said in words, not an icon alone: it also clears the figures below. */}
             <Button variant="outline" onClick={clear} disabled={!filtered} className="ml-auto shrink-0 max-md:h-11">
@@ -475,6 +510,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
             item.quotation_id === null
               ? "Sin armar"
               : `${formatCount(item.counts.sin_marcar ?? 0)} sin marcar · ${formatCount(item.counts.por_validar ?? 0)} por validar · ${formatCount(item.counts.validada ?? 0)} validadas · ${formatCount(item.counts.cargada ?? 0)} cargadas`,
+            (item.counts.por_asignar ?? 0) > 0
+              ? `${formatCount(item.counts.por_asignar ?? 0)} con existencia en sus bodegas que la lista aún no tiene (por asignar)`
+              : null,
             item.warehouses && item.warehouses.length > 0 ? `Bodegas: ${item.warehouses.join(", ")}` : null,
             item.built_at ? `Leída de SIESA el ${formatDateTime(item.built_at)}` : null,
             ...item.warnings.map((warning) => warning.label),
@@ -489,6 +527,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
               </span>
               <span className="block text-xs tabular-nums text-text-secondary">
                 {item.quotation_id === null ? "Sin armar" : `${formatCount(item.line_count)} referencias`}
+                {(item.counts.por_asignar ?? 0) > 0 && (
+                  <span className="text-warning"> · {formatCount(item.counts.por_asignar ?? 0)} por asignar</span>
+                )}
               </span>
               <span className="sr-only">. {details}</span>
             </li>
@@ -784,6 +825,71 @@ function StockCell({ row, chosen, onHand, available }: { row: BoardRow; chosen: 
   );
 }
 
+const INCREASE_STATUS: Record<string, string> = { subio: "Subió", bajo: "Bajó", estable: "Estable" };
+
+/**
+ * The SKU's latest supplier price increase (API #154): «Alza 15 nov» on the row and, on hover,
+ * focus or a tap, when it takes effect, when it was notified, the costs, the variation and the
+ * reason, so the analyst does not have to remember them.
+ */
+function IncreaseMark({ row }: { row: BoardRow }) {
+  const increase = row.increase;
+  if (!increase) return null;
+  const when = increase.increased_on ?? increase.notified_on;
+  const down = increase.status === "bajo";
+  const Icon = down ? TrendingDown : TrendingUp;
+  const label = `${down ? "Baja de costo" : "Alza"} ${when ? formatShortDay(when) : ""}`.trim();
+  const facts: [string, string][] = [
+    ["Rige desde", formatDay(increase.increased_on)],
+    ["Notificada", formatDay(increase.notified_on)],
+    [
+      "Costo",
+      toNumber(increase.old_cost) !== null || toNumber(increase.new_cost) !== null
+        ? `${formatMoney(increase.old_cost)} → ${formatMoney(increase.new_cost)}`
+        : "—",
+    ],
+    ["Variación", toNumber(increase.variation_pct) !== null ? formatVariation(increase.variation_pct) : "—"],
+    ["Estado", increase.status ? (INCREASE_STATUS[increase.status] ?? increase.status) : "—"],
+    ["En SIESA", increase.pending ? "Pendiente: SIESA aún no tiene el costo nuevo" : "Cargada"],
+    ["Origen", increase.source === "solicitud" ? "Solicitud del proveedor en Costos" : "Acumulado de alzas"],
+  ];
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        openOnHover
+        delay={150}
+        aria-label={`${label} de ${row.description ?? row.sku}. Motivo: ${increase.reason ?? "sin motivo registrado"}. Ver el detalle`}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-sm tabular-nums underline decoration-dotted underline-offset-4 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-xl:min-h-8",
+          increase.pending && !down && "text-warning"
+        )}
+      >
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        {label}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
+          <Popover.Popup className="w-80 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-surface-raised p-2.5 text-[13px] text-text-primary shadow-modal outline-none">
+            <Popover.Title className="mb-1.5 text-xs font-semibold text-text-secondary">Última alza del proveedor · SKU {row.sku}</Popover.Title>
+            <p className="mb-2">
+              <span className="text-text-secondary">Motivo: </span>
+              {increase.reason ?? <span className="text-text-secondary">sin motivo registrado (columna «Observaciones» del Acumulado de alzas)</span>}
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
+              {facts.map(([term, value]) => (
+                <div key={term} className="contents">
+                  <dt className="text-text-secondary">{term}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 function ProductCell({ row, review, chosen, onOpen }: { row: BoardRow; review: ReviewControl; chosen: string[]; onOpen: (row: BoardRow) => void }) {
   const onHand = toNumber(row.stock_on_hand);
   const available = toNumber(row.stock_available);
@@ -805,6 +911,7 @@ function ProductCell({ row, review, chosen, onOpen }: { row: BoardRow; review: R
         <ReviewSelect line={row} control={review} />
         {!row.is_active && <Badge tone="danger" className="px-1.5 py-0 text-xs">Inactiva</Badge>}
         <StockCell row={row} chosen={chosen} onHand={onHand} available={available} />
+        <IncreaseMark row={row} />
         {row.note && (
           <button
             type="button"
@@ -835,7 +942,8 @@ function CurrentPrice({ row, alignStart = false }: { row: BoardRow; alignStart?:
   return (
     <div className={cn("space-y-0.5 tabular-nums", alignStart ? "text-left" : "text-right")}>
       <span className={cn("flex items-center gap-1 whitespace-nowrap", alignStart ? "justify-start" : "justify-end", has ? "font-semibold" : "text-[13px] text-text-secondary")}>
-        {has ? formatMoney(row.last_price) : "Sin precio en la lista"}
+        {/* A row pending to assign (API #154) is not on the list yet; the load creates its price in SIESA. */}
+        {has ? formatMoney(row.last_price) : row.origin === "agregado" ? "No está en la lista" : "Sin precio en la lista"}
         <SaleMark line={row} />
       </span>
       {has && <MarginMark value={row.current_margin_with_support_pct} standing={lastPriceStanding(row)} />}
@@ -867,9 +975,9 @@ function Suggested({ row, showCost }: { row: BoardRow; showCost: boolean }) {
 
 /**
  * The new price, in whole pesos: saved when the field is left or with Enter;
- * empty clears it. The row takes it at once, «Por validar» included, and the
- * field stays free for the next one; it goes back with the reason if the API
- * refuses it.
+ * empty clears it. The row takes it at once, «Validada» included (API #154:
+ * whoever puts the price already reviewed it). The field stays free for the
+ * next one; it goes back with the reason if the API refuses it.
  */
 function PriceCell({ row, editable, wide = false }: { row: BoardRow; editable: boolean; wide?: boolean }) {
   const save = useBoardPrices();

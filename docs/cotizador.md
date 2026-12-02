@@ -114,12 +114,17 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     no como más cifras. Las cifras de revisión y margen son un solo bloque.
     - **Desplegable de tendencia:** «Precio actual vs. piso: todas / sube / baja», con el conteo en
       cada opción (API #142, 2026-11-26).
-      - **El piso:** `ceil(costo más alto / (1 − margen mínimo))`. Sube el precio actual que está por
-        debajo; baja el que lo iguala o lo supera.
+      - **El piso** (API #154, 2026-12-02): el **precio mínimo** de la fila (`min_price`), es
+        decir, el costo más alto al margen mínimo descontando el apoyo. Sube el precio actual que
+        está por debajo; baja el que lo iguala o lo supera.
+        - **Antes** era `ceil(costo más alto / (1 − margen mínimo))`, sin el apoyo.
+        - BI veía en «sube» referencias que en realidad bajaban: 401 filas con apoyo cuyo margen
+          ya cubría el mínimo.
       - **Sin «estable»:** ya no existe; el API responde 400 a `trend=estable` y no la cuenta.
       - **Qué envía:** `trend`, y lee `counts.sube|baja`.
-      - **Tooltip:** «Piso = costo más alto al margen mínimo; por debajo sube».
-      - **Detalle:** el de una lista muestra el piso junto al precio actual.
+      - **Tooltip:** «Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo);
+        por debajo sube».
+      - **Detalle:** el de una lista muestra el piso (el precio mínimo) junto al precio actual.
       - **Chips de margen del tablero:** también siguen el piso. Su encabezado dice «Precio actual
         contra el piso y el objetivo», y sus textos están en `BOARD_MARGIN_FILTERS`.
         - **«Con alza»:** el precio actual está bajo el piso.
@@ -129,9 +134,33 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     - **«Con existencia»:** encendido por defecto. Al apagarlo envía `in_stock=false` (API #133) y
       aparecen también las referencias que la sincronización leyó en 0.
     - **«Sin precio de lista»:** envía `without_list_price=true`, con `counts.sin_precio` en el botón.
-      Va en el mismo grupo que la tendencia, así que elegir uno apaga el otro.
+      Son las referencias que están en la lista sin precio, o con el precio de $1. Va en el mismo
+      grupo que la tendencia, así que elegir uno apaga el otro.
+    - **Alza de la fila** (API #154, 2026-12-02): si el SKU tiene una alza del proveedor, la fila
+      muestra «Alza 15 nov» junto a la existencia (en amarillo si SIESA aún no tiene el costo nuevo;
+      «Baja de costo» si bajó).
+      - Al pasar el cursor, al enfocarla o al tocarla se abre el detalle:
+        - el motivo (columna «Observaciones» del Acumulado de alzas, o «sin motivo registrado»);
+        - las fechas en que rige y en que se notificó;
+        - el costo anterior y el nuevo, la variación y el estado;
+        - si ya está en SIESA y de dónde vino (Acumulado de alzas o solicitud en Costos).
+      - Sale de `increase` de cada fila. Las respuestas de precio, revisión y observación también
+        lo traen.
+    - **Precio nuevo:** la fila queda «Validada» al instante, a nombre de quien lo puso, y pasa a
+      «Por cargar» (BI, 2026-12-02: quien pone el precio ya lo revisó). Vale para cualquiera que
+      gestione el módulo. Regresar un ítem validado a «Sin marcar» o «Por validar» desde su chip
+      sigue siendo solo de quien valida.
+    - **«Por asignar»** (API #154, 2026-12-02): envía `not_listed=true`, con `counts.por_asignar` en
+      el botón.
+      - Son referencias activas con existencia en las bodegas de la lista que la lista aún no tiene.
+      - Se trabajan como cualquier fila: precio, validación y plano a SIESA, que crea el precio en
+        la lista.
+      - La fila dice «No está en la lista» en vez del precio actual.
+      - Va en el mismo grupo que la tendencia y «Sin precio de lista».
+      - La tarjeta de cada lista suma «· N por asignar» cuando tiene.
+      - `?filtro=por-asignar` abre el tablero con el filtro puesto.
     - **«Limpiar filtros»:** cierra la fila.
-    - **En `/keys`:** van los tres, así que las acciones sobre «todas las del filtro» respetan la
+    - **En `/keys`:** van todos, así que las acciones sobre «todas las del filtro» respetan la
       selección.
   - **Bodegas** (API #140, 2026-11-26): un filtro de varios valores en la primera fila, con las
     opciones de `GET /main` (`warehouses`).

@@ -238,6 +238,26 @@ export interface BoardRow extends QuotationLine {
    * Empty until the lists are synced once after it.
    */
   stock_by_warehouse?: WarehouseStock[];
+  /** The SKU's latest supplier price increase, if it has one (API #154). */
+  increase?: BoardIncrease | null;
+}
+
+/** A SKU's latest supplier price increase: when, how much and why (API #154). */
+export interface BoardIncrease {
+  /** When it takes effect. */
+  increased_on: string | null;
+  notified_on: string | null;
+  old_cost: DecimalText | null;
+  new_cost: DecimalText | null;
+  /** A fraction: 0.05 is 5 %. */
+  variation_pct: DecimalText | null;
+  status: "subio" | "bajo" | "estable" | string | null;
+  /** The «Observaciones» of the increases workbook; null when nobody wrote one. */
+  reason: string | null;
+  /** SIESA does not have the new cost yet. */
+  pending: boolean;
+  /** `libro` (the area's workbook) or `solicitud` (a supplier's request in Costos). */
+  source: string;
 }
 
 export type BoardSort = "lista" | "sku" | "precio_actual" | "margen_actual" | "precio_nuevo" | "variacion" | "existencia";
@@ -260,10 +280,15 @@ export interface BoardFilters {
    */
   warehouses: string[];
   chip: BoardChip | null;
-  /** Combines with the chip and the rest; one group with `withoutListPrice`, so never both. */
+  /** Combines with the chip and the rest; one group with `withoutListPrice` and `notListed`, so never two. */
   trend: BoardTrend | null;
-  /** Items with no list price. */
+  /** Items on the list with no price (or the $1 placeholder). */
   withoutListPrice: boolean;
+  /**
+   * Items pending to be assigned to their list (API #154): active, in stock in one of the list's
+   * warehouses and not on the list. They are rows like any other, priced and loaded to SIESA.
+   */
+  notListed: boolean;
   /**
    * Only items with stock in the list's warehouses (the default, API #133). Off, the board also
    * lists the ones the sync read at 0, in the counts and in `/keys` too.

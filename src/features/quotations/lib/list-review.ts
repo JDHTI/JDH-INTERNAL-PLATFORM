@@ -93,15 +93,15 @@ export const MARGIN_FILTERS: { key: MarginBand | "alerta"; label: string; help: 
 
 /**
  * The same chips on the main lists board, whose counts come from the API (#142): «Con alza» is
- * the current price under the floor (the highest cost at the minimum margin), and those rows
- * are in neither of the other two. A list update in the editor keeps MARGIN_FILTERS and
+ * the current price under the floor (the minimum price: the highest cost at the minimum margin,
+ * net of the support, API #154), and those rows are in neither of the other two. A list update in the editor keeps MARGIN_FILTERS and
  * `marginBand` until Daniel decides whether the floor rule goes there too.
  */
 export const BOARD_MARGIN_FILTERS: typeof MARGIN_FILTERS = [
   {
     key: "alza",
     label: "Con alza",
-    help: "Precio actual bajo el piso (costo más alto al margen mínimo): hay que subirlo.",
+    help: "Precio actual bajo el piso (el precio mínimo: costo más alto al margen mínimo, descontando el apoyo): hay que subirlo.",
   },
   {
     key: "objetivo",

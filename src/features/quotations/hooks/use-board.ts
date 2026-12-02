@@ -124,9 +124,10 @@ function useOptimisticRows() {
 }
 
 /**
- * A price changed: it waits for validation (active and with a unit); cleared,
- * it is unmarked. Its margins and variation come with the API's answer: until
- * then they are blank rather than the old price's.
+ * A price changed (active and with a unit): validated at once, whoever puts it
+ * (API #154: who puts the price already reviewed it); cleared, it is unmarked.
+ * Its margins and variation come with the API's answer: until then they are
+ * blank rather than the old price's.
  */
 function priced(row: BoardRow, price: string | null): BoardRow {
   const ready = price !== null && row.is_active && !!row.unit;
@@ -137,7 +138,7 @@ function priced(row: BoardRow, price: string | null): BoardRow {
     new_margin_with_support_pct: null,
     variation_pct: null,
     compliance: null,
-    review_status: ready ? "por_validar" : "sin_marcar",
+    review_status: ready ? "validada" : "sin_marcar",
     load_id: null,
     loaded: false,
   };
