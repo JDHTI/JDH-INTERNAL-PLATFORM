@@ -61,7 +61,7 @@ export function hasFilters(filters: ServiceLevelFilters): boolean {
 }
 
 /**
- * The filters both views share. The period is the order date, the current
+ * The filters both views share. The period is the day SIESA closed the order as fulfilled, the current
  * month until someone picks another; the C.O., warehouse, supplier and seller
  * dropdowns list the period's own, and changing the period starts them over.
  * Every filter in use is also a chip that takes it off, including the
@@ -134,7 +134,7 @@ export default function ServiceLevelFilterPanel({
           <DateRangePicker
             value={filters.since ? { from: filters.since, to: filters.until } : period ? { from: period.since, to: period.until } : {}}
             max={toIso(new Date())}
-            label="Fecha del pedido"
+            label="Fecha de cumplido"
             placeholder="Mes actual"
             onChange={(next) =>
               set({
