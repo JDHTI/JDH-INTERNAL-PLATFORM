@@ -975,9 +975,9 @@ function Suggested({ row, showCost }: { row: BoardRow; showCost: boolean }) {
 
 /**
  * The new price, in whole pesos: saved when the field is left or with Enter;
- * empty clears it. The row takes it at once, with its review: «Validada» when
- * who puts it validates (API #154), else «Por validar». The field stays free for
- * the next one; it goes back with the reason if the API refuses it.
+ * empty clears it. The row takes it at once, «Validada» included (API #154:
+ * whoever puts the price already reviewed it). The field stays free for the
+ * next one; it goes back with the reason if the API refuses it.
  */
 function PriceCell({ row, editable, wide = false }: { row: BoardRow; editable: boolean; wide?: boolean }) {
   const save = useBoardPrices();

@@ -146,8 +146,10 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
         - si ya está en SIESA y de dónde vino (Acumulado de alzas o solicitud en Costos).
       - Sale de `increase` de cada fila. Las respuestas de precio, revisión y observación también
         lo traen.
-    - **Precio nuevo:** si quien lo pone valida las listas principales (`can_validate`), la fila
-      queda «Validada» al instante y pasa a «Por cargar». Si no, queda «Por validar», como antes.
+    - **Precio nuevo:** la fila queda «Validada» al instante, a nombre de quien lo puso, y pasa a
+      «Por cargar» (BI, 2026-12-02: quien pone el precio ya lo revisó). Vale para cualquiera que
+      gestione el módulo. Regresar un ítem validado a «Sin marcar» o «Por validar» desde su chip
+      sigue siendo solo de quien valida.
     - **«Por asignar»** (API #154, 2026-12-02): envía `not_listed=true`, con `counts.por_asignar` en
       el botón.
       - Son referencias activas con existencia en las bodegas de la lista que la lista aún no tiene.

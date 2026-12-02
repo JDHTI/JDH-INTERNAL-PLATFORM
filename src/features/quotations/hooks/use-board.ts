@@ -15,7 +15,7 @@ import {
   syncBoard,
 } from "../services/board.service";
 import type { BoardActionResult, BoardFilters, BoardKey, BoardPage, BoardRow, ReviewStatus } from "../types/quotations.types";
-import { quotationKeys, useQuotationPermissions } from "./use-quotations";
+import { quotationKeys } from "./use-quotations";
 
 const retryTransient = (count: number, error: Error) =>
   !(error instanceof ApiError && [401, 403, 404, 409, 422, 429, 503].includes(error.status)) && count < 1;
@@ -124,12 +124,12 @@ function useOptimisticRows() {
 }
 
 /**
- * A price changed (active and with a unit): validated at once when who puts it
- * validates the main lists (API #154), else it waits for validation; cleared,
- * it is unmarked. Its margins and variation come with the API's answer: until
- * then they are blank rather than the old price's.
+ * A price changed (active and with a unit): validated at once, whoever puts it
+ * (API #154: who puts the price already reviewed it); cleared, it is unmarked.
+ * Its margins and variation come with the API's answer: until then they are
+ * blank rather than the old price's.
  */
-function priced(row: BoardRow, price: string | null, validates: boolean): BoardRow {
+function priced(row: BoardRow, price: string | null): BoardRow {
   const ready = price !== null && row.is_active && !!row.unit;
   return {
     ...row,
@@ -138,7 +138,7 @@ function priced(row: BoardRow, price: string | null, validates: boolean): BoardR
     new_margin_with_support_pct: null,
     variation_pct: null,
     compliance: null,
-    review_status: ready ? (validates ? "validada" : "por_validar") : "sin_marcar",
+    review_status: ready ? "validada" : "sin_marcar",
     load_id: null,
     loaded: false,
   };
@@ -150,14 +150,11 @@ const skippedOf = (keys: BoardKey[], result: BoardActionResult) =>
 
 export function useBoardPrices() {
   const rows = useOptimisticRows();
-  const validates = useQuotationPermissions("principal").data?.can_validate === true;
   return useMutation({
     mutationKey: EDIT,
     mutationFn: (changes: (BoardKey & { new_price: string | null })[]) => setBoardPrices(changes),
     onMutate: (changes) =>
-      rows.begin(
-        new Map(changes.map((change) => [boardRowKey(change), (row: BoardRow) => priced(row, change.new_price, validates)]))
-      ),
+      rows.begin(new Map(changes.map((change) => [boardRowKey(change), (row: BoardRow) => priced(row, change.new_price)]))),
     onSuccess: (result, changes, before) => {
       rows.undo(before, skippedOf(changes, result));
       rows.settle(result.rows);
