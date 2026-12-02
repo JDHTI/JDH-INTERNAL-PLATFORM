@@ -260,10 +260,15 @@ export interface BoardFilters {
    */
   warehouses: string[];
   chip: BoardChip | null;
-  /** Combines with the chip and the rest; one group with `withoutListPrice`, so never both. */
+  /** Combines with the chip and the rest; one group with `withoutListPrice` and `notListed`, so never two. */
   trend: BoardTrend | null;
-  /** Items with no list price. */
+  /** Items on the list with no price (or the $1 placeholder). */
   withoutListPrice: boolean;
+  /**
+   * Items pending to be assigned to their list (API #154): active, in stock in one of the list's
+   * warehouses and not on the list. They are rows like any other, priced and loaded to SIESA.
+   */
+  notListed: boolean;
   /**
    * Only items with stock in the list's warehouses (the default, API #133). Off, the board also
    * lists the ones the sync read at 0, in the counts and in `/keys` too.

@@ -129,9 +129,19 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     - **«Con existencia»:** encendido por defecto. Al apagarlo envía `in_stock=false` (API #133) y
       aparecen también las referencias que la sincronización leyó en 0.
     - **«Sin precio de lista»:** envía `without_list_price=true`, con `counts.sin_precio` en el botón.
-      Va en el mismo grupo que la tendencia, así que elegir uno apaga el otro.
+      Son las referencias que están en la lista sin precio, o con el precio de $1. Va en el mismo
+      grupo que la tendencia, así que elegir uno apaga el otro.
+    - **«Por asignar»** (API #154, 2026-12-02): envía `not_listed=true`, con `counts.por_asignar` en
+      el botón.
+      - Son referencias activas con existencia en las bodegas de la lista que la lista aún no tiene.
+      - Se trabajan como cualquier fila: precio, validación y plano a SIESA, que crea el precio en
+        la lista.
+      - La fila dice «No está en la lista» en vez del precio actual.
+      - Va en el mismo grupo que la tendencia y «Sin precio de lista».
+      - La tarjeta de cada lista suma «· N por asignar» cuando tiene.
+      - `?filtro=por-asignar` abre el tablero con el filtro puesto.
     - **«Limpiar filtros»:** cierra la fila.
-    - **En `/keys`:** van los tres, así que las acciones sobre «todas las del filtro» respetan la
+    - **En `/keys`:** van todos, así que las acciones sobre «todas las del filtro» respetan la
       selección.
   - **Bodegas** (API #140, 2026-11-26): un filtro de varios valores en la primera fila, con las
     opciones de `GET /main` (`warehouses`).

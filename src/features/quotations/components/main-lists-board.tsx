@@ -95,6 +95,7 @@ export default function MainListsBoard() {
     chip: null,
     trend: null,
     withoutListPrice: false,
+    notListed: params.get("filtro") === "por-asignar",
     inStock: true,
     sort: "lista",
     desc: false,
@@ -147,10 +148,21 @@ export default function MainListsBoard() {
     filters.chip !== null ||
     filters.trend !== null ||
     filters.withoutListPrice ||
+    filters.notListed ||
     !filters.inStock;
   const clear = () => {
     setText("");
-    change({ lists: [], suppliers: [], categories: [], warehouses: [], chip: null, trend: null, withoutListPrice: false, inStock: true });
+    change({
+      lists: [],
+      suppliers: [],
+      categories: [],
+      warehouses: [],
+      chip: null,
+      trend: null,
+      withoutListPrice: false,
+      notListed: false,
+      inStock: true,
+    });
   };
 
   if (overview.isPending) return <TableSkeleton rows={8} label="Cargando las listas principales" />;
@@ -259,8 +271,10 @@ export default function MainListsBoard() {
               aria-label={`Precio actual contra el piso. ${FLOOR_HELP}`}
               title={FLOOR_HELP}
               value={filters.trend ?? ALL_TRENDS}
-              // One group of options with «Sin precio de lista» in the API (API #131): a trend turns it off.
-              onValueChange={(next) => change({ trend: next === ALL_TRENDS ? null : (next as BoardTrend), withoutListPrice: false })}
+              // One group of options with «Sin precio de lista» and «Por asignar» in the API (API #131, #154): a trend turns them off.
+              onValueChange={(next) =>
+                change({ trend: next === ALL_TRENDS ? null : (next as BoardTrend), withoutListPrice: false, notListed: false })
+              }
               options={[
                 { value: ALL_TRENDS, label: `Precio actual vs. piso: todas${counted(page_?.counts.todos)}` },
                 ...TRENDS.map((item) => ({
@@ -283,11 +297,19 @@ export default function MainListsBoard() {
             </ToggleChip>
             <ToggleChip
               active={filters.withoutListPrice}
-              onClick={() => change({ withoutListPrice: !filters.withoutListPrice, trend: null })}
+              onClick={() => change({ withoutListPrice: !filters.withoutListPrice, notListed: false, trend: null })}
               count={page_?.counts.sin_precio ?? null}
-              title="Referencias que no tienen precio en la lista."
+              title="Referencias que están en la lista sin precio, o con el precio de $1."
             >
               Sin precio de lista
+            </ToggleChip>
+            <ToggleChip
+              active={filters.notListed}
+              onClick={() => change({ notListed: !filters.notListed, withoutListPrice: false, trend: null })}
+              count={page_?.counts.por_asignar ?? null}
+              title="Referencias activas con existencia en las bodegas de la lista que la lista aún no tiene. Ponles precio y valídalas: al cargar el plano quedan en la lista de SIESA."
+            >
+              Por asignar
             </ToggleChip>
             {/* Said in words, not an icon alone: it also clears the figures below. */}
             <Button variant="outline" onClick={clear} disabled={!filtered} className="ml-auto shrink-0 max-md:h-11">
@@ -475,6 +497,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
             item.quotation_id === null
               ? "Sin armar"
               : `${formatCount(item.counts.sin_marcar ?? 0)} sin marcar · ${formatCount(item.counts.por_validar ?? 0)} por validar · ${formatCount(item.counts.validada ?? 0)} validadas · ${formatCount(item.counts.cargada ?? 0)} cargadas`,
+            (item.counts.por_asignar ?? 0) > 0
+              ? `${formatCount(item.counts.por_asignar ?? 0)} con existencia en sus bodegas que la lista aún no tiene (por asignar)`
+              : null,
             item.warehouses && item.warehouses.length > 0 ? `Bodegas: ${item.warehouses.join(", ")}` : null,
             item.built_at ? `Leída de SIESA el ${formatDateTime(item.built_at)}` : null,
             ...item.warnings.map((warning) => warning.label),
@@ -489,6 +514,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
               </span>
               <span className="block text-xs tabular-nums text-text-secondary">
                 {item.quotation_id === null ? "Sin armar" : `${formatCount(item.line_count)} referencias`}
+                {(item.counts.por_asignar ?? 0) > 0 && (
+                  <span className="text-warning"> · {formatCount(item.counts.por_asignar ?? 0)} por asignar</span>
+                )}
               </span>
               <span className="sr-only">. {details}</span>
             </li>
@@ -835,7 +863,8 @@ function CurrentPrice({ row, alignStart = false }: { row: BoardRow; alignStart?:
   return (
     <div className={cn("space-y-0.5 tabular-nums", alignStart ? "text-left" : "text-right")}>
       <span className={cn("flex items-center gap-1 whitespace-nowrap", alignStart ? "justify-start" : "justify-end", has ? "font-semibold" : "text-[13px] text-text-secondary")}>
-        {has ? formatMoney(row.last_price) : "Sin precio en la lista"}
+        {/* A row pending to assign (API #154) is not on the list yet; the load creates its price in SIESA. */}
+        {has ? formatMoney(row.last_price) : row.origin === "agregado" ? "No está en la lista" : "Sin precio en la lista"}
         <SaleMark line={row} />
       </span>
       {has && <MarginMark value={row.current_margin_with_support_pct} standing={lastPriceStanding(row)} />}
