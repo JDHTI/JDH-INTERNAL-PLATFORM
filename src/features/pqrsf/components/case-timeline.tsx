@@ -15,7 +15,9 @@ import {
   useAddComment,
   useCaseFiles,
   useClientReplies,
+  usePickupOrderRequests,
   useRetryClientReply,
+  useRetryPickupOrderRequest,
   useRetrySupplierEmail,
   useSupplierEmails,
 } from "../hooks/use-pqrsf";
@@ -204,6 +206,12 @@ export default function CaseTimeline({
   const retry = useRetryClientReply(item.id);
   const supplierEmails = useSupplierEmails(item.id);
   const retrySupplier = useRetrySupplierEmail(item.id);
+  // Asked only when the timeline has a request to the executive (API #160).
+  const pickupOrderEmails = usePickupOrderRequests(
+    item.id,
+    events.some((event) => event.event_type === "pickup_order_request")
+  );
+  const retryPickupOrder = useRetryPickupOrderRequest(item.id);
   const fileInput = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -366,6 +374,15 @@ export default function CaseTimeline({
                     cc={eventCc(event)}
                     onRetry={retrySupplier.mutate}
                     isRetrying={retrySupplier.isPending}
+                  />
+                )}
+                {event.event_type === "pickup_order_request" && (
+                  <EventExtras
+                    caseId={item.id}
+                    files={[]}
+                    deliveries={(pickupOrderEmails.data ?? []).filter((email) => email.event_id === event.id)}
+                    onRetry={retryPickupOrder.mutate}
+                    isRetrying={retryPickupOrder.isPending}
                   />
                 )}
                 <EntryTime iso={event.created_at} />

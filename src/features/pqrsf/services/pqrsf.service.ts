@@ -37,6 +37,9 @@ import type {
   OmInput,
   OmTemplate,
   Person,
+  PickupOrderEmail,
+  PickupOrderRequestInput,
+  PickupOrderRequestResult,
   PqrsfCase,
   PqrsfSiteAdmin,
   RequestType,
@@ -375,6 +378,29 @@ export function retrySupplierEmail(id: string, notificationId: string): Promise<
   return apiFetch<SupplierEmail>(`${casePath(id)}/supplier-messages/${notificationId}/retry`, {
     method: "POST",
   });
+}
+
+// ── Pickup order asked of the sales executive (API #160) ──
+
+export function requestPickupOrder(
+  id: string,
+  input: PickupOrderRequestInput
+): Promise<PickupOrderRequestResult> {
+  return apiFetch<PickupOrderRequestResult>(`${casePath(id)}/pickup-order-requests`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function getPickupOrderRequests(id: string): Promise<PickupOrderEmail[]> {
+  return apiFetch<PickupOrderEmail[]>(`${casePath(id)}/pickup-order-requests`);
+}
+
+export function retryPickupOrderRequest(id: string, notificationId: string): Promise<PickupOrderEmail> {
+  return apiFetch<PickupOrderEmail>(
+    `${casePath(id)}/pickup-order-requests/${encodeURIComponent(notificationId)}/retry`,
+    { method: "POST" }
+  );
 }
 
 /** Addresses already used for a supplier, the most recent first. */
