@@ -13,33 +13,43 @@ import { Input } from "@/shared/components/ui/input";
 import { searchPqrsfProducts } from "../services/pqrsf-public.service";
 import type {
   PickupOrderAnswer,
+  PqrsfLot,
   PqrsfProductLine,
   PqrsfProductOption,
 } from "../types/pqrsf-public.types";
 import { FormField, describedBy } from "./form-field";
 
 export const MAX_PRODUCT_LINES = 20;
+/** The API takes up to 20 lots in a product and 40 in the whole request (one stored line per lot). */
+export const MAX_LOTS_PER_PRODUCT = 20;
+export const MAX_LOTS = 40;
 export const PICKUP_ORDER_NUMBER_LIMIT = 40;
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 350;
 
-export type ProductLineField =
-  | "invoice_number"
-  | "sku"
-  | "lot"
-  | "expiry_date"
-  | "affected_quantity";
-export type ProductLineErrors = Partial<Record<ProductLineField, string>>;
+export type ProductLineField = "invoice_number" | "sku";
+export type LotField = "lot" | "expiry_date" | "affected_quantity";
+export type LotErrors = Partial<Record<LotField, string>>;
+export interface ProductLineErrors extends Partial<Record<ProductLineField, string>> {
+  /** By lot key. */
+  lots?: Record<string, LotErrors>;
+}
+
+export function emptyLot(): PqrsfLot {
+  return { key: crypto.randomUUID(), lot: "", expiry_date: "", affected_quantity: "" };
+}
 
 export function emptyProductLine(): PqrsfProductLine {
   return {
     key: crypto.randomUUID(),
     invoice_number: "",
     product: null,
-    lot: "",
-    expiry_date: "",
-    affected_quantity: "",
+    lots: [emptyLot()],
   };
+}
+
+export function countLots(lines: PqrsfProductLine[]): number {
+  return lines.reduce((total, line) => total + line.lots.length, 0);
 }
 
 const PICKUP_OPTIONS: { value: PickupOrderAnswer; label: string }[] = [
@@ -50,14 +60,15 @@ const PICKUP_OPTIONS: { value: PickupOrderAnswer; label: string }[] = [
 
 /**
  * The products a complaint or claim is about. Each line is what Quality needs
- * to trace it with the supplier: the invoice it came in, the JDH reference, the
- * lot, its expiry date and how many units are affected (not how many were
- * billed). The supplier is resolved on the server; the public search never
- * sends it.
+ * to trace it with the supplier: the invoice it came in, the JDH reference and
+ * its lots, each with its expiry date and how many units are affected (not how
+ * many were billed). The supplier is resolved on the server; the public search
+ * never sends it.
  */
 export default function ProductLinesField({
   lines,
   required,
+  requiresExpiry,
   error,
   lineErrors,
   pickupOrder,
@@ -74,6 +85,8 @@ export default function ProductLinesField({
 }: {
   lines: PqrsfProductLine[];
   required: boolean;
+  /** The cause asks for the expiry date of every lot; otherwise it is optional. */
+  requiresExpiry: boolean;
   error?: string;
   lineErrors: Record<string, ProductLineErrors>;
   pickupOrder: PickupOrderAnswer | "";
@@ -97,6 +110,9 @@ export default function ProductLinesField({
 
   const add = () => onLinesChange([...lines, emptyProductLine()]);
 
+  const lotCount = countLots(lines);
+  const lotsFull = lotCount >= MAX_LOTS;
+
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:col-span-2">
       <section
@@ -118,7 +134,8 @@ export default function ProductLinesField({
           <p id="pqrsf-products-hint" className="text-[13px] text-text-secondary">
             {required
               ? "Agrega al menos un producto. Los datos están en la factura y en el empaque."
-              : "Si la novedad es con un producto, agrégalo. Los datos están en la factura y en el empaque."}
+              : "Si la novedad es con un producto, agrégalo. Los datos están en la factura y en el empaque."}{" "}
+            Si un producto vino de varios lotes, agrega cada lote con su cantidad.
           </p>
         </div>
 
@@ -129,6 +146,8 @@ export default function ProductLinesField({
                 key={line.key}
                 line={line}
                 position={index + 1}
+                requiresExpiry={requiresExpiry}
+                canAddLot={!lotsFull && line.lots.length < MAX_LOTS_PER_PRODUCT}
                 errors={lineErrors[line.key] ?? {}}
                 onChange={(patch) => update(line.key, patch)}
                 onRemove={() => remove(line.key)}
@@ -143,7 +162,11 @@ export default function ProductLinesField({
           </p>
         )}
 
-        {lines.length < MAX_PRODUCT_LINES ? (
+        {lotsFull ? (
+          <p className="text-[13px] text-text-secondary">
+            Llegaste al máximo de {MAX_LOTS} lotes por solicitud.
+          </p>
+        ) : lines.length < MAX_PRODUCT_LINES ? (
           <Button
             type="button"
             variant="outline"
@@ -257,17 +280,28 @@ export default function ProductLinesField({
 function ProductLineRow({
   line,
   position,
+  requiresExpiry,
+  canAddLot,
   errors,
   onChange,
   onRemove,
 }: {
   line: PqrsfProductLine;
   position: number;
+  requiresExpiry: boolean;
+  canAddLot: boolean;
   errors: ProductLineErrors;
   onChange: (patch: Partial<PqrsfProductLine>) => void;
   onRemove: () => void;
 }) {
   const prefix = `pqrsf-product-${position}`;
+  const several = line.lots.length > 1;
+
+  const updateLot = (key: string, patch: Partial<PqrsfLot>) =>
+    onChange({ lots: line.lots.map((lot) => (lot.key === key ? { ...lot, ...patch } : lot)) });
+  // A product keeps at least one lot: the remove button only shows with two or more.
+  const removeLot = (key: string) => onChange({ lots: line.lots.filter((lot) => lot.key !== key) });
+  const addLot = () => onChange({ lots: [...line.lots, emptyLot()] });
 
   return (
     <li
@@ -314,53 +348,148 @@ function ProductLineRow({
             className={cn("min-h-11 sm:min-h-9", errors.invoice_number && "border-danger")}
           />
         </FormField>
+      </div>
 
-        <FormField id={`${prefix}-lot`} label="Lote" error={errors.lot}>
-          <Input
-            id={`${prefix}-lot`}
-            value={line.lot}
-            maxLength={60}
-            aria-invalid={Boolean(errors.lot)}
-            aria-describedby={describedBy(`${prefix}-lot`, false, Boolean(errors.lot))}
-            onChange={(event) => onChange({ lot: event.target.value })}
-            className={cn("min-h-11 sm:min-h-9", errors.lot && "border-danger")}
+      <div className="flex flex-col gap-3">
+        {line.lots.map((lot, index) => (
+          <LotRow
+            key={lot.key}
+            lot={lot}
+            prefix={`${prefix}-lot-${index + 1}`}
+            title={`Lote ${index + 1}`}
+            legend={`Lote ${index + 1} del producto ${position}`}
+            showLegend={several}
+            showHint={index === 0}
+            requiresExpiry={requiresExpiry}
+            errors={errors.lots?.[lot.key] ?? {}}
+            onChange={(patch) => updateLot(lot.key, patch)}
+            onRemove={several ? () => removeLot(lot.key) : undefined}
           />
-        </FormField>
-
-        <FormField id={`${prefix}-expiry`} label="Fecha de vencimiento" error={errors.expiry_date}>
-          <DatePicker
-            id={`${prefix}-expiry`}
-            value={line.expiry_date}
-            placeholder="Elige la fecha"
-            clearable
-            aria-invalid={Boolean(errors.expiry_date)}
-            aria-describedby={describedBy(`${prefix}-expiry`, false, Boolean(errors.expiry_date))}
-            onChange={(expiry_date) => onChange({ expiry_date })}
-            className="h-11 sm:h-9"
-          />
-        </FormField>
-
-        <FormField
-          id={`${prefix}-quantity`}
-          label="Cantidad afectada"
-          hint="Unidades con la novedad, no las facturadas."
-          error={errors.affected_quantity}
-        >
-          <Input
-            id={`${prefix}-quantity`}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            value={line.affected_quantity}
-            aria-invalid={Boolean(errors.affected_quantity)}
-            aria-describedby={describedBy(`${prefix}-quantity`, true, Boolean(errors.affected_quantity))}
-            onChange={(event) => onChange({ affected_quantity: event.target.value })}
-            className={cn("tabular min-h-11 sm:min-h-9", errors.affected_quantity && "border-danger")}
-          />
-        </FormField>
+        ))}
+        {canAddLot && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={addLot}
+            aria-label={`Agregar lote al producto ${position}`}
+            className="h-11 self-start sm:h-8"
+          >
+            <Plus aria-hidden="true" />
+            Agregar lote
+          </Button>
+        )}
       </div>
     </li>
+  );
+}
+
+function LotRow({
+  lot,
+  prefix,
+  title,
+  legend,
+  showLegend,
+  showHint,
+  requiresExpiry,
+  errors,
+  onChange,
+  onRemove,
+}: {
+  lot: PqrsfLot;
+  prefix: string;
+  /** «Lote 2»: shown once the product has several lots. */
+  title: string;
+  /** «Lote 2 del producto 1»: the group's accessible name. */
+  legend: string;
+  showLegend: boolean;
+  /** The quantity hint is said once, on the first lot. */
+  showHint: boolean;
+  requiresExpiry: boolean;
+  errors: LotErrors;
+  onChange: (patch: Partial<PqrsfLot>) => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <fieldset
+      className={cn(
+        "grid min-w-0 gap-x-4 gap-y-4 sm:grid-cols-3",
+        showLegend && "rounded-md border border-border p-3"
+      )}
+    >
+      {/* The legend names the group for assistive tech in full; the visible
+          title only needs the lot number, the product card already says which. */}
+      <legend className="sr-only">{legend}</legend>
+      {showLegend && (
+        <div className="flex items-center justify-between gap-3 sm:col-span-3">
+          <p aria-hidden="true" className="text-[13px] font-medium text-text-secondary">
+            {title}
+          </p>
+          {onRemove && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onRemove}
+              aria-label={`Quitar ${legend.toLowerCase()}`}
+              className="h-11 sm:h-8"
+            >
+              Quitar lote
+            </Button>
+          )}
+        </div>
+      )}
+
+      <FormField id={`${prefix}-lot`} label="Lote" error={errors.lot}>
+        <Input
+          id={`${prefix}-lot`}
+          value={lot.lot}
+          maxLength={60}
+          aria-invalid={Boolean(errors.lot)}
+          aria-describedby={describedBy(`${prefix}-lot`, false, Boolean(errors.lot))}
+          onChange={(event) => onChange({ lot: event.target.value })}
+          className={cn("min-h-11 sm:min-h-9", errors.lot && "border-danger")}
+        />
+      </FormField>
+
+      <FormField
+        id={`${prefix}-expiry`}
+        label="Fecha de vencimiento"
+        optional={!requiresExpiry}
+        error={errors.expiry_date}
+      >
+        <DatePicker
+          id={`${prefix}-expiry`}
+          value={lot.expiry_date}
+          placeholder="Elige la fecha"
+          clearable
+          aria-invalid={Boolean(errors.expiry_date)}
+          aria-describedby={describedBy(`${prefix}-expiry`, false, Boolean(errors.expiry_date))}
+          onChange={(expiry_date) => onChange({ expiry_date })}
+          className="h-11 sm:h-9"
+        />
+      </FormField>
+
+      <FormField
+        id={`${prefix}-quantity`}
+        label="Cantidad afectada"
+        hint={showHint ? "Unidades con la novedad, no las facturadas." : undefined}
+        error={errors.affected_quantity}
+      >
+        <Input
+          id={`${prefix}-quantity`}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={lot.affected_quantity}
+          aria-invalid={Boolean(errors.affected_quantity)}
+          aria-describedby={describedBy(`${prefix}-quantity`, showHint, Boolean(errors.affected_quantity))}
+          onChange={(event) => onChange({ affected_quantity: event.target.value })}
+          className={cn("tabular min-h-11 sm:min-h-9", errors.affected_quantity && "border-danger")}
+        />
+      </FormField>
+    </fieldset>
   );
 }
 

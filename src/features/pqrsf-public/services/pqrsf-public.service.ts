@@ -2,23 +2,33 @@ import { apiFetch } from "@/shared/lib/api-client";
 
 import type {
   PqrsfCatalog,
+  PqrsfExecutive,
+  PqrsfIntakeServices,
   PqrsfProductOption,
   PqrsfReceipt,
   PqrsfSubmission,
 } from "../types/pqrsf-public.types";
 
-export async function getPqrsfCatalog(): Promise<PqrsfCatalog> {
-  const catalog = await apiFetch<PqrsfCatalog>("/public/pqrsf/catalogs", {
-    publicRequest: true,
-  });
-  // An API without the classification catalog still serves the form: every
-  // type then asks for a written subject, as it did before.
+/** An API without the classification catalog still serves the form: every type then asks for a written subject. */
+function withDefaults(catalog: PqrsfCatalog): PqrsfCatalog {
   return {
     ...catalog,
     subjects: catalog.subjects ?? [],
     dependencies: catalog.dependencies ?? [],
     limits: catalog.limits ?? null,
+    data_policy_url: catalog.data_policy_url ?? null,
   };
+}
+
+export async function getPqrsfCatalog(): Promise<PqrsfCatalog> {
+  return withDefaults(
+    await apiFetch<PqrsfCatalog>("/public/pqrsf/catalogs", { publicRequest: true })
+  );
+}
+
+/** The intranet form's catalog: the public one with the internal types (producto o servicio no conforme). */
+export async function getInternalPqrsfCatalog(): Promise<PqrsfCatalog> {
+  return withDefaults(await apiFetch<PqrsfCatalog>("/pqrsf/internal-requests/catalog"));
 }
 
 export function searchPqrsfProducts(
@@ -32,22 +42,28 @@ export function searchPqrsfProducts(
   });
 }
 
-export function submitPqrsfRequest(
-  input: PqrsfSubmission,
-  idempotencyKey: string
-): Promise<PqrsfReceipt> {
+/** Sales executives the requester can name as responsible where the area asks for one. */
+export function listPqrsfExecutives(): Promise<PqrsfExecutive[]> {
+  return apiFetch<PqrsfExecutive[]>("/public/pqrsf/executives", { publicRequest: true });
+}
+
+/**
+ * The multipart body both forms send. The internal one leaves out the name and
+ * the email: the API takes them from the session.
+ */
+function buildRequestForm(input: PqrsfSubmission, includeContact: boolean): FormData {
   const form = new FormData();
 
   form.append("request_type_id", input.request_type_id);
   form.append("site_id", input.site_id);
   if (input.sends_area && input.area_id) form.append("dependency_id", input.area_id);
-  form.append("full_name", input.full_name);
+  if (includeContact) form.append("full_name", input.full_name);
   form.append("business_name", input.business_name);
   form.append("nit", input.nit);
   form.append("address", input.address);
   form.append("department", input.department);
   form.append("city", input.city);
-  form.append("email", input.email);
+  if (includeContact) form.append("email", input.email);
   // Both are optional once a subject and cause are picked; an empty field is
   // left out instead of sent blank.
   if (input.subject) form.append("subject", input.subject);
@@ -58,6 +74,11 @@ export function submitPqrsfRequest(
     if (input.cause_id) form.append("cause_id", input.cause_id);
   }
 
+  // Only where the attending area asks for one: the API refuses it elsewhere.
+  if (input.sends_responsible && input.responsible_code) {
+    form.append("responsible_code", input.responsible_code);
+  }
+
   const products = input.products ?? [];
   if (products.length > 0) {
     form.append(
@@ -66,9 +87,12 @@ export function submitPqrsfRequest(
         products.map((line) => ({
           invoice_number: line.invoice_number,
           sku: line.product?.sku ?? "",
-          lot: line.lot,
-          expiry_date: line.expiry_date,
-          affected_quantity: Number(line.affected_quantity),
+          lots: line.lots.map((lot) => ({
+            lot: lot.lot,
+            // Without a date the key is left out: the API reads it as none.
+            ...(lot.expiry_date ? { expiry_date: lot.expiry_date } : {}),
+            affected_quantity: Number(lot.affected_quantity),
+          })),
         }))
       )
     );
@@ -92,17 +116,47 @@ export function submitPqrsfRequest(
     }
   }
 
+  form.append("accepts_data_policy", input.accepts_data_policy ? "true" : "false");
+
   for (const image of input.images ?? []) {
     form.append("images", image, image.name);
   }
   for (const video of input.videos ?? []) {
     form.append("videos", video, video.name);
   }
+  return form;
+}
 
+export function submitPqrsfRequest(
+  input: PqrsfSubmission,
+  idempotencyKey: string
+): Promise<PqrsfReceipt> {
   return apiFetch<PqrsfReceipt>("/public/pqrsf/requests", {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: form,
+    body: buildRequestForm(input, true),
     publicRequest: true,
   });
 }
+
+/** Files the request as the signed-in collaborator (with the session cookie). */
+export function submitInternalPqrsfRequest(
+  input: PqrsfSubmission,
+  idempotencyKey: string
+): Promise<PqrsfReceipt> {
+  return apiFetch<PqrsfReceipt>("/pqrsf/internal-requests", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: buildRequestForm(input, false),
+  });
+}
+
+export const PUBLIC_INTAKE_SERVICES: PqrsfIntakeServices = {
+  getCatalog: getPqrsfCatalog,
+  submit: submitPqrsfRequest,
+};
+
+export const INTERNAL_INTAKE_SERVICES: PqrsfIntakeServices = {
+  getCatalog: getInternalPqrsfCatalog,
+  submit: submitInternalPqrsfRequest,
+};
