@@ -24,6 +24,8 @@ import {
   FolderKanban,
   FolderOpen,
   Gauge,
+  PackageX,
+  Truck,
   GraduationCap,
   HandCoins,
   Handshake,
@@ -570,6 +572,23 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   // The fulfilled orders' lines with something undispatched, each with its reason.
   { key: "pendientes-pedidos", name: "Pendientes de pedidos", category: "Nivel de servicio", icon: ClipboardList, available: true, permission: "pendientes-pedidos" },
   { key: "nivel-servicio", name: "Nivel de servicio", category: "Nivel de servicio", icon: Gauge, available: true, permission: "nivel-servicio" },
+  // The suppliers' side (2026-12-03): purchase orders delivered on time and complete, by line and by order.
+  {
+    key: "nivel-servicio-proveedores",
+    name: "Nivel de servicio de proveedores",
+    category: "Nivel de servicio",
+    icon: Truck,
+    available: true,
+    permission: "nivel-servicio-proveedores",
+  },
+  {
+    key: "novedades-entrega-proveedores",
+    name: "Novedades de entrega de proveedores",
+    category: "Nivel de servicio",
+    icon: PackageX,
+    available: true,
+    permission: "novedades-entrega-proveedores",
+  },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
