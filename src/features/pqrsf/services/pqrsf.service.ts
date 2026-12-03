@@ -165,7 +165,7 @@ export function createDependency(
 
 export function updateDependency(
   id: string,
-  input: Partial<Pick<Dependency, "name" | "sort_order" | "is_active">>
+  input: Partial<Pick<Dependency, "name" | "sort_order" | "is_active" | "asks_responsible">>
 ): Promise<Dependency> {
   return apiFetch<Dependency>(`/pqrsf/dependencies/${id}`, {
     method: "PATCH",

@@ -395,7 +395,13 @@ function DependenciesTable({ catalog }: { catalog: TrackingCatalog }) {
   return (
     <SettingsTable
       caption="La dependencia interna que origina o atiende el caso (columna «Dependencia (Interno)» del Excel)."
-      headers={[{ label: "Dependencia" }, { label: "Código" }, { label: "Orden", align: "right" }, { label: "Situación" }]}
+      headers={[
+        { label: "Dependencia" },
+        { label: "Código" },
+        { label: "Responsable en el formulario" },
+        { label: "Orden", align: "right" },
+        { label: "Situación" },
+      ]}
       action={
         <Button variant="secondary" size="sm" className="max-md:h-11" onClick={() => setEditing("new")}>
           <Plus aria-hidden="true" />
@@ -407,6 +413,9 @@ function DependenciesTable({ catalog }: { catalog: TrackingCatalog }) {
         <tr key={item.id} className="h-10">
           <td className="px-3 py-2 font-medium">{item.name}</td>
           <td className="px-3 py-2 font-mono text-[13px]">{item.code}</td>
+          <td className="px-3 py-2">
+            {item.asks_responsible ? "Pide el ejecutivo comercial" : <span className="text-text-secondary">No</span>}
+          </td>
           <td className="tabular px-3 py-2 text-right">{item.sort_order}</td>
           <td className="px-3 py-2"><ActiveBadge active={item.is_active} /></td>
           <Actions>
@@ -427,21 +436,42 @@ function DependenciesTable({ catalog }: { catalog: TrackingCatalog }) {
             { key: "code", label: "Código", kind: "text", createOnly: true, maxLength: 40, hint: "Identificador fijo, en minúsculas y sin espacios." },
             { key: "name", label: "Nombre", kind: "text", maxLength: 120 },
             { key: "sort_order", label: "Orden", kind: "number", min: 0 },
+            {
+              key: "asks_responsible",
+              label: "Pide responsable en el formulario",
+              kind: "checkbox",
+              hint: "Cuando esta área atiende la solicitud, el formulario pide el ejecutivo comercial responsable.",
+            },
           ]}
           initial={
             current
-              ? { name: current.name, sort_order: String(current.sort_order) }
-              : { code: "", name: "", sort_order: String((dependencies.at(-1)?.sort_order ?? 0) + 10) }
+              ? {
+                  name: current.name,
+                  sort_order: String(current.sort_order),
+                  asks_responsible: Boolean(current.asks_responsible),
+                }
+              : {
+                  code: "",
+                  name: "",
+                  sort_order: String((dependencies.at(-1)?.sort_order ?? 0) + 10),
+                  asks_responsible: false,
+                }
           }
-          onSubmit={(values, changed) =>
-            current
-              ? update
-                  .mutateAsync({ id: current.id, input: pick(values, changed, ["sort_order"]) })
-                  .then(() => toast.success("Dependencia guardada."))
-              : create
-                  .mutateAsync(pick(values, ["code", "name", "sort_order"], ["sort_order"]) as Parameters<typeof create.mutateAsync>[0])
-                  .then((created) => toast.success(`Dependencia «${created.name}» creada.`))
-          }
+          onSubmit={async (values, changed) => {
+            if (current) {
+              await update.mutateAsync({ id: current.id, input: pick(values, changed, ["sort_order"]) });
+              toast.success("Dependencia guardada.");
+              return;
+            }
+            const created = await create.mutateAsync(
+              pick(values, ["code", "name", "sort_order"], ["sort_order"]) as Parameters<typeof create.mutateAsync>[0]
+            );
+            // Creation takes no flag: it is set right after, with the PATCH.
+            if (values.asks_responsible) {
+              await update.mutateAsync({ id: created.id, input: { asks_responsible: true } });
+            }
+            toast.success(`Dependencia «${created.name}» creada.`);
+          }}
           onClose={() => setEditing(null)}
         />
       )}

@@ -10,9 +10,12 @@ export const RESOLUTION_HINTS: Record<CaseResolution, string> = {
   no_procede: "No respondemos por el producto.",
 };
 
-/** Complaints and claims cannot be finalized without saying how they ended (the API answers 422). */
+/** Types that cannot be finalized without saying how they ended (the API answers 422). */
+const RESOLUTION_REQUIRED_TYPES = new Set(["queja", "reclamo", "snc"]);
+
+/** Complaints, claims and nonconformities (SNC) must say how they ended. */
 export function requiresResolution(item: Pick<PqrsfCase, "request_type">): boolean {
-  return item.request_type.code === "queja" || item.request_type.code === "reclamo";
+  return RESOLUTION_REQUIRED_TYPES.has(item.request_type.code);
 }
 
 /** Requests may say how they ended too, but are not forced to. */
