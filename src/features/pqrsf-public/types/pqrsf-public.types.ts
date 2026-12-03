@@ -62,6 +62,20 @@ export interface PqrsfProductOption {
   description: string | null;
 }
 
+/** A legal supplier the internal form offers as the supplier involved (one per NIT). */
+export interface PqrsfSupplierOption {
+  /** Without the check digit. */
+  nit: string;
+  name: string;
+  city: string | null;
+}
+
+/** Who files an internal request: shown read-only, the API takes it from the session. */
+export interface PqrsfReporter {
+  name: string;
+  email: string;
+}
+
 export type PickupOrderAnswer = "yes" | "no" | "unknown";
 
 /** One lot of a product as the form holds it: a product may come from several. */
@@ -158,6 +172,12 @@ export interface PqrsfFormValues {
   responsible_code: string;
   /** The requester accepted the data-treatment policy; nothing is sent without it. */
   accepts_data_policy: boolean;
+  /**
+   * The supplier involved, optional and only on the internal form: picked from
+   * the legal supplier master or typed. A NIT the master knows takes its name.
+   */
+  supplier_nit: string;
+  supplier_name: string;
 }
 
 export interface PqrsfSubmission extends PqrsfFormValues {
@@ -202,4 +222,6 @@ export type PqrsfFormMode = "public" | "internal";
 export interface PqrsfIntakeServices {
   getCatalog: () => Promise<PqrsfCatalog>;
   submit: (input: PqrsfSubmission, idempotencyKey: string) => Promise<PqrsfReceipt>;
+  /** The supplier involved: only the internal form looks it up. */
+  searchSuppliers?: (term: string, signal?: AbortSignal) => Promise<PqrsfSupplierOption[]>;
 }

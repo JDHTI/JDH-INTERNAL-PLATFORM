@@ -47,14 +47,20 @@ import type {
   PqrsfIntakeServices,
   PqrsfProductLine,
   PqrsfReceipt,
+  PqrsfReporter,
   PqrsfRequestType,
   PqrsfSubject,
+  PqrsfSupplierOption,
   PqrsfTextField,
 } from "../types/pqrsf-public.types";
 import AttachmentsField from "./attachments-field";
 import ChoiceList from "./choice-list";
 import DocumentRequestFields, { DOCUMENT_OTHER_LIMIT } from "./document-request-fields";
 import { FormField, describedBy } from "./form-field";
+import InvolvedSupplierField, {
+  SUPPLIER_NAME_LIMIT,
+  SUPPLIER_NIT_LIMIT,
+} from "./involved-supplier-field";
 import ProductLinesField, {
   MAX_LOTS,
   PICKUP_ORDER_NUMBER_LIMIT,
@@ -94,6 +100,8 @@ const INITIAL_VALUES: PqrsfFormValues = {
   delivery_date: "",
   responsible_code: "",
   accepts_data_policy: false,
+  supplier_nit: "",
+  supplier_name: "",
 };
 
 /** A catalog with a single type (the internal form's) does not ask for it: it is the type. */
@@ -136,6 +144,8 @@ const FIELD_LABELS: Record<PqrsfErrorField, string> = {
   delivery_date: "Fecha de entrega del pedido",
   responsible_code: "Ejecutivo comercial responsable",
   accepts_data_policy: "Política de tratamiento de datos",
+  supplier_nit: "NIT del proveedor",
+  supplier_name: "Razón social del proveedor",
 };
 
 const FIELD_LIMITS: Partial<Record<PqrsfTextField, number>> = {
@@ -150,6 +160,8 @@ const FIELD_LIMITS: Partial<Record<PqrsfTextField, number>> = {
   description: 4000,
   document_other: DOCUMENT_OTHER_LIMIT,
   pickup_order_number: PICKUP_ORDER_NUMBER_LIMIT,
+  supplier_nit: SUPPLIER_NIT_LIMIT,
+  supplier_name: SUPPLIER_NAME_LIMIT,
 };
 
 /** In the order the fields appear, which is the order the error summary lists them. */
@@ -176,6 +188,8 @@ const ERROR_FIELDS: PqrsfErrorField[] = [
   "delivery_date",
   "pickup_order_requested",
   "pickup_order_number",
+  "supplier_nit",
+  "supplier_name",
   "images",
   "accepts_data_policy",
 ];
@@ -314,19 +328,23 @@ interface ExecutivesResult {
 /**
  * The intake form. `public` is the customers' page, without a session, with the
  * brand band on top. `internal` runs inside the workspace for a signed-in
- * collaborator: no name or email (the API takes them from the session) and no
- * page chrome of its own. Both send the same fields through `services`.
+ * collaborator: the name and email are shown, not asked (the API takes them
+ * from the session), it may name the supplier involved, and it has no page
+ * chrome of its own. Both send the same fields through `services`.
  */
 export default function PqrsfIntakeForm({
   mode = "public",
   services,
+  reporter = null,
 }: {
   mode?: PqrsfFormMode;
   /** Defaults to the endpoints of `mode`. */
   services?: PqrsfIntakeServices;
+  /** Internal mode: who is signed in, shown read-only over their personal data. */
+  reporter?: PqrsfReporter | null;
 }) {
   const isInternal = mode === "internal";
-  const { getCatalog, submit } =
+  const { getCatalog, submit, searchSuppliers } =
     services ?? (isInternal ? INTERNAL_INTAKE_SERVICES : PUBLIC_INTAKE_SERVICES);
   const [catalog, setCatalog] = useState<PqrsfCatalog | null>(null);
   const [catalogState, setCatalogState] = useState<CatalogState>("loading");
@@ -540,6 +558,16 @@ export default function PqrsfIntakeForm({
     setSubmitError(null);
   };
 
+  const pickSupplier = (supplier: PqrsfSupplierOption) => {
+    setValues((current) => ({
+      ...current,
+      supplier_nit: supplier.nit,
+      supplier_name: supplier.name,
+    }));
+    clearFieldErrors("supplier_nit", "supplier_name");
+    setSubmitError(null);
+  };
+
   const updateDataPolicy = (accepted: boolean) => {
     setValues((current) => ({ ...current, accepts_data_policy: accepted }));
     clearFieldErrors("accepts_data_policy");
@@ -697,6 +725,9 @@ export default function PqrsfIntakeForm({
               ? values.pickup_order_number.trim()
               : "",
           delivery_date: products.length > 0 ? values.delivery_date : "",
+          // Only the internal form names a supplier; the public endpoint refuses it.
+          supplier_nit: isInternal ? values.supplier_nit.trim() : "",
+          supplier_name: isInternal ? values.supplier_name.trim() : "",
           images,
           videos,
         },
@@ -841,7 +872,10 @@ export default function PqrsfIntakeForm({
                     </FormField>
                   )}
 
-                  {/* Inside the platform the name and email come from the session. */}
+                  {/* Inside the platform the name and email come from the session:
+                      shown so the reporter knows who files it, never sent. */}
+                  {isInternal && reporter && <ReporterNote reporter={reporter} />}
+
                   {!isInternal && (
                     <FormField id="pqrsf-full-name" label="Nombre completo" error={fieldErrors.full_name}>
                       <InputField
@@ -1129,6 +1163,19 @@ export default function PqrsfIntakeForm({
                     />
                   )}
 
+                  {isInternal && searchSuppliers && (
+                    <InvolvedSupplierField
+                      nit={values.supplier_nit}
+                      name={values.supplier_name}
+                      nitError={fieldErrors.supplier_nit}
+                      nameError={fieldErrors.supplier_name}
+                      search={searchSuppliers}
+                      onNitChange={(value) => updateValue("supplier_nit", value)}
+                      onNameChange={(value) => updateValue("supplier_name", value)}
+                      onPick={pickSupplier}
+                    />
+                  )}
+
                   {selectedType?.allows_attachments && !isDocumentRequest && (
                     <AttachmentsField
                       files={files}
@@ -1307,6 +1354,17 @@ function MicrosoftMark() {
       <rect x="0" y="11" width="10" height="10" />
       <rect x="11" y="11" width="10" height="10" />
     </svg>
+  );
+}
+
+/** The signed-in collaborator, read-only: the API files the request in their name. */
+function ReporterNote({ reporter }: { reporter: PqrsfReporter }) {
+  return (
+    <p className="min-w-0 rounded-md bg-canvas-subtle px-3 py-2 text-[13px] text-text-secondary sm:col-span-2">
+      Reportas como <span className="font-medium text-text-primary">{reporter.name}</span>
+      {" · "}
+      <span className="break-all">{reporter.email}</span>
+    </p>
   );
 }
 
@@ -1519,6 +1577,12 @@ function validateForm(
     } else if (classification.visibleCauses.length > 0 && !classification.cause) {
       errors.cause_id = "Elige la causal que mejor describe lo que pasó.";
     }
+  }
+
+  // The supplier involved is optional; a NIT given must carry digits, as the API asks.
+  const supplierNit = values.supplier_nit.trim();
+  if (mode === "internal" && supplierNit && !/\d/.test(supplierNit)) {
+    errors.supplier_nit = "Escribe el NIT con números, o déjalo vacío.";
   }
 
   if (classification.asksResponsible && !values.responsible_code) {

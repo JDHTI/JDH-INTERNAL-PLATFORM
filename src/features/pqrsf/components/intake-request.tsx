@@ -36,6 +36,8 @@ export default function IntakeRequestSection({
   if (request.selected_subject) rows.push(["Asunto", request.selected_subject.name]);
   if (request.selected_cause) rows.push(["Causal", request.selected_cause.name]);
   if (request.responsible_name) rows.push(["Ejecutivo responsable", request.responsible_name]);
+  const supplier = involvedSupplier(request);
+  if (supplier) rows.push(["Proveedor involucrado", supplier]);
   // With a subject from the list, the written one only complements an «Otro».
   if (request.subject) {
     rows.push([request.selected_subject ? "Asunto escrito" : "Asunto", request.subject]);
@@ -121,6 +123,14 @@ export default function IntakeRequestSection({
       </div>
     </section>
   );
+}
+
+/** «Nombre (NIT)», or whichever of the two the internal form carried. */
+function involvedSupplier(request: IntakeRequest): string | null {
+  const name = request.supplier_name?.trim();
+  const nit = request.supplier_nit?.trim();
+  if (name && nit) return `${name} (${nit})`;
+  return name || (nit ? `NIT ${nit}` : null);
 }
 
 function ProductFact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
