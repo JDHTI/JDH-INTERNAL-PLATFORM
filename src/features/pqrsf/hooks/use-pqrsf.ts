@@ -26,6 +26,7 @@ import {
   generateOm,
   getCaseOpenings,
   getCatalog,
+  getOmOptions,
   getOmSettings,
   listOmHistory,
   listOmTemplates,
@@ -374,10 +375,19 @@ const omKeys = {
   history: () => [...pqrsfKeys.all, "om-history"] as const,
   templates: () => [...pqrsfKeys.all, "om-templates"] as const,
   settings: () => [...pqrsfKeys.all, "om-settings"] as const,
+  options: () => [...pqrsfKeys.all, "om-options"] as const,
 };
 
 export function useCaseOms(id: string, enabled = true) {
   return useQuery({ queryKey: omKeys.list(id), queryFn: () => listOms(id), enabled });
+}
+
+/**
+ * The boxes of the OM format: fixed in the API, so loaded once and kept. An API
+ * without them (before #159) answers 404, and the OM form goes on without them.
+ */
+export function useOmOptions() {
+  return useQuery({ queryKey: omKeys.options(), queryFn: getOmOptions, staleTime: Infinity, gcTime: Infinity });
 }
 
 /** Filling the OM is work on the case: it may move it to En curso and adds a timeline entry. */
