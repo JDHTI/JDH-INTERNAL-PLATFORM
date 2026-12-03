@@ -19,8 +19,8 @@ import {
   useDeleteCase,
   useUpdateCase,
 } from "../hooks/use-pqrsf";
-import { personName, todayIso } from "../lib/format";
-import { PICKUP_ORDER_LABELS } from "../lib/pickup-order";
+import { formatDate, personName, todayIso } from "../lib/format";
+import { PICKUP_ORDER_LABELS, pickupOrderText } from "../lib/pickup-order";
 import {
   RESOLUTION_HINTS,
   RESOLUTION_LABELS,
@@ -550,9 +550,22 @@ export function EditCaseDialog({
 
 // ── Follow-up of the products ──
 
+function followUpOf(item: PqrsfCase) {
+  return {
+    answer: item.classification?.pickup_order_requested ?? "",
+    number: item.classification?.pickup_order_number ?? "",
+    delivery: item.classification?.delivery_date ?? "",
+  };
+}
+
 /**
  * The pickup order and the delivery date: they come with the request, and the
  * order number is often known later, once the order is in the ERP.
+ *
+ * What changed is measured against the values the dialog opened with, not the
+ * live case: the case polls, and a refresh while the dialog is open (the
+ * executive answering the OR by email, a colleague's edit) must not turn the
+ * person's choices into a different request.
  */
 export function EditFollowUpDialog({
   item,
@@ -563,24 +576,26 @@ export function EditFollowUpDialog({
 }) {
   const id = useId();
   const mutation = useUpdateCase(item.id);
-  const original = {
-    answer: item.classification?.pickup_order_requested ?? "",
-    number: item.classification?.pickup_order_number ?? "",
-    delivery: item.classification?.delivery_date ?? "",
-  };
+  const [original] = useState(() => followUpOf(item));
   const [answer, setAnswer] = useState<string>(original.answer);
   const [number, setNumber] = useState(original.number);
   const [delivery, setDelivery] = useState(original.delivery);
+  const live = followUpOf(item);
+  const changedMeanwhile =
+    !mutation.isPending &&
+    !mutation.isSuccess &&
+    (live.answer !== original.answer || live.number !== original.number || live.delivery !== original.delivery);
 
   const changes: UpdateCaseInput = {};
-  if (answer !== original.answer) {
+  // The number only goes with «Sí», and the API accepts it only when the
+  // answer is «Sí»: both travel together, so the number never depends on what
+  // the server holds at that moment. Another answer clears it on the server.
+  const sentNumber = answer === "yes" ? number.trim() : "";
+  const numberChanged = answer === "yes" && sentNumber !== original.number;
+  if (answer !== original.answer || numberChanged) {
     changes.pickup_order_requested = (answer || null) as PickupOrderAnswer | null;
   }
-  // The number only goes with «Sí»; another answer clears it on the server.
-  const sentNumber = answer === "yes" ? number.trim() : "";
-  if (answer === "yes" && sentNumber !== original.number) {
-    changes.pickup_order_number = sentNumber || null;
-  }
+  if (numberChanged) changes.pickup_order_number = sentNumber || null;
   if (delivery !== original.delivery) changes.delivery_date = delivery || null;
   const hasChanges = Object.keys(changes).length > 0;
 
@@ -646,6 +661,14 @@ export function EditFollowUpDialog({
             />
           </Field>
         </div>
+        {changedMeanwhile && (
+          <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-[13px]">
+            Mientras editabas, el caso cambió: orden de recogida «
+            {pickupOrderText((live.answer || null) as PickupOrderAnswer | null, live.number) || "Sin respuesta"}
+            », fecha de entrega {live.delivery ? formatDate(live.delivery) : "sin dato"}. Al guardar
+            solo se envía lo que cambies aquí.
+          </p>
+        )}
         <DialogError message={mutation.error ? errorMessage(mutation.error) : null} />
         <DialogFooter>
           <Button variant="outline" onClick={close}>
