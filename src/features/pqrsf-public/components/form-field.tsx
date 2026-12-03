@@ -7,6 +7,7 @@ export function FormField({
   hint,
   error,
   className,
+  labelAside,
   children,
 }: {
   id: string;
@@ -15,15 +16,27 @@ export function FormField({
   hint?: string;
   error?: string;
   className?: string;
+  /** A control beside the label (a help popover): kept outside the `<label>`, which must not hold a button. */
+  labelAside?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const labelElement = (
+    <label htmlFor={id} className="block text-[13px] font-medium leading-[1.4] tracking-normal">
+      {label}
+      {!optional && <span className="ml-0.5 text-danger" aria-hidden="true">*</span>}
+      {optional && <span className="font-normal text-text-secondary"> (opcional)</span>}
+    </label>
+  );
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="block text-[13px] font-medium leading-[1.4] tracking-normal">
-        {label}
-        {!optional && <span className="ml-0.5 text-danger" aria-hidden="true">*</span>}
-        {optional && <span className="font-normal text-text-secondary"> (opcional)</span>}
-      </label>
+      {labelAside ? (
+        <div className="flex items-center gap-1">
+          {labelElement}
+          {labelAside}
+        </div>
+      ) : (
+        labelElement
+      )}
       {children}
       {hint && (
         <p id={`${id}-hint`} className="text-[13px] text-text-secondary">

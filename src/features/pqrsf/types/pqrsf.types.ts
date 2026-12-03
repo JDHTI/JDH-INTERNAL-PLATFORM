@@ -23,7 +23,8 @@ export interface RequestType {
   asks_area?: boolean;
 }
 
-export type RequestTypeCode = "peticion" | "queja" | "reclamo" | "sugerencia" | "felicitacion";
+/** `snc`: producto o servicio no conforme, offered only on the internal form. */
+export type RequestTypeCode = "peticion" | "queja" | "reclamo" | "sugerencia" | "felicitacion" | "snc";
 
 /** `supplier`: may be escalated to the manufacturer; `internal`: a JDH process failure. */
 export type CauseRoute = "supplier" | "internal" | "none";
@@ -39,6 +40,8 @@ export interface CauseAdmin {
   route: CauseRoute;
   requires_product: boolean;
   allows_product: boolean;
+  /** Every lot of its products must carry the expiry date. */
+  requires_expiry?: boolean;
   is_other: boolean;
   sort_order: number;
   is_active: boolean;
@@ -72,6 +75,7 @@ export type CauseInput = Pick<
   | "route"
   | "requires_product"
   | "allows_product"
+  | "requires_expiry"
   | "is_other"
   | "sort_order"
 >;
@@ -95,6 +99,8 @@ export interface Dependency {
   name: string;
   sort_order: number;
   is_active: boolean;
+  /** Its requests name a responsible on the forms (Comercial: the sales executive). */
+  asks_responsible?: boolean;
 }
 
 export interface DocumentType {
@@ -145,7 +151,8 @@ export interface CaseItem {
   delay_detail: string | null;
 }
 
-export type CaseOrigin = "public_form" | "internal" | "import" | "email";
+/** `internal_form`: filed by a collaborator from the intranet form (producto o servicio no conforme). */
+export type CaseOrigin = "public_form" | "internal_form" | "internal" | "import" | "email";
 
 // A file that arrived by email, stored under the case.
 export interface CaseFile {
@@ -596,6 +603,12 @@ export interface IntakeRequest {
   pickup_order_number?: string | null;
   /** AAAA-MM-DD: when the order with the products was delivered. */
   delivery_date?: string | null;
+  /** The form it came from: the public one or the intranet's (producto o servicio no conforme). */
+  channel?: "public" | "internal";
+  /** The sales executive the requester named responsible, where the area asks for one. */
+  responsible_name?: string | null;
+  /** When the requester accepted the data-treatment policy. */
+  data_policy_accepted_at?: string | null;
   attachments: IntakeAttachment[];
   created_at: string;
 }
@@ -614,8 +627,8 @@ export interface IntakeProduct {
   supplier_code: string | null;
   supplier_name: string | null;
   lot: string;
-  /** AAAA-MM-DD */
-  expiry_date: string;
+  /** AAAA-MM-DD; null when the lot was sent without one (it is optional unless the cause asks). */
+  expiry_date: string | null;
   affected_quantity: number;
 }
 

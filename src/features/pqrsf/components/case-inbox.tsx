@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
+  ClipboardPen,
   CloudOff,
   Columns3,
   Copy,
@@ -28,7 +29,8 @@ import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { DateRangePicker, formatIsoRange } from "@/shared/components/ui/date-range-picker";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
-import { Menu, MenuItem } from "@/shared/components/ui/menu";
+import { INTERNAL_FORM_PATH } from "@/features/pqrsf-public/lib/paths";
+import { Menu, MenuItem, MenuSeparator } from "@/shared/components/ui/menu";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -588,9 +590,11 @@ function InboxScreen({ area, catalog }: { area: string; catalog: TrackingCatalog
 /**
  * The customers' entry point: staff open it to check what the customer sees,
  * or copy the link to send it. The address is built from the current origin,
- * so it is right in every environment the platform runs in.
+ * so it is right in every environment the platform runs in. The internal form
+ * (producto o servicio no conforme) opens here, inside the platform.
  */
 function PublicFormMenu() {
+  const router = useRouter();
   const publicFormUrl = () => `${window.location.origin}/pqrsf`;
 
   const copyLink = async () => {
@@ -622,6 +626,11 @@ function PublicFormMenu() {
       <MenuItem onClick={copyLink}>
         <Copy aria-hidden="true" />
         Copiar vínculo
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem onClick={() => router.push(INTERNAL_FORM_PATH)}>
+        <ClipboardPen aria-hidden="true" />
+        Formulario interno
       </MenuItem>
     </Menu>
   );

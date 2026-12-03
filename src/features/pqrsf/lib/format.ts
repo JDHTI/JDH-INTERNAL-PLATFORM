@@ -28,6 +28,11 @@ export function formatDate(iso: string | null | undefined): string {
   return iso ? dateFormatter.format(parseIsoDate(iso)) : "";
 }
 
+/** A product lot's expiry: optional on the forms, so a lot may have none. */
+export function formatExpiry(iso: string | null | undefined): string {
+  return iso ? formatDate(iso) : "Sin vencimiento";
+}
+
 const dateTimeFormatter = new Intl.DateTimeFormat("es-CO", {
   day: "2-digit",
   month: "2-digit",
@@ -130,6 +135,7 @@ export function personName(person: Person | null | undefined): string {
 
 const ORIGIN_LABELS: Record<CaseOrigin, string> = {
   public_form: "Formulario público",
+  internal_form: "Formulario interno",
   internal: "Registro interno",
   import: "Importado del Excel",
   email: "Correo electrónico",

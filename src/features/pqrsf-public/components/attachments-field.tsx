@@ -5,6 +5,7 @@ import { Camera, Paperclip, Video, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
+import { InfoPopover } from "@/shared/components/ui/info-popover";
 
 import {
   acceptAttribute,
@@ -16,6 +17,9 @@ import {
 } from "../lib/attachments";
 import type { AttachmentLimits } from "../types/pqrsf-public.types";
 import { FormField, describedBy } from "./form-field";
+
+const EVIDENCE_HELP =
+  "Sube fotos del producto donde se vea la avería, la etiqueta con lote y fecha de vencimiento, y el empaque. Varias fotos con detalle, no una imagen suelta.";
 
 /**
  * Evidence picker: photos and, when the catalog allows, a short video. The
@@ -77,6 +81,11 @@ export default function AttachmentsField({
       error={error}
       hint={limits ? describeLimits(limits) : undefined}
       className="sm:col-span-2"
+      labelAside={
+        <InfoPopover label="Qué fotos subir" iconOnly>
+          <p>{EVIDENCE_HELP}</p>
+        </InfoPopover>
+      }
     >
       <input
         ref={fileInputRef}

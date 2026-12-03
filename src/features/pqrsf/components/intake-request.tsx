@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { errorMessage } from "@/shared/lib/api-client";
 import { formatBytes } from "@/shared/lib/format";
 
-import { formatDate, formatDateTime } from "../lib/format";
+import { formatDate, formatDateTime, formatExpiry } from "../lib/format";
 import { pickupOrderText } from "../lib/pickup-order";
 import { downloadAttachment, getAttachmentBlob } from "../services/pqrsf.service";
 import type { IntakeAttachment, IntakeRequest } from "../types/pqrsf.types";
@@ -35,6 +35,7 @@ export default function IntakeRequestSection({
   if (request.selected_area) rows.push(["Área elegida", request.selected_area.name]);
   if (request.selected_subject) rows.push(["Asunto", request.selected_subject.name]);
   if (request.selected_cause) rows.push(["Causal", request.selected_cause.name]);
+  if (request.responsible_name) rows.push(["Ejecutivo responsable", request.responsible_name]);
   // With a subject from the list, the written one only complements an «Otro».
   if (request.subject) {
     rows.push([request.selected_subject ? "Asunto escrito" : "Asunto", request.subject]);
@@ -56,7 +57,8 @@ export default function IntakeRequestSection({
           Solicitud original
         </h2>
         <p className="text-[13px] text-text-secondary">
-          Radicada en el formulario público el {formatDateTime(request.created_at)} ·{" "}
+          Radicada en el formulario {request.channel === "internal" ? "interno" : "público"} el{" "}
+          {formatDateTime(request.created_at)} ·{" "}
           <span className="font-mono">{request.reference}</span>
         </p>
       </div>
@@ -90,7 +92,7 @@ export default function IntakeRequestSection({
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4">
                     <ProductFact label="Factura" value={product.invoice_number} mono />
                     <ProductFact label="Lote" value={product.lot} mono />
-                    <ProductFact label="Vence" value={formatDate(product.expiry_date)} />
+                    <ProductFact label="Vence" value={formatExpiry(product.expiry_date)} />
                     <ProductFact label="Cantidad afectada" value={String(product.affected_quantity)} />
                     <div className="col-span-2 min-w-0 sm:col-span-4">
                       <dt className="text-text-secondary">Proveedor</dt>

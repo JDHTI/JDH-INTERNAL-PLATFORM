@@ -1,4 +1,4 @@
-import { formatDate } from "../lib/format";
+import { formatExpiry } from "../lib/format";
 import type { CaseProduct, PqrsfCase } from "../types/pqrsf.types";
 
 const NO_SUPPLIER = "Sin proveedor en el maestro";
@@ -65,7 +65,7 @@ export default function CaseProducts({ item }: { item: PqrsfCase }) {
                 <td className="px-3 py-2 font-mono text-[13px]">{product.invoice_number}</td>
                 <td className="px-3 py-2 font-mono text-[13px]">{product.lot}</td>
                 <td className="tabular px-3 py-2 text-right whitespace-nowrap">
-                  {formatDate(product.expiry_date)}
+                  {formatExpiry(product.expiry_date)}
                 </td>
                 <td className="tabular px-3 py-2 text-right">{product.affected_quantity}</td>
               </tr>
@@ -89,7 +89,7 @@ export default function CaseProducts({ item }: { item: PqrsfCase }) {
               <dt className="text-text-secondary">Lote</dt>
               <dd className="text-right font-mono break-words">{product.lot}</dd>
               <dt className="text-text-secondary">Vence</dt>
-              <dd className="tabular text-right">{formatDate(product.expiry_date)}</dd>
+              <dd className="tabular text-right">{formatExpiry(product.expiry_date)}</dd>
               <dt className="text-text-secondary">Cantidad afectada</dt>
               <dd className="tabular text-right">{product.affected_quantity}</dd>
             </dl>

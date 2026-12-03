@@ -13,7 +13,6 @@ import { CheckCircle2, TriangleAlert } from "lucide-react";
 
 import {
   ApiError,
-  LOGIN_URL,
   errorMessage,
   type ApiValidationIssue,
 } from "@/shared/lib/api-client";
@@ -29,9 +28,11 @@ import {
   getColombiaCities,
 } from "../data/colombia-territorial";
 import { splitEvidence, validateFiles } from "../lib/attachments";
+import { INTERNAL_FORM_PATH } from "../lib/paths";
 import {
-  getPqrsfCatalog,
-  submitPqrsfRequest,
+  INTERNAL_INTAKE_SERVICES,
+  PUBLIC_INTAKE_SERVICES,
+  listPqrsfExecutives,
 } from "../services/pqrsf-public.service";
 import type {
   AttachmentLimits,
@@ -40,7 +41,10 @@ import type {
   PqrsfCause,
   PqrsfDependency,
   PqrsfErrorField,
+  PqrsfExecutive,
+  PqrsfFormMode,
   PqrsfFormValues,
+  PqrsfIntakeServices,
   PqrsfProductLine,
   PqrsfReceipt,
   PqrsfRequestType,
@@ -52,10 +56,13 @@ import ChoiceList from "./choice-list";
 import DocumentRequestFields, { DOCUMENT_OTHER_LIMIT } from "./document-request-fields";
 import { FormField, describedBy } from "./form-field";
 import ProductLinesField, {
+  MAX_LOTS,
   PICKUP_ORDER_NUMBER_LIMIT,
+  countLots,
   emptyProductLine,
+  type LotErrors,
+  type LotField,
   type ProductLineErrors,
-  type ProductLineField,
 } from "./product-lines-field";
 
 // TODO: the default is a placeholder number until support has a real WhatsApp
@@ -85,7 +92,15 @@ const INITIAL_VALUES: PqrsfFormValues = {
   pickup_order_requested: "",
   pickup_order_number: "",
   delivery_date: "",
+  responsible_code: "",
+  accepts_data_policy: false,
 };
+
+/** A catalog with a single type (the internal form's) does not ask for it: it is the type. */
+function initialValues(catalog: PqrsfCatalog | null): PqrsfFormValues {
+  const only = catalog?.request_types.length === 1 ? catalog.request_types[0] : undefined;
+  return { ...INITIAL_VALUES, request_type_id: only?.id ?? "" };
+}
 
 /** What a new type, subject or document choice clears: it all hangs from them. */
 const CLASSIFICATION_RESET = {
@@ -119,6 +134,8 @@ const FIELD_LABELS: Record<PqrsfErrorField, string> = {
   pickup_order_requested: "Orden de recogida",
   pickup_order_number: "Número de la orden de recogida",
   delivery_date: "Fecha de entrega del pedido",
+  responsible_code: "Ejecutivo comercial responsable",
+  accepts_data_policy: "Política de tratamiento de datos",
 };
 
 const FIELD_LIMITS: Partial<Record<PqrsfTextField, number>> = {
@@ -149,6 +166,7 @@ const ERROR_FIELDS: PqrsfErrorField[] = [
   "city",
   "subject_id",
   "cause_id",
+  "responsible_code",
   "subject",
   "document_category_id",
   "documents",
@@ -159,6 +177,7 @@ const ERROR_FIELDS: PqrsfErrorField[] = [
   "pickup_order_requested",
   "pickup_order_number",
   "images",
+  "accepts_data_policy",
 ];
 
 type CatalogState = "loading" | "error" | "ready";
@@ -182,11 +201,23 @@ interface Classification {
   /** The subjects on screen: those of the chosen area, plus «Otro», which fits any area. */
   visibleSubjects: PqrsfSubject[];
   subject: PqrsfSubject | undefined;
+  /** The causes on screen: the chosen subject's that the chosen area attends. */
+  visibleCauses: PqrsfCause[];
   cause: PqrsfCause | undefined;
   /** «Otro» in the subject or the cause: the description becomes required. */
   isOther: boolean;
   allowsProducts: boolean;
   requiresProducts: boolean;
+  /** Every lot must carry its expiry date. */
+  requiresExpiry: boolean;
+  /** The area that attends the request names a responsible: the sales executive. */
+  asksResponsible: boolean;
+}
+
+/** The areas a subject is listed under; an API without `dependency_ids` only knows its own. */
+function subjectAreas(subject: PqrsfSubject): string[] {
+  if (subject.dependency_ids && subject.dependency_ids.length > 0) return subject.dependency_ids;
+  return subject.dependency_id ? [subject.dependency_id] : [];
 }
 
 function classify(catalog: PqrsfCatalog | null, values: PqrsfFormValues): Classification {
@@ -205,7 +236,11 @@ function classify(catalog: PqrsfCatalog | null, values: PqrsfFormValues): Classi
   // subjects the area narrows the list.
   const sendsArea = type?.asks_area === true;
   const areas = type?.asks_area === false ? [] : catalog?.dependencies ?? [];
-  const inArea = subjects.filter((item) => item.is_other || item.dependency_id === values.area_id);
+  // A subject shows under its own area and under the areas of its causes.
+  const inArea = subjects.filter(
+    (item) => item.is_other || subjectAreas(item).includes(values.area_id)
+  );
+  const filtersByArea = areas.length > 0 && subjects.length > 0 && inArea.length > 0;
   const visibleSubjects =
     areas.length === 0 || subjects.length === 0
       ? subjects
@@ -213,11 +248,33 @@ function classify(catalog: PqrsfCatalog | null, values: PqrsfFormValues): Classi
         ? []
         : // An area with no subject of its own (not even «Otro») shows them all,
           // so a required subject is never left without options.
-          inArea.length > 0
+          filtersByArea
           ? inArea
           : subjects;
   const subject = visibleSubjects.find((item) => item.id === values.subject_id);
-  const cause = subject?.causes.find((item) => item.id === values.cause_id);
+  // Inside the subject, the causes the chosen area attends; «Otro» and the
+  // causes without an area of their own (they go to the subject's) fit any.
+  const causesInArea = (subject?.causes ?? []).filter(
+    (item) => item.is_other || !item.dependency_id || item.dependency_id === values.area_id
+  );
+  const visibleCauses =
+    filtersByArea && causesInArea.length > 0 ? causesInArea : subject?.causes ?? [];
+  const cause = visibleCauses.find((item) => item.id === values.cause_id);
+
+  // The area that attends decides whether a responsible is named, as the API
+  // does: the cause's, else the subject's, else the one chosen on the form.
+  // It is only known once the classification is complete; a document request
+  // never takes one.
+  const classified =
+    subjects.length === 0 || (subject !== undefined && (visibleCauses.length === 0 || cause !== undefined));
+  const attendingArea = isDocumentRequest || !type || !classified
+    ? null
+    : cause?.dependency_id || subject?.dependency_id || (sendsArea ? values.area_id : null);
+  const asksResponsible = Boolean(
+    attendingArea &&
+      catalog?.dependencies.some((item) => item.id === attendingArea && item.asks_responsible)
+  );
+
   return {
     type,
     isDocumentRequest,
@@ -228,10 +285,13 @@ function classify(catalog: PqrsfCatalog | null, values: PqrsfFormValues): Classi
     requiresArea: areas.length > 0 && (sendsArea || subjects.length > 0),
     visibleSubjects,
     subject,
+    visibleCauses,
     cause,
     isOther: Boolean(subject?.is_other || cause?.is_other),
     allowsProducts: Boolean(cause?.allows_product),
     requiresProducts: Boolean(cause?.requires_product),
+    requiresExpiry: Boolean(cause?.requires_expiry),
+    asksResponsible,
   };
 }
 
@@ -246,11 +306,32 @@ function requiresDescription(c: Classification) {
   return !c.isDocumentRequest;
 }
 
-export default function PublicPqrsfForm() {
+interface ExecutivesResult {
+  items: PqrsfExecutive[];
+  error: string | null;
+}
+
+/**
+ * The intake form. `public` is the customers' page, without a session, with the
+ * brand band on top. `internal` runs inside the workspace for a signed-in
+ * collaborator: no name or email (the API takes them from the session) and no
+ * page chrome of its own. Both send the same fields through `services`.
+ */
+export default function PqrsfIntakeForm({
+  mode = "public",
+  services,
+}: {
+  mode?: PqrsfFormMode;
+  /** Defaults to the endpoints of `mode`. */
+  services?: PqrsfIntakeServices;
+}) {
+  const isInternal = mode === "internal";
+  const { getCatalog, submit } =
+    services ?? (isInternal ? INTERNAL_INTAKE_SERVICES : PUBLIC_INTAKE_SERVICES);
   const [catalog, setCatalog] = useState<PqrsfCatalog | null>(null);
   const [catalogState, setCatalogState] = useState<CatalogState>("loading");
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [values, setValues] = useState<PqrsfFormValues>(() => ({ ...INITIAL_VALUES }));
+  const [values, setValues] = useState<PqrsfFormValues>(() => initialValues(null));
   const [files, setFiles] = useState<File[]>([]);
   const [productLines, setProductLines] = useState<PqrsfProductLine[]>([]);
   const [lineErrors, setLineErrors] = useState<Record<string, ProductLineErrors>>({});
@@ -259,15 +340,18 @@ export default function PublicPqrsfForm() {
   const [submission, setSubmission] = useState<PqrsfReceipt | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [focusErrorSummary, setFocusErrorSummary] = useState(0);
+  // Loaded the first time an area asks for a responsible; null until then.
+  const [executives, setExecutives] = useState<ExecutivesResult | null>(null);
+  const executivesRequested = useRef(false);
   const errorSummaryRef = useRef<HTMLDivElement | null>(null);
   const successHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const fetchCatalog = useCallback(async () => {
-    const nextCatalog = await getPqrsfCatalog();
+    const nextCatalog = await getCatalog();
     return nextCatalog.request_types.length > 0 && nextCatalog.sites.length > 0
       ? nextCatalog
       : null;
-  }, []);
+  }, [getCatalog]);
 
   const applyCatalog = useCallback((nextCatalog: PqrsfCatalog | null) => {
     if (!nextCatalog) {
@@ -279,6 +363,10 @@ export default function PublicPqrsfForm() {
 
     setCatalog(nextCatalog);
     setCatalogState("ready");
+    // A single type is preselected; with several the choice is kept.
+    setValues((current) =>
+      current.request_type_id ? current : initialValues(nextCatalog)
+    );
   }, []);
 
   const applyCatalogError = useCallback((error: unknown) => {
@@ -315,7 +403,29 @@ export default function PublicPqrsfForm() {
   }, [applyCatalog, applyCatalogError, fetchCatalog]);
 
   const classification = useMemo(() => classify(catalog, values), [catalog, values]);
-  const { type: selectedType, isDocumentRequest } = classification;
+  const { type: selectedType, isDocumentRequest, asksResponsible } = classification;
+
+  // The executives list is public and the same for everyone: fetched once, the
+  // first time it is needed, and again only when the person retries.
+  useEffect(() => {
+    if (!asksResponsible || executivesRequested.current) return;
+    executivesRequested.current = true;
+    listPqrsfExecutives().then(
+      (items) => setExecutives({ items, error: null }),
+      (error: unknown) => setExecutives({ items: [], error: errorMessage(error) })
+    );
+  }, [asksResponsible, executives]);
+
+  const retryExecutives = () => {
+    executivesRequested.current = false;
+    setExecutives(null);
+  };
+
+  const executiveOptions = useMemo(
+    () => (executives?.items ?? []).map((item) => ({ value: item.code, label: item.name })),
+    [executives]
+  );
+
   const cityOptions = useMemo(
     () => getColombiaCities(values.department),
     [values.department]
@@ -419,19 +529,25 @@ export default function PublicPqrsfForm() {
   const updateArea = (areaId: string) => {
     setValues((current) => ({ ...current, ...CLASSIFICATION_RESET, area_id: areaId }));
     resetProducts();
-    clearFieldErrors("area_id", "subject_id", "cause_id", "subject", "description");
+    clearFieldErrors("area_id", "subject_id", "cause_id", "subject", "description", "responsible_code");
     setSubmitError(null);
   };
 
   const updateSubject = (subjectId: string) => {
     setValues((current) => ({ ...current, ...CLASSIFICATION_RESET, subject_id: subjectId }));
     resetProducts();
-    clearFieldErrors("subject_id", "cause_id", "subject", "description");
+    clearFieldErrors("subject_id", "cause_id", "subject", "description", "responsible_code");
+    setSubmitError(null);
+  };
+
+  const updateDataPolicy = (accepted: boolean) => {
+    setValues((current) => ({ ...current, accepts_data_policy: accepted }));
+    clearFieldErrors("accepts_data_policy");
     setSubmitError(null);
   };
 
   const updateCause = (causeId: string) => {
-    const cause = classification.subject?.causes.find((item) => item.id === causeId);
+    const cause = classification.visibleCauses.find((item) => item.id === causeId);
     setValues((current) => ({
       ...current,
       cause_id: causeId,
@@ -443,26 +559,15 @@ export default function PublicPqrsfForm() {
     // A cause that requires products opens with one line, so what it asks for
     // is in view instead of behind a button.
     else if (cause.requires_product && productLines.length === 0) resetProducts([emptyProductLine()]);
-    clearFieldErrors("cause_id", "subject", "description", "products");
+    // The expiry rule may have changed with the cause: messages about it go.
+    else setLineErrors((current) => withoutExpiryErrors(current));
+    clearFieldErrors("cause_id", "subject", "description", "products", "responsible_code");
     setSubmitError(null);
   };
 
   const updateProductLines = (nextLines: PqrsfProductLine[]) => {
     // An error stays until its own field is edited, as with the other fields.
-    setLineErrors((current) => {
-      const next: Record<string, ProductLineErrors> = {};
-      for (const line of nextLines) {
-        const errors = current[line.key];
-        if (!errors) continue;
-        const previous = productLines.find((item) => item.key === line.key);
-        const kept = { ...errors };
-        for (const field of Object.keys(errors) as ProductLineField[]) {
-          if (previous && lineValue(previous, field) !== lineValue(line, field)) delete kept[field];
-        }
-        if (Object.keys(kept).length > 0) next[line.key] = kept;
-      }
-      return next;
-    });
+    setLineErrors((current) => keepUnchangedErrors(current, productLines, nextLines));
     if (nextLines.length === 0) {
       setValues((current) => ({
         ...current,
@@ -473,7 +578,12 @@ export default function PublicPqrsfForm() {
       clearFieldErrors("pickup_order_requested", "pickup_order_number", "delivery_date");
     }
     setProductLines(nextLines);
-    if (nextLines.length !== productLines.length) clearFieldErrors("products");
+    if (
+      nextLines.length !== productLines.length ||
+      countLots(nextLines) !== countLots(productLines)
+    ) {
+      clearFieldErrors("products");
+    }
     setSubmitError(null);
   };
 
@@ -527,7 +637,8 @@ export default function PublicPqrsfForm() {
       classification,
       files,
       catalog?.limits ?? null,
-      productLines
+      productLines,
+      mode
     );
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
@@ -551,10 +662,11 @@ export default function PublicPqrsfForm() {
 
     setIsSubmitting(true);
     try {
-      const receipt = await submitPqrsfRequest(
+      const receipt = await submit(
         {
           ...values,
           sends_area: classification.sendsArea,
+          sends_responsible: classification.asksResponsible,
           full_name: values.full_name.trim(),
           business_name: values.business_name.trim(),
           nit: values.nit.trim(),
@@ -573,7 +685,11 @@ export default function PublicPqrsfForm() {
           products: products.map((line) => ({
             ...line,
             invoice_number: line.invoice_number.trim(),
-            lot: line.lot.trim(),
+            lots: line.lots.map((lot) => ({
+              ...lot,
+              lot: lot.lot.trim(),
+              affected_quantity: lot.affected_quantity.trim(),
+            })),
           })),
           pickup_order_requested: products.length > 0 ? values.pickup_order_requested : "",
           pickup_order_number:
@@ -588,7 +704,7 @@ export default function PublicPqrsfForm() {
       );
 
       setSubmission(receipt);
-      setValues({ ...INITIAL_VALUES });
+      setValues(initialValues(catalog));
       setFiles([]);
       setProductLines([]);
       setLineErrors({});
@@ -607,7 +723,7 @@ export default function PublicPqrsfForm() {
 
   const startNewRequest = () => {
     setSubmission(null);
-    setValues({ ...INITIAL_VALUES });
+    setValues(initialValues(catalog));
     setFiles([]);
     setProductLines([]);
     setLineErrors({});
@@ -616,40 +732,15 @@ export default function PublicPqrsfForm() {
   };
 
   const subjectList = classification.visibleSubjects;
-  const causes = classification.subject?.causes ?? [];
+  const causes = classification.visibleCauses;
   const showWrittenSubject = asksWrittenSubject(classification);
   const descriptionRequired = requiresDescription(classification);
+  // One type is not a choice: it is preselected and the picker stays out of the way.
+  const asksType = (catalog?.request_types.length ?? 0) > 1;
+  const dataPolicyUrl = catalog?.data_policy_url ?? null;
 
-  return (
-    <main className="min-h-dvh bg-canvas text-text-primary">
-      {/* The black band is the brand's anchor over an always-light form. It
-          uses the sidebar tokens, dark in every theme: white on it is 16.88:1
-          and the muted text 7.52:1. */}
-      <header className="bg-sidebar text-sidebar-foreground">
-        <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-7 md:px-6 md:pt-6 md:pb-8">
-          {/* Sized at what it renders (48px tall), so the srcset does not ship
-              the 1200px source. */}
-          <Image
-            src="/logos/full-white.png"
-            alt="Juan D. Hoyos Distribuciones"
-            width={126}
-            height={48}
-            priority
-            className="h-12 w-auto"
-          />
-          <div className="space-y-2">
-            <p className="text-[13px] font-medium text-sidebar-muted">Presenta tu PQRSF</p>
-            <h1 className="text-2xl font-semibold tracking-tight">¡Queremos escucharte!</h1>
-            <p className="max-w-prose text-sm text-sidebar-muted">
-              En nuestra empresa valoramos sus comentarios y sugerencias. Este formulario nos permite mejorar continuamente nuestros productos y servicios. Por favor, diligencie la siguiente información para brindarte una respuesta adecuada.
-            </p>
-            <StaffAccess />
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-
+  const body = (
+      <>
         {catalogState === "loading" && <CatalogLoading />}
 
         {catalogState === "error" && (
@@ -675,15 +766,17 @@ export default function PublicPqrsfForm() {
                   />
                 )}
 
-                <ChoiceList
-                  id="pqrsf-request-type-id"
-                  name="request_type_id"
-                  legend="Tipo de solicitud"
-                  options={catalog.request_types}
-                  value={values.request_type_id}
-                  error={fieldErrors.request_type_id}
-                  onChange={updateRequestType}
-                />
+                {asksType && (
+                  <ChoiceList
+                    id="pqrsf-request-type-id"
+                    name="request_type_id"
+                    legend="Tipo de solicitud"
+                    options={catalog.request_types}
+                    value={values.request_type_id}
+                    error={fieldErrors.request_type_id}
+                    onChange={updateRequestType}
+                  />
+                )}
 
                 {/* The type decides what the rest asks for, so the rest waits
                     for it: two steps without numbering them. A disabled
@@ -748,30 +841,35 @@ export default function PublicPqrsfForm() {
                     </FormField>
                   )}
 
-                  <FormField id="pqrsf-full-name" label="Nombre completo" error={fieldErrors.full_name}>
-                    <InputField
-                      id="pqrsf-full-name"
-                      name="full_name"
-                      value={values.full_name}
-                      autoComplete="name"
-                      maxLength={FIELD_LIMITS.full_name}
-                      error={fieldErrors.full_name}
-                      onChange={(event) => updateValue("full_name", event.target.value)}
-                    />
-                  </FormField>
+                  {/* Inside the platform the name and email come from the session. */}
+                  {!isInternal && (
+                    <FormField id="pqrsf-full-name" label="Nombre completo" error={fieldErrors.full_name}>
+                      <InputField
+                        id="pqrsf-full-name"
+                        name="full_name"
+                        value={values.full_name}
+                        autoComplete="name"
+                        maxLength={FIELD_LIMITS.full_name}
+                        error={fieldErrors.full_name}
+                        onChange={(event) => updateValue("full_name", event.target.value)}
+                      />
+                    </FormField>
+                  )}
 
-                  <FormField id="pqrsf-email" label="Correo electrónico" error={fieldErrors.email}>
-                    <InputField
-                      id="pqrsf-email"
-                      name="email"
-                      type="email"
-                      value={values.email}
-                      autoComplete="email"
-                      maxLength={FIELD_LIMITS.email}
-                      error={fieldErrors.email}
-                      onChange={(event) => updateValue("email", event.target.value)}
-                    />
-                  </FormField>
+                  {!isInternal && (
+                    <FormField id="pqrsf-email" label="Correo electrónico" error={fieldErrors.email}>
+                      <InputField
+                        id="pqrsf-email"
+                        name="email"
+                        type="email"
+                        value={values.email}
+                        autoComplete="email"
+                        maxLength={FIELD_LIMITS.email}
+                        error={fieldErrors.email}
+                        onChange={(event) => updateValue("email", event.target.value)}
+                      />
+                    </FormField>
+                  )}
 
                   <FormField id="pqrsf-business-name" label="Razón social" error={fieldErrors.business_name}>
                     <InputField
@@ -896,6 +994,46 @@ export default function PublicPqrsfForm() {
                     />
                   )}
 
+                  {asksResponsible && (
+                    <FormField
+                      id="pqrsf-responsible-code"
+                      label="Ejecutivo comercial responsable"
+                      hint={
+                        executives?.error
+                          ? undefined
+                          : "El ejecutivo que atiende al cliente. Escribe para buscarlo por nombre."
+                      }
+                      error={fieldErrors.responsible_code}
+                      className="sm:col-span-2"
+                    >
+                      {executives?.error ? (
+                        <div
+                          role="alert"
+                          className="flex flex-wrap items-center gap-2 rounded-md border border-danger bg-danger-surface px-3 py-2 text-[13px] text-danger"
+                        >
+                          <span>No se pudo cargar la lista de ejecutivos: {executives.error}</span>
+                          <Button type="button" variant="outline" size="sm" onClick={retryExecutives}>
+                            Reintentar
+                          </Button>
+                        </div>
+                      ) : (
+                        <SearchableDropdown
+                          id="pqrsf-responsible-code"
+                          name="responsible_code"
+                          value={values.responsible_code}
+                          options={executiveOptions}
+                          onValueChange={(value) => updateValue("responsible_code", value)}
+                          placeholder={executives ? "Escribe para buscar un ejecutivo" : "Cargando ejecutivos…"}
+                          emptyMessage={executives ? "No hay ejecutivos con ese nombre." : "Cargando ejecutivos…"}
+                          disabled={!executives}
+                          invalid={Boolean(fieldErrors.responsible_code)}
+                          required
+                          describedBy={describedBy("pqrsf-responsible-code", true, Boolean(fieldErrors.responsible_code))}
+                        />
+                      )}
+                    </FormField>
+                  )}
+
                   {selectedType && showWrittenSubject && (
                     <FormField
                       id="pqrsf-subject"
@@ -974,6 +1112,7 @@ export default function PublicPqrsfForm() {
                     <ProductLinesField
                       lines={productLines}
                       required={classification.requiresProducts}
+                      requiresExpiry={classification.requiresExpiry}
                       error={fieldErrors.products}
                       lineErrors={lineErrors}
                       pickupOrder={values.pickup_order_requested}
@@ -1001,23 +1140,61 @@ export default function PublicPqrsfForm() {
                   )}
                 </fieldset>
 
-                <div className="flex flex-col gap-2 border-t border-border pt-5 sm:items-end">
+                <div className="flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-start sm:justify-between">
+                  <DataPolicyConsent
+                    checked={values.accepts_data_policy}
+                    url={dataPolicyUrl}
+                    error={fieldErrors.accepts_data_policy}
+                    onChange={updateDataPolicy}
+                  />
                   <Button
                     type="submit"
                     size="lg"
                     disabled={isSubmitting}
-                    className="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                    className="min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto"
                   >
                     {isSubmitting ? "Enviando solicitud…" : "Enviar solicitud"}
                   </Button>
-                  <p className="text-[13px] text-text-secondary" aria-live="polite">
-                    Tus datos se usan para gestionar y responder esta solicitud.
-                  </p>
                 </div>
               </div>
             </form>
           )
         )}
+      </>
+  );
+
+  if (isInternal) return <div className="flex flex-col gap-6">{body}</div>;
+
+  return (
+    <main className="min-h-dvh bg-canvas text-text-primary">
+      {/* The black band is the brand's anchor over an always-light form. It
+          uses the sidebar tokens, dark in every theme: white on it is 16.88:1
+          and the muted text 7.52:1. */}
+      <header className="bg-sidebar text-sidebar-foreground">
+        <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-7 md:px-6 md:pt-6 md:pb-8">
+          {/* Sized at what it renders (48px tall), so the srcset does not ship
+              the 1200px source. */}
+          <Image
+            src="/logos/full-white.png"
+            alt="Juan D. Hoyos Distribuciones"
+            width={126}
+            height={48}
+            priority
+            className="h-12 w-auto"
+          />
+          <div className="space-y-2">
+            <p className="text-[13px] font-medium text-sidebar-muted">Presenta tu PQRSF</p>
+            <h1 className="text-2xl font-semibold tracking-tight">¡Queremos escucharte!</h1>
+            <p className="max-w-prose text-sm text-sidebar-muted">
+              En nuestra empresa valoramos sus comentarios y sugerencias. Este formulario nos permite mejorar continuamente nuestros productos y servicios. Por favor, diligencie la siguiente información para brindarte una respuesta adecuada.
+            </p>
+            <StaffAccess />
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+        {body}
 
         <p className="text-[13px] text-text-secondary">
           Si necesitas ayuda para completar el formulario, comunícate con soporte{" "}
@@ -1038,16 +1215,74 @@ export default function PublicPqrsfForm() {
 }
 
 /**
- * JDH staff file their complaints inside the platform, with their session.
- * A plain link: the public form never touches the session itself. The API's
- * login takes no return path, so the person lands on the platform's home.
+ * The required consent beside «Enviar solicitud». The policy opens in its own
+ * tab so the form keeps what was typed. The link sits in the label's text but
+ * a click on it follows the link without ticking the box.
+ */
+function DataPolicyConsent({
+  checked,
+  url,
+  error,
+  onChange,
+}: {
+  checked: boolean;
+  url: string | null;
+  error?: string;
+  onChange: (checked: boolean) => void;
+}) {
+  const policy = "política de tratamiento de datos";
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-h-11 items-start gap-2.5 sm:min-h-10 sm:items-center">
+        <input
+          id="pqrsf-accepts-data-policy"
+          type="checkbox"
+          required
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? "pqrsf-accepts-data-policy-error" : undefined}
+          className="mt-0.5 size-4 shrink-0 accent-[var(--primary)] sm:mt-0"
+        />
+        <label htmlFor="pqrsf-accepts-data-policy" className="text-sm">
+          Acepto la{" "}
+          {url ? (
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-sm font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-control"
+            >
+              {policy}
+              <span className="sr-only"> (se abre en una pestaña nueva)</span>
+            </a>
+          ) : (
+            policy
+          )}
+          <span className="ml-0.5 text-danger" aria-hidden="true">*</span>
+        </label>
+      </div>
+      {error && (
+        <p id="pqrsf-accepts-data-policy-error" className="text-[13px] text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * JDH staff file their nonconformities inside the platform, with their
+ * session, in the internal form. A plain link: the public form never touches
+ * the session itself. Without a session the workspace sends the person to sign
+ * in first (the login takes no return path, so they land on the home page).
  */
 function StaffAccess() {
   return (
     // On the black band: outlined in the muted white (7.52:1, well over the
     // 3:1 a control needs), with the band's own hover and focus colors.
     <a
-      href={LOGIN_URL}
+      href={INTERNAL_FORM_PATH}
       className={cn(
         buttonVariants({ variant: "outline" }),
         "mt-3 h-11 whitespace-normal border-sidebar-muted text-sidebar-foreground hover:bg-sidebar-hover sm:h-9",
@@ -1253,17 +1488,25 @@ const REQUIRED_TEXT_FIELDS: PqrsfTextField[] = [
   "email",
 ];
 
+/** The internal form takes the name and the email from the session. */
+const SESSION_FIELDS: PqrsfTextField[] = ["full_name", "email"];
+
 function validateForm(
   values: PqrsfFormValues,
   classification: Classification,
   files: File[],
   limits: AttachmentLimits | null,
-  productLines: PqrsfProductLine[]
+  productLines: PqrsfProductLine[],
+  mode: PqrsfFormMode
 ): { errors: FieldErrors; lineErrors: Record<string, ProductLineErrors> } {
   const selectedType = classification.type;
   const errors: FieldErrors = {};
   let lineErrors: Record<string, ProductLineErrors> = {};
-  for (const field of REQUIRED_TEXT_FIELDS) {
+  const required =
+    mode === "internal"
+      ? REQUIRED_TEXT_FIELDS.filter((field) => !SESSION_FIELDS.includes(field))
+      : REQUIRED_TEXT_FIELDS;
+  for (const field of required) {
     const message = validateField(field, values, selectedType);
     if (message) errors[field] = message;
   }
@@ -1273,9 +1516,17 @@ function validateForm(
   } else if (classification.subjects.length > 0) {
     if (!classification.subject) {
       errors.subject_id = "Elige el asunto de tu solicitud.";
-    } else if (classification.subject.causes.length > 0 && !classification.cause) {
+    } else if (classification.visibleCauses.length > 0 && !classification.cause) {
       errors.cause_id = "Elige la causal que mejor describe lo que pasó.";
     }
+  }
+
+  if (classification.asksResponsible && !values.responsible_code) {
+    errors.responsible_code = "Elige el ejecutivo comercial responsable de la lista.";
+  }
+
+  if (!values.accepts_data_policy) {
+    errors.accepts_data_policy = "Acepta la política de tratamiento de datos para enviar la solicitud.";
   }
 
   const subject = values.subject.trim();
@@ -1298,7 +1549,7 @@ function validateForm(
     if (classification.requiresProducts && productLines.length === 0) {
       errors.products = "Agrega al menos un producto: la causal que elegiste lo exige.";
     }
-    lineErrors = validateProductLines(productLines);
+    lineErrors = validateProductLines(productLines, classification.requiresExpiry);
     const invalid = productLines
       .map((line, index) => (lineErrors[line.key] ? index + 1 : null))
       .filter((position): position is number => position !== null);
@@ -1306,6 +1557,8 @@ function validateForm(
       errors.products = invalid.length === 1
         ? `Completa los datos del producto ${invalid[0]}.`
         : `Completa los datos de los productos ${invalid.join(", ")}.`;
+    } else if (countLots(productLines) > MAX_LOTS) {
+      errors.products = `Una solicitud admite máximo ${MAX_LOTS} lotes en total.`;
     }
     if (productLines.length > 0 && !values.pickup_order_requested) {
       errors.pickup_order_requested = "Indica si ya solicitaste la orden de recogida.";
@@ -1336,27 +1589,85 @@ function validateForm(
   return { errors, lineErrors };
 }
 
-function validateProductLines(lines: PqrsfProductLine[]): Record<string, ProductLineErrors> {
+const EXPIRY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const LOT_FIELDS: LotField[] = ["lot", "expiry_date", "affected_quantity"];
+
+function validateProductLines(
+  lines: PqrsfProductLine[],
+  requiresExpiry: boolean
+): Record<string, ProductLineErrors> {
   const result: Record<string, ProductLineErrors> = {};
   for (const line of lines) {
     const errors: ProductLineErrors = {};
     if (!line.product) errors.sku = "Busca la referencia y elígela de la lista.";
     if (!line.invoice_number.trim()) errors.invoice_number = "Escribe el número de la factura.";
-    if (!line.lot.trim()) errors.lot = "Escribe el lote; está impreso en el empaque.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(line.expiry_date)) {
-      errors.expiry_date = "Indica la fecha de vencimiento que trae el empaque.";
+    const lots: Record<string, LotErrors> = {};
+    for (const lot of line.lots) {
+      const lotErrors: LotErrors = {};
+      if (!lot.lot.trim()) lotErrors.lot = "Escribe el lote; está impreso en el empaque.";
+      // Optional unless the cause asks for it; a date given must still be whole.
+      if (lot.expiry_date ? !EXPIRY_PATTERN.test(lot.expiry_date) : requiresExpiry) {
+        lotErrors.expiry_date = "Indica la fecha de vencimiento que trae el empaque.";
+      }
+      const quantity = Number(lot.affected_quantity);
+      if (!/^\d+$/.test(lot.affected_quantity.trim()) || quantity < 1) {
+        lotErrors.affected_quantity = "Escribe cuántas unidades, un número entero mayor que 0.";
+      }
+      if (Object.keys(lotErrors).length > 0) lots[lot.key] = lotErrors;
     }
-    const quantity = Number(line.affected_quantity);
-    if (!/^\d+$/.test(line.affected_quantity.trim()) || quantity < 1) {
-      errors.affected_quantity = "Escribe cuántas unidades, un número entero mayor que 0.";
-    }
+    if (Object.keys(lots).length > 0) errors.lots = lots;
     if (Object.keys(errors).length > 0) result[line.key] = errors;
   }
   return result;
 }
 
-function lineValue(line: PqrsfProductLine, field: ProductLineField): string {
-  return field === "sku" ? line.product?.sku ?? "" : line[field];
+/** A cause change can drop the expiry requirement: its messages go with it. */
+function withoutExpiryErrors(
+  current: Record<string, ProductLineErrors>
+): Record<string, ProductLineErrors> {
+  const next: Record<string, ProductLineErrors> = {};
+  for (const [key, errors] of Object.entries(current)) {
+    const lots: Record<string, LotErrors> = {};
+    for (const [lotKey, lotErrors] of Object.entries(errors.lots ?? {})) {
+      const rest = { ...lotErrors };
+      delete rest.expiry_date;
+      if (Object.keys(rest).length > 0) lots[lotKey] = rest;
+    }
+    const kept: ProductLineErrors = { ...errors, lots: Object.keys(lots).length > 0 ? lots : undefined };
+    if (kept.sku || kept.invoice_number || kept.lots) next[key] = kept;
+  }
+  return next;
+}
+
+/** An error stays until its own field is edited: only the edited fields lose theirs. */
+function keepUnchangedErrors(
+  current: Record<string, ProductLineErrors>,
+  previousLines: PqrsfProductLine[],
+  nextLines: PqrsfProductLine[]
+): Record<string, ProductLineErrors> {
+  const next: Record<string, ProductLineErrors> = {};
+  for (const line of nextLines) {
+    const errors = current[line.key];
+    if (!errors) continue;
+    const previous = previousLines.find((item) => item.key === line.key);
+    const kept: ProductLineErrors = { ...errors };
+    if (previous && previous.invoice_number !== line.invoice_number) delete kept.invoice_number;
+    if (previous && (previous.product?.sku ?? "") !== (line.product?.sku ?? "")) delete kept.sku;
+    const lots: Record<string, LotErrors> = {};
+    for (const lot of line.lots) {
+      const lotErrors = errors.lots?.[lot.key];
+      if (!lotErrors) continue;
+      const previousLot = previous?.lots.find((item) => item.key === lot.key);
+      const keptLot = { ...lotErrors };
+      for (const field of LOT_FIELDS) {
+        if (previousLot && previousLot[field] !== lot[field]) delete keptLot[field];
+      }
+      if (Object.keys(keptLot).length > 0) lots[lot.key] = keptLot;
+    }
+    kept.lots = Object.keys(lots).length > 0 ? lots : undefined;
+    if (kept.sku || kept.invoice_number || kept.lots) next[line.key] = kept;
+  }
+  return next;
 }
 
 function validateField(

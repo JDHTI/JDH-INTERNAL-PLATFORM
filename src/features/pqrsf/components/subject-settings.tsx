@@ -39,6 +39,9 @@ import {
 /** The API caps every option description (types, subjects, causes) at one short line. */
 export const OPTION_DESCRIPTION_LIMIT = 120;
 
+const SNC_CODE = "snc";
+const SNC_NAME = "Producto o servicio no conforme";
+
 const ROUTE_LABELS: Record<CauseRoute, string> = {
   supplier: "Proveedor",
   internal: "Proceso interno",
@@ -88,7 +91,16 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
 
   const dependencyName = (id: string | null) =>
     id ? catalog.dependencies.find((item) => item.id === id)?.name ?? "Dependencia desconocida" : null;
-  const typeName = (code: string) => requestTypes.find((type) => type.code === code)?.name ?? code;
+  // SNC is offered only on the internal form; an API that does not list it yet
+  // in the types still lets a subject be offered to it.
+  const typeOptions = requestTypes.some((type) => type.code === SNC_CODE)
+    ? requestTypes.map((type) => ({ value: type.code, label: type.name }))
+    : [
+        ...requestTypes.map((type) => ({ value: type.code, label: type.name })),
+        { value: SNC_CODE, label: SNC_NAME },
+      ];
+  const typeName = (code: string) =>
+    typeOptions.find((option) => option.value === code)?.label ?? code;
 
   const dependencyOptions = (currentId: string | null) => [
     { value: "", label: "Sin dependencia" },
@@ -137,8 +149,8 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
       key: "request_type_codes",
       label: "Tipos que lo ofrecen",
       kind: "multi",
-      options: requestTypes.map((type) => ({ value: type.code, label: type.name })),
-      hint: "Al menos uno. El asunto solo aparece cuando el cliente elige uno de estos tipos.",
+      options: typeOptions,
+      hint: "Al menos uno. El asunto solo aparece cuando el cliente elige uno de estos tipos. «Producto o servicio no conforme» es el del formulario interno.",
     },
     {
       key: "dependency_id",
@@ -176,7 +188,13 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
       label: "Productos",
       kind: "select",
       options: (Object.keys(PRODUCT_LABELS) as ProductRule[]).map((value) => ({ value, label: PRODUCT_LABELS[value] })),
-      hint: "Si el formulario muestra la sección de productos (factura, referencia, lote, vencimiento, cantidad) y si exige al menos uno.",
+      hint: "Si el formulario muestra la sección de productos (factura, referencia y sus lotes) y si exige al menos uno.",
+    },
+    {
+      key: "requires_expiry",
+      label: "Exige fecha de vencimiento",
+      kind: "checkbox",
+      hint: "Cada lote de los productos debe traer su fecha de vencimiento. Sin marcar, es opcional.",
     },
     { key: "is_other", label: "Es «Otro»", kind: "checkbox", hint: OTHER_HINT },
     { key: "sort_order", label: "Orden", kind: "number", min: 0, hint: "Posición dentro del asunto." },
@@ -357,6 +375,7 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
                   dependency_id: cause.dependency_id ?? "",
                   route: cause.route,
                   products: productRule(cause),
+                  requires_expiry: Boolean(cause.requires_expiry),
                   is_other: cause.is_other,
                   sort_order: String(cause.sort_order),
                 }
@@ -367,6 +386,7 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
                   dependency_id: "",
                   route: "none",
                   products: "none",
+                  requires_expiry: false,
                   is_other: false,
                   sort_order: nextOrder(causeSubject.causes),
                 }
@@ -379,7 +399,7 @@ export default function SubjectSettings({ catalog }: { catalog: TrackingCatalog 
               : createCause
                   .mutateAsync({
                     subjectId: causeSubject.id,
-                    input: toInput(values, ["code", "name", "description", "dependency_id", "route", "products", "is_other", "sort_order"]) as unknown as CauseInput,
+                    input: toInput(values, ["code", "name", "description", "dependency_id", "route", "products", "requires_expiry", "is_other", "sort_order"]) as unknown as CauseInput,
                   })
                   .then((created: CauseAdmin) => toast.success(`Causal «${created.name}» creada.`))
           }
@@ -424,7 +444,12 @@ function CauseRow({
       <td className="px-3 py-2 font-mono text-[13px]">{cause.code}</td>
       <td className="px-3 py-2">{dependency}</td>
       <td className="px-3 py-2 whitespace-nowrap">{ROUTE_LABELS[cause.route]}</td>
-      <td className="px-3 py-2 whitespace-nowrap">{PRODUCT_LABELS[productRule(cause)]}</td>
+      <td className="px-3 py-2 whitespace-nowrap">
+        {PRODUCT_LABELS[productRule(cause)]}
+        {cause.requires_expiry && (
+          <span className="block text-[13px] text-text-secondary">Exige vencimiento</span>
+        )}
+      </td>
       <td className="px-3 py-2"><ActiveBadge active={cause.is_active} /></td>
       <Actions>
         <ToggleActive name={cause.name} active={cause.is_active} onToggle={onToggle} />
