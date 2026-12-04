@@ -267,9 +267,10 @@ export interface RetireResult {
 }
 
 /**
- * `POST /supplier-supports/delete`: deletes for good the chosen supports, or every one the filter
- * finds (the same filter as /retire), with their requests and history; the DWH keeps them as voided.
- * All or nothing: 409 when one changed. Answers `{deleted}`.
+ * `POST /supplier-supports/delete/jobs`: deletes for good the chosen supports, or every one the
+ * filter finds (the same filter as /retire), with their requests and history; the DWH keeps them
+ * as voided. No cap since API #168; it runs in the background because 15.000 take ~38 s and the
+ * proxy cuts at 30 s. All or nothing.
  */
 export interface DeleteSupportsBody {
   /** 3 to 500 characters. */

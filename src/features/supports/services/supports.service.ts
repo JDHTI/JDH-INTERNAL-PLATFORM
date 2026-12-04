@@ -118,9 +118,36 @@ export async function retireSupports(body: RetireBody): Promise<RetireResult> {
   return apiFetch<RetireResult>("/supplier-supports/retire", { method: "POST", body });
 }
 
-/** For good, with their requests and history (`can_delete` only). All or nothing: 409 when one changed. */
+/** A deletion sent to the background (`/supplier-supports/delete/jobs`, API #168). */
+interface DeletionJob {
+  id: string;
+  status: "procesando" | "terminada" | "fallida";
+  deleted: number | null;
+  error: string | null;
+}
+
+// Past 30 minutes the API itself shows a lost job as failed; a little more, to see it.
+const DELETE_GIVE_UP_MS = 35 * 60_000;
+
+/**
+ * For good, with their requests and history (`can_delete` only), without a cap (API #168). The
+ * job is created at once (403 or 422 come back right away, with nothing started) and asked for
+ * every 2 s until it ends. All or nothing: a failed job rejects with its reason and deleted none.
+ */
 export async function deleteSupports(body: DeleteSupportsBody): Promise<DeleteResult> {
-  return apiFetch<DeleteResult>("/supplier-supports/delete", { method: "POST", body });
+  let job = await apiFetch<DeletionJob>("/supplier-supports/delete/jobs", { method: "POST", body });
+  const started = Date.now();
+  while (job.status === "procesando") {
+    if (Date.now() - started > DELETE_GIVE_UP_MS) {
+      throw new ApiError(504, "La eliminación está tardando demasiado; revisa el maestro antes de intentarlo de nuevo.");
+    }
+    await wait(BULK_POLL_MS);
+    job = await apiFetch<DeletionJob>(`/supplier-supports/delete/jobs/${encodeURIComponent(job.id)}`);
+  }
+  if (job.status === "fallida" || job.deleted === null) {
+    throw new ApiError(422, job.error ?? "No se pudo eliminar; intenta de nuevo.");
+  }
+  return { deleted: job.deleted };
 }
 
 /** A commercial supplier by its code ("Cod. Proveedor"); 404 if the masters do not have it. */

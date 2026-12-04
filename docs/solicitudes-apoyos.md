@@ -217,3 +217,16 @@ Un apoyo se crea para todo el grupo empresarial, para todo el NIT o para una suc
   - Se retiró «NIT y su grupo» y, con él, `customer_nit_only`. Anular, vencer, eliminar y adjuntar por filtro usan los mismos campos.
 - **Tabla:** junto al NIT va la sucursal, por ejemplo «800230447 · 681».
 - **Nuevo apoyo:** el campo «Sucursal» aparece cuando el NIT elegido tiene más de una. Es opcional: vacío, el apoyo vale para todo el NIT. Cambiar el NIT borra la sucursal, y con grupo empresarial no se pide.
+
+## Eliminar apoyos sin límite, en segundo plano (API #168, 2026-12-04)
+
+Pedido de Daniel: eliminar más de 2.000 apoyos de una vez.
+
+- **Sin tope:** «Eliminar» del maestro, con la selección o con «Todos los del filtro», ya no tiene el tope de 2.000. La UI nunca lo validó; lo quitó el API.
+- **En segundo plano:** 15.000 apoyos tardan unos 38 s y el proxy corta a los 30 s (504). Por eso el diálogo usa `POST /supplier-supports/delete/jobs`, con el mismo cuerpo que `/delete`, y consulta `GET /supplier-supports/delete/jobs/{id}` cada 2 s, como la carga masiva (`deleteSupports` en `supports.service.ts`).
+  - **Rechazos inmediatos:** el permiso (403), el motivo vacío y la selección vacía (422) se rechazan al crear el trabajo, sin empezarlo.
+- **Mientras procesa:** «Eliminando N apoyos… puede tardar un minuto. No cierres esta ventana.», anunciado a lectores de pantalla. El diálogo no se cierra hasta que termina, para no perder el resultado.
+- **Al terminar:** «Se eliminaron N apoyos» y la tabla se refresca.
+- **Si falla:** muestra el error del API y aclara «No se eliminó ninguno», porque es todo o nada.
+- **Tope de espera:** pasados 35 minutos, la UI deja de consultar y pide revisar el maestro antes de reintentar. El API marca como fallido un trabajo que lleva 30 minutos procesando.
+- **Sin cambios:** «Anular o vencer» sigue con su tope de 2.000 (`RETIRE_LIMIT`).
