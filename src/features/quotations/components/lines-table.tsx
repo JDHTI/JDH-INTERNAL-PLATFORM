@@ -15,6 +15,7 @@ import {
   Clock3,
   CloudUpload,
   HandCoins,
+  Hourglass,
   Loader2,
   MessageSquareText,
   Receipt,
@@ -664,6 +665,15 @@ export function MarginMark({ value, standing, hint = true }: { value: string | n
 }
 
 /**
+ * The minimum margin under a chip that fell below it, so the gap reads without opening the
+ * detail: «mín. 18,0 %». Nothing for any other standing or without a minimum.
+ */
+export function MinimumNote({ line, standing }: { line: QuotationLine; standing: Standing | null }) {
+  if (standing !== "minimo" || toNumber(line.min_margin_pct) === null) return null;
+  return <span className="block whitespace-nowrap text-xs text-text-secondary">mín. {formatMargin(line.min_margin_pct)}</span>;
+}
+
+/**
  * The last sale: price, the margin it left (with support) and when it was
  * invoiced. On a list update, the list's price in force and its margin, with
  * the last sale under it (its cost only for whoever sees costs). Without hints
@@ -697,6 +707,8 @@ function LastSale({
       <span className="block">
         <MarginMark value={line.current_margin_with_support_pct} standing={lastPriceStanding(line)} hint={hints} />
       </span>
+      {/* Not in the commercial view, which keeps only the margin chips (decided 2026-11). */}
+      {hints && <MinimumNote line={line} standing={lastPriceStanding(line)} />}
       {line.last_sale_date && (
         <span
           className="block whitespace-nowrap text-xs text-text-secondary"
@@ -727,6 +739,7 @@ function ListPrice({ line, alignStart, hints }: { line: QuotationLine; alignStar
           <span className="block">
             <MarginMark value={line.current_margin_with_support_pct} standing={lastPriceStanding(line)} hint={hints} />
           </span>
+          {hints && <MinimumNote line={line} standing={lastPriceStanding(line)} />}
         </>
       ) : (
         <span className={cn("flex items-center gap-1 text-[13px] text-text-secondary", alignStart ? "justify-start" : "justify-end")}>
@@ -924,6 +937,12 @@ function Bounds({ line, showCost, hints }: { line: QuotationLine; showCost: bool
           <SuggestedMarginChip line={line} which="optimal" hint={hints} />
         </dd>
       </div>
+      {hints && line.cost_transition === true && (
+        <div className="text-right">
+          <dt className="sr-only">Precio óptimo</dt>
+          <dd><CostTransitionMark line={line} showCost={showCost} /></dd>
+        </div>
+      )}
       <div className={row} title={hints ? `Mínimo. ${MIN_PRICE_HELP}` : undefined}>
         <dt className="whitespace-nowrap text-xs text-text-secondary">Mínimo</dt>
         <dd className="flex items-center justify-end gap-1.5 whitespace-nowrap font-semibold">
@@ -939,6 +958,56 @@ function Bounds({ line, showCost, hints }: { line: QuotationLine; showCost: bool
         </div>
       )}
     </dl>
+  );
+}
+
+export const COST_TRANSITION_HELP =
+  "El precio se mantiene hasta que el costo de inventario se iguale con la cotización y el último alza (±2 %).";
+
+/** «Inventario $X · Cotización $Y · Último alza $Z», the ones the line has; "" without any. */
+export function transitionCosts(line: QuotationLine): string {
+  return [
+    { label: "Inventario", value: line.inventory_cost },
+    { label: "Cotización", value: line.quote_cost },
+    { label: "Último alza", value: line.latest_increase_cost ?? null },
+  ]
+    .filter((cost) => toNumber(cost.value) !== null)
+    .map((cost) => `${cost.label} ${formatMoney(cost.value)}`)
+    .join(" · ");
+}
+
+/**
+ * The optimal price was held at the current one because the costs do not match yet (API #168):
+ * «Costo en transición» under it and, on hover, focus or a tap, why, with the three costs for
+ * whoever sees costs. The same look as the board's increase mark.
+ */
+export function CostTransitionMark({ line, showCost }: { line: QuotationLine; showCost: boolean }) {
+  if (line.cost_transition !== true) return null;
+  const costs = showCost ? transitionCosts(line) : "";
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        openOnHover
+        delay={150}
+        aria-label={`Costo en transición en ${line.description ?? line.sku}: el precio óptimo se mantiene. Ver por qué`}
+        className={cn(
+          "inline-flex items-center gap-1 whitespace-nowrap rounded-sm text-xs font-normal text-text-secondary underline decoration-dotted underline-offset-4 hover:text-text-primary",
+          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-xl:min-h-8"
+        )}
+      >
+        <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
+        Costo en transición
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
+          <Popover.Popup className="w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-surface-raised p-2.5 text-[13px] text-text-primary shadow-modal outline-none">
+            <Popover.Title className="mb-1.5 text-xs font-semibold text-text-secondary">Costo en transición · SKU {line.sku}</Popover.Title>
+            <p>{COST_TRANSITION_HELP}</p>
+            {costs && <p className="mt-1.5 tabular-nums text-text-secondary">{costs}</p>}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
