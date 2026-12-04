@@ -121,9 +121,12 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
         - BI veía en «sube» referencias que en realidad bajaban: 401 filas con apoyo cuyo margen
           ya cubría el mínimo.
       - **Sin «estable»:** ya no existe; el API responde 400 a `trend=estable` y no la cuenta.
-      - **Qué envía:** `trend`, y lee `counts.sube|baja`.
+      - **«En transición»** (API #168, 2026-12-04): la tercera opción, `trend=transicion`, con
+        `counts.transicion`. Son las filas cuyo óptimo se mantuvo porque sus costos aún no coinciden
+        (ver «Costo en transición» abajo). «Baja» ya no las incluye.
+      - **Qué envía:** `trend`, y lee `counts.sube|baja|transicion`.
       - **Tooltip:** «Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo);
-        por debajo sube».
+        por debajo sube», más una frase sobre «En transición».
       - **Detalle:** el de una lista muestra el piso (el precio mínimo) junto al precio actual.
       - **Chips de margen del tablero:** también siguen el piso. Su encabezado dice «Precio actual
         contra el piso y el objetivo», y sus textos están en `BOARD_MARGIN_FILTERS`.
@@ -131,6 +134,12 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
         - **«En el objetivo» y «Por encima»:** solo las que cubren el piso.
         - **Actualización de listas:** no cambia; sigue con `MARGIN_FILTERS` y `marginBand`, la regla
           de ±0,5 puntos y subida de al menos 1 %, hasta que Daniel decida si el piso aplica ahí.
+    - **Margen mínimo bajo el chip** (2026-12-04): cuando el chip del precio actual está bajo el
+      mínimo (rojo, con el pulgar abajo), debajo se lee «mín. 18,0 %», el `min_margin_pct` de la fila.
+      - **Mismo componente:** `MinimumNote` (`lines-table.tsx`).
+      - **Dónde:** el tablero, el precio de lista en Actualización de listas y la última venta del
+        Cotizador.
+      - **Vista comercial:** no se muestra, porque esa vista solo deja el chip.
     - **«Con existencia»:** encendido por defecto. Al apagarlo envía `in_stock=false` (API #133) y
       aparecen también las referencias que la sincronización leyó en 0.
     - **«Sin precio de lista»:** envía `without_list_price=true`, con `counts.sin_precio` en el botón.
@@ -320,6 +329,25 @@ escribir, ni «Alertas de margen», ni los indicadores y filtros de cumple, en r
 El único que queda es el del último precio, y solo dice la factura («Factura {last_document}»).
 Los badges siguen a la vista; solo se quita lo que sale al pasar el cursor. BI los conserva todos
 (`marginHints` en `LinesTable`, `QuotationIndicators` y `BulkPricingPanel`).
+
+**Costo en transición** (API #168, 2026-12-04).
+- **La regla:** un precio baja una sola vez, cuando el costo promedio de inventario, la cotización
+  y el costo nuevo del último alza (en SIESA o no) coinciden a ±2 %.
+  - Mientras no coincidan, porque queda un lote comprado a otro costo, el API mantiene
+    `optimal_price` en el precio actual y marca `cost_transition: true`.
+  - Caso real: la 1642, que pasó de 5.088 a 2.700, se bajó 6 veces en 2 meses en la lista 003
+    siguiendo el promedio.
+- **La marca:** bajo «Óptimo», en «Precios sugeridos», aparece «Costo en transición» con un reloj
+  de arena (`CostTransitionMark`, con el mismo estilo que la marca de alza del tablero).
+  - **Al pasar el cursor, enfocarla o tocarla:** «El precio se mantiene hasta que el costo de
+    inventario se iguale con la cotización y el último alza (±2 %).»
+  - **Costos:** para quien ve costos, también «Inventario $X · Cotización $Y · Último alza $Z», los
+    que existan (`inventory_cost`, `quote_cost` y `latest_increase_cost`).
+- **Dónde:** el Cotizador, Actualización de listas y el tablero de Listas principales.
+  - **Detalle de la referencia:** el «Precio óptimo» dice «se mantiene en el precio actual, costo
+    en transición», con la misma explicación.
+- **Dónde no:** en la vista comercial la marca no sale, igual que los demás tooltips de margen.
+- **Contra un API sin el #168:** `cost_transition` no llega y la marca no se muestra.
 
 El precio con IVA es `precio × (1 + IVA) + impuesto al consumo`,
 con el `vat_pct` de la venta. Tabla cuando su contenedor deja unos 11rem al producto (70rem, 77rem

@@ -17,7 +17,16 @@ import { useLineInsight } from "../hooks/use-list-review";
 import { MARGIN_BASIS_LABELS, formatCount, formatDateTime, formatDay, formatMargin, formatMoney } from "../lib/format";
 import { APPLIED_LOOK, type AppliedKind, appliedKinds } from "../lib/support-kinds";
 import type { LineInsight, QuotationLine, SupportOption } from "../types/quotations.types";
-import { BELOW_TARGET_HELP, INACTIVE_HELP, LOCAL_HELP, NO_SALE_TEXT, type ReviewControl, ReviewSelect } from "./lines-table";
+import {
+  BELOW_TARGET_HELP,
+  COST_TRANSITION_HELP,
+  INACTIVE_HELP,
+  LOCAL_HELP,
+  NO_SALE_TEXT,
+  type ReviewControl,
+  ReviewSelect,
+  transitionCosts,
+} from "./lines-table";
 import PriceHistoryChart from "./price-history-chart";
 
 /**
@@ -31,6 +40,7 @@ export default function LineDetailDialog({
   onClose,
   onOpenAgreement,
   forList = false,
+  showCost = false,
   item,
 }: {
   line: QuotationLine | null;
@@ -57,7 +67,7 @@ export default function LineDetailDialog({
         (local ? (
           <LocalDetail line={line} onClose={onClose} />
         ) : (
-          <Detail line={line} onClose={onClose} onOpenAgreement={onOpenAgreement} forList={forList}>
+          <Detail line={line} onClose={onClose} onOpenAgreement={onOpenAgreement} forList={forList} showCost={showCost}>
             {/* The stock by warehouse is not repeated here: it opens from the stock in the row. */}
             {item && <ListItemPanels item={item} line={line} />}
           </Detail>
@@ -282,12 +292,14 @@ function Detail({
   onClose,
   onOpenAgreement,
   forList,
+  showCost,
   children,
 }: {
   line: QuotationLine;
   onClose: () => void;
   onOpenAgreement: (supportId: string) => void;
   forList: boolean;
+  showCost: boolean;
   /** A list update's own panels, after the problems. */
   children?: React.ReactNode;
 }) {
@@ -381,8 +393,14 @@ function Detail({
         <Row label="Objetivo">{formatMargin(line.target_margin_pct)}{basis ? ` · ${basis}` : ""}</Row>
         <Row label="Mínimo permitido">{formatMargin(line.min_margin_pct)}</Row>
         <Row label="Precio óptimo">
-          {formatMoney(line.optimal_price)} <span className="text-text-secondary">· da exactamente el objetivo</span>
+          {formatMoney(line.optimal_price)}{" "}
+          {line.cost_transition === true ? (
+            <span className="text-text-secondary">· se mantiene en el precio actual, costo en transición</span>
+          ) : (
+            <span className="text-text-secondary">· da exactamente el objetivo</span>
+          )}
         </Row>
+        {line.cost_transition === true && <CostTransitionRow line={line} showCost={showCost} />}
         <Row label="Precio mínimo">
           {formatMoney(line.min_price)} <span className="text-text-secondary">· por debajo no se puede confirmar</span>
         </Row>
@@ -593,6 +611,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h3 className="text-base font-semibold">{title}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">{children}</dl>
     </section>
+  );
+}
+
+/** Why the optimal price was held (API #168), with the three costs for whoever sees costs. */
+function CostTransitionRow({ line, showCost }: { line: QuotationLine; showCost: boolean }) {
+  const costs = showCost ? transitionCosts(line) : "";
+  return (
+    <Row label="Costo en transición">
+      {COST_TRANSITION_HELP}
+      {costs && <span className="block text-text-secondary">{costs}</span>}
+    </Row>
   );
 }
 

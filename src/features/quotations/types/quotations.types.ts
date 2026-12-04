@@ -266,8 +266,10 @@ export type BoardSort = "lista" | "sku" | "precio_actual" | "margen_actual" | "p
  * The list's current price against the floor, ceil(highest cost / (1 − minimum margin)) (API #142):
  * `sube` below the floor, `baja` at it or above. There is no `estable` any more (the API answers
  * 400). An item without a current price is in neither: `without_list_price` finds those.
+ * `transicion` (API #168): its costs do not match yet, so the optimal price is held at the current
+ * one; those rows are no longer in `baja`.
  */
-export type BoardTrend = "sube" | "baja";
+export type BoardTrend = "sube" | "baja" | "transicion";
 
 export interface BoardFilters {
   lists: string[];
@@ -719,6 +721,14 @@ export interface QuotationLine {
   min_price: DecimalText | null;
   /** Price that gives exactly the target margin, whole pesos. */
   optimal_price: DecimalText | null;
+  /**
+   * The inventory cost, the quote and the latest increase's new cost are more than 2 % apart (a lot
+   * bought at another cost is still in stock): `optimal_price` was held at `last_price` instead of
+   * going down (API #168). Absent or false on older API builds.
+   */
+  cost_transition?: boolean;
+  /** The new cost of the SKU's latest increase, loaded in SIESA or not (API #168). */
+  latest_increase_cost?: DecimalText | null;
   /** The last price leaves the margin (with support) under the minimum: review and update. */
   below_target: boolean;
   new_price: DecimalText | null;

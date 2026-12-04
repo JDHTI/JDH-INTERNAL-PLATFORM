@@ -53,19 +53,33 @@ import type {
   BoardTrend,
 } from "../types/quotations.types";
 import LineDetailDialog from "./line-detail-dialog";
-import { CostBreakdown, MarginMark, NewMargin, type ReviewControl, ReviewSelect, SaleMark } from "./lines-table";
+import {
+  CostBreakdown,
+  CostTransitionMark,
+  MarginMark,
+  MinimumNote,
+  NewMargin,
+  type ReviewControl,
+  ReviewSelect,
+  SaleMark,
+} from "./lines-table";
 import { ListFilters } from "./list-review-controls";
 import { QuotationLoadError } from "./quotations-gate";
 
 const PAGE_SIZE = 100;
 
-/** The list's current price against the floor (API #142): below it, it goes up; at it or above, down. */
+/**
+ * The list's current price against the floor (API #142): below it, it goes up; at it or above, down,
+ * unless its costs are still in transition and the optimal price is held (API #168).
+ */
 const TRENDS: { key: BoardTrend; label: string }[] = [
   { key: "sube", label: "Sube" },
   { key: "baja", label: "Baja" },
+  { key: "transicion", label: "En transición" },
 ];
 
-const FLOOR_HELP = "Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo); por debajo sube";
+const FLOOR_HELP =
+  "Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo); por debajo sube. En transición: el costo de inventario aún no se iguala con la cotización y el último alza, y el óptimo se mantiene";
 
 const ALL_TRENDS = "todas";
 
@@ -410,6 +424,7 @@ export default function MainListsBoard() {
       <LineDetailDialog
         line={shown}
         forList
+        showCost={canValidate}
         item={
           shown
             ? {
@@ -946,7 +961,12 @@ function CurrentPrice({ row, alignStart = false }: { row: BoardRow; alignStart?:
         {has ? formatMoney(row.last_price) : row.origin === "agregado" ? "No está en la lista" : "Sin precio en la lista"}
         <SaleMark line={row} />
       </span>
-      {has && <MarginMark value={row.current_margin_with_support_pct} standing={lastPriceStanding(row)} />}
+      {has && (
+        <>
+          <MarginMark value={row.current_margin_with_support_pct} standing={lastPriceStanding(row)} />
+          <MinimumNote line={row} standing={lastPriceStanding(row)} />
+        </>
+      )}
     </div>
   );
 }
@@ -959,6 +979,12 @@ function Suggested({ row, showCost }: { row: BoardRow; showCost: boolean }) {
         <dt className="text-xs text-text-secondary">Óptimo</dt>
         <dd className="font-semibold">{toNumber(row.optimal_price) === null ? "—" : formatMoney(row.optimal_price)}</dd>
       </div>
+      {row.cost_transition === true && (
+        <div className="text-right">
+          <dt className="sr-only">Precio óptimo</dt>
+          <dd><CostTransitionMark line={row} showCost={showCost} /></dd>
+        </div>
+      )}
       <div className={line}>
         <dt className="text-xs text-text-secondary">Mínimo</dt>
         <dd className="font-semibold">{toNumber(row.min_price) === null ? "—" : formatMoney(row.min_price)}</dd>
