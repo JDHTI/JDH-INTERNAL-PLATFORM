@@ -64,13 +64,25 @@ export function useCommercialMaster(params: CommercialMasterParams) {
  * or admin). Not the supports' `can_manage`, which is another grant. False while it loads or fails.
  */
 export function useCanManageProducts(): boolean {
-  const query = useQuery({
+  return useCommercialPermissions().data?.can_manage === true;
+}
+
+/** The commercial masters' permissions (`GET /commercial/permissions`), shared by every use. */
+function useCommercialPermissions() {
+  return useQuery({
     queryKey: [...commercialMasterKeys.all, "permissions"] as const,
     queryFn: getCommercialPermissions,
     staleTime: 5 * 60_000,
     retry: retryTransient,
   });
-  return query.data?.can_manage === true;
+}
+
+/**
+ * Whether the products master shows its margins and liquor tax (`productos-margenes`, API #165).
+ * False while it loads or fails: the columns stay hidden rather than flash in.
+ */
+export function useCanSeeProductMargins(): boolean {
+  return useCommercialPermissions().data?.can_see_margins === true;
 }
 
 /** The options of the products master's supplier and category dropdowns; they change with the nightly sync. */

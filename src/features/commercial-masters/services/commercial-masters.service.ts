@@ -4,6 +4,7 @@ import { findCommercialMaster } from "../config/masters.config";
 import type {
   CommercialMasterParams,
   CommercialPage,
+  CommercialPermissions,
   CommercialProduct,
   MarginReport,
   ProductFilterOptions,
@@ -43,10 +44,11 @@ export async function listCommercialMaster({
 
 /**
  * Whether this person edits the products master (product, margins, margin and increase loads):
- * `manage` on `maestros` in BI, or an administrator. Reading reaches any area with the module.
+ * `manage` on `maestros` in BI, or an administrator. And what it shows them beyond the catalog
+ * (API #165): the margins and liquor tax, the increase history, its analysis and its loads.
  */
-export async function getCommercialPermissions(): Promise<{ can_manage: boolean }> {
-  return apiFetch<{ can_manage: boolean }>("/commercial/permissions");
+export async function getCommercialPermissions(): Promise<CommercialPermissions> {
+  return apiFetch<CommercialPermissions>("/commercial/permissions");
 }
 
 /** The suppliers and categories the products master's dropdowns offer, from the master itself. */

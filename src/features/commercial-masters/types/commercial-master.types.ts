@@ -147,6 +147,23 @@ export type ProductPatch = Partial<
   >
 >;
 
+/**
+ * `GET /commercial/permissions`: who edits the masters, and what the products master shows the
+ * person beyond the catalog (API #165). An older API sends only `can_manage`: the others count
+ * as false there, so the UI shows less, never more.
+ */
+export interface CommercialPermissions {
+  can_manage: boolean;
+  /** Margins, their notes and the liquor tax (`productos-margenes`). */
+  can_see_margins?: boolean;
+  /** The increase history (`productos-alzas`). */
+  can_see_increases?: boolean;
+  /** Its analysis (`productos-analisis-alzas`). */
+  can_see_increase_analysis?: boolean;
+  /** The SIESA loads (`productos-lotes-alzas`). */
+  can_see_increase_loads?: boolean;
+}
+
 /** `GET /commercial/products/options`: the values the products master's dropdowns offer. */
 export interface ProductFilterOptions {
   suppliers: { code: string; name: string | null }[];

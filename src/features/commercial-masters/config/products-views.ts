@@ -3,9 +3,27 @@ import type { PageView } from "@/shared/components/page-header";
 /** The views of the products page, by their `?vista=` value; the master has none. */
 export type ProductsView = "maestro" | "alzas" | "analisis" | "lotes";
 
+/**
+ * The permission each view beyond the catalog needs (API #165, 2026-12-04). The catalog comes
+ * with the master; Comercial's advisors have none of these: the increases carry the costs.
+ */
+export const PRODUCTS_VIEW_PERMISSIONS: Record<Exclude<ProductsView, "maestro">, string> = {
+  alzas: "productos-alzas",
+  analisis: "productos-analisis-alzas",
+  lotes: "productos-lotes-alzas",
+};
+
+/** The products master's margins and liquor tax (the catalog's columns and its detail). */
+export const PRODUCTS_MARGINS_PERMISSION = "productos-margenes";
+
 /** `?vista=` as the page reads it; anything else is the master. */
 export function productsView(value: string | undefined): ProductsView {
   return value === "alzas" || value === "analisis" || value === "lotes" ? value : "maestro";
+}
+
+/** Whether the person may open the view; the catalog always. */
+export function canOpenProductsView(view: ProductsView, permissions: ReadonlySet<string>): boolean {
+  return view === "maestro" || permissions.has(PRODUCTS_VIEW_PERMISSIONS[view]);
 }
 
 /** What the increase history, its analysis and its loads show; also under Costos > Acumulado de alzas. */
@@ -16,12 +34,12 @@ export const INCREASE_VIEW_DESCRIPTIONS = {
 } as const;
 
 /**
- * The products master, the increase history and its analysis, for the page
- * header. Access to the module opens all three; only editing asks for more
- * (managing the masters).
+ * The products master and the views the person may open, for the page header: the catalog
+ * with the master, and the increase history, its analysis and its loads each by its own
+ * permission (API #165). Editing still asks for more (managing the masters).
  */
-export function productsViews(path: string, masterDescription: string): PageView[] {
-  return [
+export function productsViews(path: string, masterDescription: string, permissions: ReadonlySet<string>): PageView[] {
+  const views: (PageView & { key: ProductsView })[] = [
     { key: "maestro", label: "Maestro de productos", href: path, description: masterDescription },
     {
       key: "alzas",
@@ -42,4 +60,5 @@ export function productsViews(path: string, masterDescription: string): PageView
       description: INCREASE_VIEW_DESCRIPTIONS.loads,
     },
   ];
+  return views.filter((view) => canOpenProductsView(view.key, permissions));
 }

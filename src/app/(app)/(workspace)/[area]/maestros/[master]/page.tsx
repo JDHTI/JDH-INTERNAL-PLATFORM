@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 
-import { requireGeneralMaster, requireModule } from "@/features/areas/server/area-access";
+import { areaPermissions, requireGeneralMaster, requireModule } from "@/features/areas/server/area-access";
 import CommercialMasterTable from "@/features/commercial-masters/components/commercial-master-table";
 import PriceIncreaseAnalysisView from "@/features/commercial-masters/components/price-increase-analysis-view";
 import PriceIncreasesView from "@/features/commercial-masters/components/price-increases-view";
 import SiesaLoadsView from "@/features/commercial-masters/components/siesa-loads-view";
 import { MASTERS_SEGMENT, findCommercialMaster } from "@/features/commercial-masters/config/masters.config";
-import { productsView, productsViews } from "@/features/commercial-masters/config/products-views";
+import { canOpenProductsView, productsView, productsViews } from "@/features/commercial-masters/config/products-views";
 import PageHeader from "@/shared/components/page-header";
 
 export default async function MaestroPage({
@@ -24,15 +24,20 @@ export default async function MaestroPage({
   await requireGeneralMaster(area, master.key);
 
   if (master.key === "productos") {
-    // The module grants every view: the master, the increase history and its analysis.
-    const view = productsView((await searchParams).vista);
+    // The master gives the catalog; the increase history, its analysis and its loads each ask
+    // for their own permission (API #165): Comercial's advisors do not see the costs. Without
+    // an answer from the API only the catalog shows; the API refuses the rest anyway.
+    const permissions = (await areaPermissions(area)) ?? new Set<string>();
+    const asked = productsView((await searchParams).vista);
+    const view = canOpenProductsView(asked, permissions) ? asked : "maestro";
+    const views = productsViews(`/${area}/${MASTERS_SEGMENT}/${master.key}`, master.description, permissions);
     return (
       <div className="space-y-6">
-        <PageHeader
-          views={productsViews(`/${area}/${MASTERS_SEGMENT}/${master.key}`, master.description)}
-          current={view}
-          viewsLabel="Vistas de productos"
-        />
+        {views.length > 1 ? (
+          <PageHeader views={views} current={view} viewsLabel="Vistas de productos" />
+        ) : (
+          <PageHeader title={master.name} description={master.description} />
+        )}
         {view === "alzas" ? (
           <PriceIncreasesView />
         ) : view === "analisis" ? (
