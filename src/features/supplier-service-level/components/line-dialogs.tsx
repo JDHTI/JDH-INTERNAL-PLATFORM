@@ -135,10 +135,13 @@ function OriginalForm({ line, onClose }: { line: SupplierLine; onClose: () => vo
 
 export interface BulkReason {
   kind: ReasonKind;
+  /** Only the marked lines the kind applies to: the API refuses the whole call (422) if one does not. */
   lineKeys: string[];
+  /** Marked lines left out because the kind does not apply to them. */
+  excluded: number;
 }
 
-/** One reason of one kind for the marked lines (up to 500); the API only takes the lines that kind applies to. */
+/** One reason of one kind for the eligible marked lines (up to 500): late ones for delay, ones with quantity pending for shortage. */
 export function BulkReasonDialog({
   bulk,
   reasons,
@@ -157,15 +160,20 @@ export function BulkReasonDialog({
       isForm
       narrow
       title={bulk ? `Motivo de ${KIND_LABEL[bulk.kind]} para ${count.format(bulk.lineKeys.length)} ${bulk.lineKeys.length === 1 ? "línea" : "líneas"}` : "Motivo"}
-      description={
-        bulk?.kind === "incumplimiento"
-          ? "Solo lo toman las líneas incumplidas; reemplaza el que ya tenían."
-          : "Solo lo toman las líneas con cantidad pendiente; reemplaza el que ya tenían."
-      }
+      description={bulk ? bulkDescription(bulk) : undefined}
     >
       {bulk && <BulkForm key={bulk.kind + bulk.lineKeys.length} bulk={bulk} reasons={reasons} onClose={onClose} onDone={onDone} />}
     </Dialog>
   );
+}
+
+function bulkDescription(bulk: BulkReason): string {
+  const applies = bulk.kind === "incumplimiento" ? "las líneas incumplidas" : "las líneas con cantidad pendiente";
+  const left =
+    bulk.excluded > 0
+      ? ` ${count.format(bulk.excluded)} de las marcadas no ${bulk.excluded === 1 ? "aplica y queda" : "aplican y quedan"} por fuera.`
+      : "";
+  return `Solo va a ${applies}; reemplaza el motivo que ya tenían.${left}`;
 }
 
 function BulkForm({
@@ -195,9 +203,8 @@ function BulkForm({
       { kind: bulk.kind, lineKeys: bulk.lineKeys, reasonId: reason },
       {
         onSuccess: (result) => {
-          const left = bulk.lineKeys.length - result.updated;
           toast.success(
-            `Motivo asignado a ${count.format(result.updated)} ${result.updated === 1 ? "línea" : "líneas"}${left > 0 ? `; ${count.format(left)} no aplican` : ""}.`
+            `Motivo asignado a ${count.format(result.updated)} ${result.updated === 1 ? "línea" : "líneas"}${bulk.excluded > 0 ? `; ${count.format(bulk.excluded)} de la selección quedaron por fuera` : ""}.`
           );
           onDone();
           onClose();
@@ -207,6 +214,9 @@ function BulkForm({
   };
   return (
     <form onSubmit={submit} className="space-y-4">
+      {bulk.lineKeys.length === 0 && (
+        <p className="text-sm">Ninguna de las líneas marcadas admite un motivo de {KIND_LABEL[bulk.kind]}.</p>
+      )}
       <Field label="Motivo" htmlFor={id}>
         <SearchableDropdown
           id={id}
@@ -224,7 +234,7 @@ function BulkForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={!reason || save.isPending}>
+        <Button type="submit" disabled={!reason || save.isPending || bulk.lineKeys.length === 0}>
           {save.isPending ? "Guardando…" : "Asignar motivo"}
         </Button>
       </DialogFooter>

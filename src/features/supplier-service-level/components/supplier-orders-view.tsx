@@ -54,8 +54,9 @@ function ReasonSelect({ label, value, options, onChange, placeholder }: { label:
 /**
  * The late deliveries by order (C.O. + supplier + order), not by item: one
  * reason of delay goes to every late line of an order at once, or to several
- * marked orders. Orders with late lines still without a reason are
- * highlighted, and «Solo lo que no tiene motivo» narrows to them.
+ * marked orders; it also replaces the reason of orders that have one. Orders
+ * with late lines still without a reason are highlighted, and «Trabajar solo
+ * lo que no tiene motivo» narrows to them.
  */
 export default function SupplierOrdersView({ permissions }: { permissions: SupplierLevelPermissions }) {
   const canManage = permissions.can_manage_novelties;
@@ -103,7 +104,7 @@ export default function SupplierOrdersView({ permissions }: { permissions: Suppl
   const filterKey = JSON.stringify({ ...params, sort: "", order: "", page: 0 });
   const [picked, setPicked] = useState<{ key: string; keys: Set<string> }>({ key: "", keys: new Set() });
   const selected = picked.key === filterKey ? picked.keys : new Set<string>();
-  const pageKeys = rows.filter((row) => row.late_without_reason > 0).map(orderKey);
+  const pageKeys = rows.map(orderKey);
   const allChecked = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
   const someChecked = pageKeys.some((key) => selected.has(key));
   const toggle = (key: string) => {
@@ -132,26 +133,26 @@ export default function SupplierOrdersView({ permissions }: { permissions: Suppl
   };
   const sortProps = { sort, order, onSort: changeSort, onReset: () => changeSort("late_lines", "desc") };
 
-  const apply = (orders: { co: string; document: string }[], reasonId: string, onDone?: () => void) =>
+  const apply = (orders: { co: string; document: string }[], reasonId: string | null, onDone?: () => void) =>
     assign.mutate(
       { orders, reasonId },
       {
         onSuccess: (done) => {
           toast.success(
-            `Motivo asignado a ${count.format(done.updated)} ${done.updated === 1 ? "línea incumplida" : "líneas incumplidas"} de ${count.format(orders.length)} ${orders.length === 1 ? "orden" : "órdenes"}.`
+            `Motivo ${reasonId ? "asignado a" : "quitado de"} ${count.format(done.updated)} ${done.updated === 1 ? "línea incumplida" : "líneas incumplidas"} de ${count.format(orders.length)} ${orders.length === 1 ? "orden" : "órdenes"}.`
           );
           onDone?.();
         },
         onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
       }
     );
-  const applyToSelected = () =>
+  const applyToSelected = (reasonId: string | null) =>
     apply(
       [...selected].map((key) => {
         const [orderCo, ...rest] = key.split("|");
         return { co: orderCo, document: rest.join("|") };
       }),
-      bulkReason,
+      reasonId,
       () => {
         setPicked({ key: filterKey, keys: new Set() });
         setBulkReason("");
@@ -201,8 +202,18 @@ export default function SupplierOrdersView({ permissions }: { permissions: Suppl
               placeholder="Motivo para todas"
             />
           </div>
-          <Button size="sm" className="max-md:h-11" onClick={applyToSelected} disabled={!bulkReason || assign.isPending || selected.size > MAX_AT_ONCE}>
+          <Button size="sm" className="max-md:h-11" onClick={() => applyToSelected(bulkReason)} disabled={!bulkReason || assign.isPending || selected.size > MAX_AT_ONCE}>
             Aplicar a las seleccionadas
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:h-11"
+            onClick={() => applyToSelected(null)}
+            disabled={assign.isPending || selected.size > MAX_AT_ONCE}
+            title="Quita el motivo de todas las líneas incumplidas de las órdenes seleccionadas"
+          >
+            Quitar el motivo
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto max-md:h-11" onClick={() => setPicked({ key: filterKey, keys: new Set() })}>
             Quitar la selección
@@ -242,7 +253,7 @@ export default function SupplierOrdersView({ permissions }: { permissions: Suppl
                         }}
                         onChange={(event) => togglePage(event.target.checked)}
                         disabled={pageKeys.length === 0}
-                        aria-label="Seleccionar las órdenes sin motivo de esta página"
+                        aria-label="Seleccionar las órdenes de esta página"
                         className="size-4 accent-[var(--primary)]"
                       />
                     </th>
@@ -367,15 +378,13 @@ function OrderRow({
     <tr className={cn("align-top", checked ? "bg-primary-subtle" : missing ? "bg-warning-surface" : "hover:bg-primary-subtle")}>
       {canManage && (
         <td className="py-2 pl-3 pr-0">
-          {missing && (
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={onToggle}
-              aria-label={`Seleccionar la orden ${row.document} del C.O. ${row.co}`}
-              className="mt-0.5 size-4 accent-[var(--primary)]"
-            />
-          )}
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggle}
+            aria-label={`Seleccionar la orden ${row.document} del C.O. ${row.co}`}
+            className="mt-0.5 size-4 accent-[var(--primary)]"
+          />
         </td>
       )}
       <td className={cn(td, "tabular-nums")}>{row.co}</td>

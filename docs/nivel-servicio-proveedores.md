@@ -51,9 +51,13 @@ Código: `src/features/supplier-service-level/`. Cada página llama a `requireMo
   - Observaciones: se editan en un diálogo (`PUT /lines/{key}/note`); vacías, se borran.
 - **Orden de la tabla:** desde los encabezados; por defecto, por días de atraso.
 - **Selección múltiple:**
-  - Se marcan las líneas y se elige «Motivo de incumplimiento» o «Motivo de faltante».
-  - Un solo motivo va a todas, hasta 500 a la vez.
-  - El API solo lo aplica donde corresponde, y el aviso dice cuántas no aplicaban.
+  - Se marcan las líneas, aun en varias páginas, y se elige «Motivo de incumplimiento» o «Motivo de
+    faltante». Un solo motivo va a todas, hasta 500 a la vez.
+  - El API no aplica a medias: si una línea no admite el tipo, responde 422 para toda la petición. Por
+    eso la UI manda solo las elegibles: las incumplidas para incumplimiento y las que tienen cantidad
+    pendiente para faltante.
+  - El diálogo y el aviso dicen cuántas de las marcadas quedaron por fuera, y un 422 que llegue se
+    muestra.
 - **Corregir orden original** (`PUT /orders/original`):
   - Aplica a toda la orden.
   - El API valida que la orden original sea del mismo proveedor, otra orden y no posterior, y la UI
@@ -81,8 +85,8 @@ Código: `src/features/supplier-service-level/`. Cada página llama a `requireMo
 - **Motivo:**
   - En cada fila, un desplegable con los motivos de incumplimiento y «Aplicar a todas»
     (`PUT /orders/reason`), que lo asigna a todas las líneas incumplidas de la orden.
-  - Las órdenes con líneas sin motivo tienen casilla. Al marcar varias, una barra aplica un mismo
-    motivo a todas, hasta 200.
+  - Todas las órdenes tienen casilla. Al marcar varias, una barra aplica un mismo motivo a todas, hasta
+    200, o lo quita (`reason_id: null`). Sirve también para cambiar el motivo de órdenes que ya lo tienen.
 - **«Ver líneas»:** abre las líneas de la orden en el periodo de la vista
   (`GET /lines?co=&document=`), con la misma tabla de la vista por ítem.
 
