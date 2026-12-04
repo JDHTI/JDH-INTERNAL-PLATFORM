@@ -7,6 +7,8 @@ import { ApiError } from "@/shared/lib/api-client";
 import {
   createSupplierReason,
   deleteLeadTime,
+  getSupplierBoard,
+  getSupplierBreakdown,
   getSupplierLevelOptions,
   getSupplierLevelPermissions,
   listLeadTimes,
@@ -21,7 +23,7 @@ import {
   updateSupplierReason,
   uploadLeadTimes,
 } from "../services/supplier-service-level.service";
-import type { LineParams, OrderParams, ReasonKind, SupplierReason } from "../types/supplier-service-level.types";
+import type { BoardFilters, BreakdownParams, LineParams, OrderParams, ReasonKind, SupplierReason } from "../types/supplier-service-level.types";
 
 const keys = {
   all: ["supplier-service-level"] as const,
@@ -66,6 +68,24 @@ export function useSupplierLines(params: LineParams, enabled = true) {
     queryKey: [...keys.data(), "lines", params] as const,
     queryFn: () => listSupplierLines(params),
     enabled,
+    retry: retryTransient,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSupplierBoard(filters: BoardFilters) {
+  return useQuery({
+    queryKey: [...keys.data(), "board", filters] as const,
+    queryFn: () => getSupplierBoard(filters),
+    retry: retryTransient,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSupplierBreakdown(params: BreakdownParams) {
+  return useQuery({
+    queryKey: [...keys.data(), "breakdown", params] as const,
+    queryFn: () => getSupplierBreakdown(params),
     retry: retryTransient,
     placeholderData: keepPreviousData,
   });

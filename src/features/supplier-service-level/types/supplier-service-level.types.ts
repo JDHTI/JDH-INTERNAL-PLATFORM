@@ -3,8 +3,8 @@ import type { Decimal } from "@/shared/lib/format";
 
 export type { SortOrder };
 
-/** The two views, by their API permission key. */
-export type SupplierLevelModuleKey = "nivel-servicio-proveedores" | "novedades-entrega-proveedores";
+/** The three views, by their API permission key. */
+export type SupplierLevelModuleKey = "nivel-servicio-proveedores" | "novedades-entrega-proveedores" | "tablero-proveedores";
 
 export interface SupplierLevelPermissions {
   modules: Record<SupplierLevelModuleKey, { can_read: boolean; can_manage: boolean }>;
@@ -241,4 +241,118 @@ export interface SupplierLevelOptions {
   cos: Choice[];
   suppliers: Choice[];
   responsibles: string[];
+}
+
+export type AbcdClass = "A" | "B" | "C" | "D";
+
+/**
+ * The board's sums, for the whole filter, a C.O. or a table row. Ratios are
+ * fractions, null with nothing to divide. By order: admitted when the supplier
+ * has delivery days in the C.O.; on time when its first entry arrived by the
+ * deadline; in full when no line is left pending; OTIF when both.
+ */
+export interface OtifTotals {
+  orders: number;
+  admitted: number;
+  on_time: number;
+  late: number;
+  in_full: number;
+  otif: number;
+  lines: number;
+  lines_pending: number;
+  lines_received: number;
+  lines_on_time: number;
+  lines_late: number;
+  qty: Decimal;
+  qty_pending: Decimal;
+  qty_received: Decimal;
+  value: Decimal;
+  value_pending: Decimal;
+  value_received: Decimal;
+  /** Distinct references and suppliers. */
+  items: number;
+  suppliers: number;
+  qty_ratio: Decimal | null;
+  in_full_ratio: Decimal | null;
+  on_time_ratio: Decimal | null;
+  otif_ratio: Decimal | null;
+  value_ratio: Decimal | null;
+  lines_ratio: Decimal | null;
+}
+
+/** A row of a board table: the key, its name, the second key of a pair and the sums. */
+export interface BoardGroup {
+  key: string | null;
+  name: string | null;
+  detail_key: string | null;
+  detail_name: string | null;
+  /** The commercial supplier label, on supplier and reference rows. */
+  label: string | null;
+  supplier_class: AbcdClass | null;
+  item_class: AbcdClass | null;
+  /** Who answers for the reason, on reason rows. */
+  responsible: string | null;
+  totals: OtifTotals;
+}
+
+export interface SupplierBoard {
+  since: string;
+  until: string;
+  kpis: OtifTotals;
+  by_co: BoardGroup[];
+  as_of: string | null;
+}
+
+export type BoardDimension =
+  | "co"
+  | "supplier"
+  | "item"
+  | "supplier_item"
+  | "co_supplier"
+  | "supplier_class"
+  | "item_class"
+  | "supplier_item_class"
+  | "delay_reason"
+  | "shortage_reason";
+
+export type BoardSort = "value" | "value_pending" | "lines" | "orders" | "on_time" | "in_full" | "otif" | "name" | "key";
+
+/** The filter names a click on a row sets: key → the first, detail key → the second. */
+export type BoardFilterName = keyof Omit<BoardFilters, "since" | "until" | "q">;
+
+export interface BoardBreakdown {
+  dimension: BoardDimension;
+  filters: (string | null)[];
+  items: BoardGroup[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+/** Empty strings are «every value»; empty dates are the current month. */
+export interface BoardFilters {
+  since: string;
+  until: string;
+  co: string;
+  /** The supplier's NIT. */
+  supplier: string;
+  /** One reference, exactly: only a table row sets it. */
+  sku: string;
+  q: string;
+  status: LineStatus | "";
+  supplier_class: AbcdClass | "";
+  item_class: AbcdClass | "";
+  /** A reason id, or «none» for the lines it applies to without one. */
+  delay_reason: string;
+  shortage_reason: string;
+  delay_responsible: string;
+  shortage_responsible: string;
+}
+
+export interface BreakdownParams extends BoardFilters {
+  dimension: BoardDimension;
+  sort: BoardSort;
+  order: SortOrder;
+  page: number;
+  size: number;
 }

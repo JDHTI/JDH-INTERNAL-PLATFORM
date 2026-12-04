@@ -1,7 +1,11 @@
 import { apiFetch } from "@/shared/lib/api-client";
 
 import type {
+  BoardBreakdown,
+  BoardFilters,
+  BreakdownParams,
   DeliveryType,
+  SupplierBoard,
   LeadTime,
   LeadTimePage,
   LeadTimeUpload,
@@ -91,6 +95,36 @@ export function listSupplierOrders(params: OrderParams): Promise<SupplierOrdersP
 /** A reason of delay for every late line of up to 200 orders; answers how many lines took it. */
 export function setOrdersReason(orders: { co: string; document: string }[], reasonId: string | null): Promise<{ updated: number }> {
   return apiFetch(`${BASE}/orders/reason`, { method: "PUT", body: { orders, reason_id: reasonId } });
+}
+
+function boardQuery(filters: BoardFilters) {
+  return {
+    since: filters.since,
+    until: filters.until,
+    co: filters.co,
+    supplier: filters.supplier,
+    sku: filters.sku,
+    q: filters.q,
+    status: filters.status,
+    supplier_class: filters.supplier_class,
+    item_class: filters.item_class,
+    delay_reason: filters.delay_reason,
+    shortage_reason: filters.shortage_reason,
+    delay_responsible: filters.delay_responsible,
+    shortage_responsible: filters.shortage_responsible,
+  };
+}
+
+/** The six cards and the same sums by C.O.; every filter narrows them. */
+export function getSupplierBoard(filters: BoardFilters): Promise<SupplierBoard> {
+  return apiFetch<SupplierBoard>(`${BASE}/dashboard`, { query: boardQuery(filters) });
+}
+
+/** One board table; `filters` says which filters a click on a row sets. */
+export function getSupplierBreakdown(params: BreakdownParams): Promise<BoardBreakdown> {
+  return apiFetch<BoardBreakdown>(`${BASE}/dashboard/breakdown`, {
+    query: { ...boardQuery(params), dimension: params.dimension, sort: params.sort, order: params.order, page: params.page, size: params.size },
+  });
 }
 
 export function listSupplierReasons(kind: ReasonKind | null, includeInactive: boolean): Promise<SupplierReason[]> {
