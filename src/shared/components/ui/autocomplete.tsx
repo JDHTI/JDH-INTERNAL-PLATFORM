@@ -26,6 +26,8 @@ type AutocompleteProps = Omit<
   isLoading?: boolean;
   /** Shown when the list is open but nothing matches; omitted means stay closed. */
   emptyText?: string;
+  /** Classes for the input itself; `className` goes to the wrapper. */
+  inputClassName?: string;
 };
 
 /**
@@ -47,6 +49,7 @@ export function Autocomplete({
   onBlur,
   onFocus,
   className,
+  inputClassName,
   ...inputProps
 }: AutocompleteProps) {
   const generatedId = React.useId();
@@ -116,7 +119,7 @@ export function Autocomplete({
         }}
         onFocus={(event) => { setIsOpen(true); onFocus?.(event); }}
         onKeyDown={handleKeyDown}
-        className={isLoading ? "pr-8" : undefined}
+        className={cn(inputClassName, isLoading && "pr-8")}
       />
       {isLoading && isOpen && (
         <Loader2

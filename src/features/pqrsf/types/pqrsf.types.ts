@@ -609,6 +609,9 @@ export interface IntakeRequest {
   responsible_name?: string | null;
   /** When the requester accepted the data-treatment policy. */
   data_policy_accepted_at?: string | null;
+  /** The supplier involved, named on the internal form. */
+  supplier_nit?: string | null;
+  supplier_name?: string | null;
   attachments: IntakeAttachment[];
   created_at: string;
 }

@@ -3,10 +3,12 @@ import { apiFetch } from "@/shared/lib/api-client";
 import type {
   PqrsfCatalog,
   PqrsfExecutive,
+  PqrsfFormMode,
   PqrsfIntakeServices,
   PqrsfProductOption,
   PqrsfReceipt,
   PqrsfSubmission,
+  PqrsfSupplierOption,
 } from "../types/pqrsf-public.types";
 
 /** An API without the classification catalog still serves the form: every type then asks for a written subject. */
@@ -47,12 +49,25 @@ export function listPqrsfExecutives(): Promise<PqrsfExecutive[]> {
   return apiFetch<PqrsfExecutive[]>("/public/pqrsf/executives", { publicRequest: true });
 }
 
+/** The supplier involved in an internal request, by NIT or legal name (2+ characters). */
+export function searchPqrsfSuppliers(
+  term: string,
+  signal?: AbortSignal
+): Promise<PqrsfSupplierOption[]> {
+  return apiFetch<PqrsfSupplierOption[]>("/pqrsf/internal-requests/suppliers", {
+    query: { q: term, limit: 10 },
+    signal,
+  });
+}
+
 /**
  * The multipart body both forms send. The internal one leaves out the name and
- * the email: the API takes them from the session.
+ * the email (the API takes them from the session) and may name the supplier
+ * involved, which the public endpoint refuses.
  */
-function buildRequestForm(input: PqrsfSubmission, includeContact: boolean): FormData {
+function buildRequestForm(input: PqrsfSubmission, mode: PqrsfFormMode): FormData {
   const form = new FormData();
+  const includeContact = mode === "public";
 
   form.append("request_type_id", input.request_type_id);
   form.append("site_id", input.site_id);
@@ -116,6 +131,12 @@ function buildRequestForm(input: PqrsfSubmission, includeContact: boolean): Form
     }
   }
 
+  // Optional: each goes only when filled.
+  if (mode === "internal") {
+    if (input.supplier_nit) form.append("supplier_nit", input.supplier_nit);
+    if (input.supplier_name) form.append("supplier_name", input.supplier_name);
+  }
+
   form.append("accepts_data_policy", input.accepts_data_policy ? "true" : "false");
 
   for (const image of input.images ?? []) {
@@ -134,7 +155,7 @@ export function submitPqrsfRequest(
   return apiFetch<PqrsfReceipt>("/public/pqrsf/requests", {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: buildRequestForm(input, true),
+    body: buildRequestForm(input, "public"),
     publicRequest: true,
   });
 }
@@ -147,7 +168,7 @@ export function submitInternalPqrsfRequest(
   return apiFetch<PqrsfReceipt>("/pqrsf/internal-requests", {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: buildRequestForm(input, false),
+    body: buildRequestForm(input, "internal"),
   });
 }
 
@@ -159,4 +180,5 @@ export const PUBLIC_INTAKE_SERVICES: PqrsfIntakeServices = {
 export const INTERNAL_INTAKE_SERVICES: PqrsfIntakeServices = {
   getCatalog: getInternalPqrsfCatalog,
   submit: submitInternalPqrsfRequest,
+  searchSuppliers: searchPqrsfSuppliers,
 };
