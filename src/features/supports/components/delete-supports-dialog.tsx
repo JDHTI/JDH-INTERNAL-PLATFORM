@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useIsMutating } from "@tanstack/react-query";
+import { Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
@@ -10,7 +11,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
-import { useDeleteSupports } from "../hooks/use-supports";
+import { DELETE_SUPPORTS_KEY, useDeleteSupports } from "../hooks/use-supports";
 import type { SupportSearchFilters } from "../types/support.types";
 import { GROUP_COUNT_NOTE } from "./retire-dialog";
 
@@ -23,7 +24,8 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("es
  * Deletes supports for good: the ones ticked in the table, or every one the list's filter finds.
  * Unlike «Anular o vencer», nothing stays in the master: the requests and history go too, and the
  * DWH keeps them as voided. All or nothing, with a reason, after typing ELIMINAR. Only for whoever
- * the API grants `can_delete` (BI's leader, superadmins); it checks again.
+ * the API grants `can_delete` (BI's leader, superadmins); it checks again. No cap (API #168): it
+ * runs in the background, and the dialog stays open until it ends so its outcome is never lost.
  */
 export default function DeleteSupportsDialog({
   open,
@@ -41,11 +43,12 @@ export default function DeleteSupportsDialog({
   onDone: (deleted: number) => void;
   onForbidden: () => void;
 }) {
+  const running = useIsMutating({ mutationKey: DELETE_SUPPORTS_KEY }) > 0;
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !running) onClose();
       }}
       title="Eliminar apoyos"
       description="Se borran para siempre, con sus solicitudes e historial. En el DWH quedan anulados."
@@ -106,8 +109,11 @@ function DeleteForm({
             onClose();
           } else if (failure instanceof ApiError && failure.status === 409) {
             setError(`${failure.detail} No se borró ninguno: la lista se actualizó, revisa la selección y vuelve a intentar.`);
-          } else {
+          } else if (failure instanceof ApiError && failure.status === 504) {
+            // It stopped being asked for, not necessarily failed: the master tells what happened.
             setError(errorMessage(failure));
+          } else {
+            setError(`${errorMessage(failure)} No se eliminó ninguno.`);
           }
         },
       }
@@ -180,7 +186,10 @@ function DeleteForm({
         />
       </Field>
 
-      {problem && !error && <p className="text-[13px] text-text-secondary">{problem}</p>}
+      {problem && !error && !remove.isPending && <p className="text-[13px] text-text-secondary">{problem}</p>}
+      <p aria-live="polite" className="text-[13px] text-text-secondary empty:hidden">
+        {remove.isPending ? `Eliminando ${plural(total, "apoyo", "apoyos")}… puede tardar un minuto. No cierres esta ventana.` : ""}
+      </p>
       <DialogError message={error} />
 
       <DialogFooter>
@@ -189,7 +198,7 @@ function DeleteForm({
         </Button>
         {/* Solid danger: the one place DESIGN.md §7.1 allows it, the confirm inside a delete dialog. */}
         <Button type="submit" disabled={problem !== null || remove.isPending} className="bg-danger text-text-on-primary hover:bg-danger/90">
-          <Trash2 aria-hidden="true" />
+          {remove.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
           {remove.isPending ? "Eliminando" : `Eliminar ${plural(total, "apoyo", "apoyos")}`}
         </Button>
       </DialogFooter>

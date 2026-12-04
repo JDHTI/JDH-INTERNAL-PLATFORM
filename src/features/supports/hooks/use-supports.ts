@@ -205,9 +205,13 @@ export function useRetireSupports() {
   });
 }
 
+/** The background deletion, so its dialog can refuse to close while it runs. */
+export const DELETE_SUPPORTS_KEY = ["supplier-supports", "delete"] as const;
+
 export function useDeleteSupports() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: DELETE_SUPPORTS_KEY,
     mutationFn: (body: DeleteSupportsBody) => deleteSupports(body),
     // Their requests go with them, so the request trays are refreshed too.
     onSettled: () =>
