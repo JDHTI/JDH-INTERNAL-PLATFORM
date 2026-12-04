@@ -85,7 +85,9 @@ las que creó (`docs/cotizador.md`).
 | Presupuesto comercial (encendido por defecto en BI y Comercial) | `presupuesto-comercial`; `read` consulta el mes, el historial, la plantilla y el Excel, `manage` diligencia y carga el presupuesto y sincroniza las ventas; cerrar y reabrir es de los líderes de BI y Comercial (`GET /commercial-budget/permissions`, `docs/presupuesto-comercial.md`) |
 | Maestro de vendedores (encendido por defecto en BI) | `maestro-vendedores`; `read` baja la plantilla y ve las cargas, `manage` sube el maestro al DWH (`GET /vendor-master/status`) |
 | Mapa comercial | `mapa-comercial`; `read` ve mapa, zonas y rutas, `manage` importa, corrige ubicaciones y edita zonas y rutas (`GET /territory/permissions`, `docs/mapa-comercial.md`) |
-| Maestros (`/{área}/maestros`) | `maestros` |
+| Maestros (`/{área}/maestros`) | `maestros`; en Productos solo da el catálogo (ver «Maestro de productos») |
+| Maestros · Productos: márgenes | `productos-margenes` (sin pantalla); columnas, filtros y sección de márgenes e impuesto al licor (`can_see_margins` de `GET /commercial/permissions`) |
+| Maestros · Productos: histórico, análisis y lotes de alzas | `productos-alzas`, `productos-analisis-alzas` y `productos-lotes-alzas` (sin pantalla); cada una abre su vista (`my_modules` del área) |
 | Costos · Análisis de entradas | `analisis-entradas`; `manage` (o el de `novedades-compras`) pone el motivo de una línea (`GET /costs/permissions`, `docs/costos.md`) |
 | Costos · Novedades y notas crédito | `novedades-compras`; `manage` registra y quita notas crédito |
 | Costos · Alzas de proveedor | `alzas-proveedor`; `read` consulta y descarga la MAESTRA y el libro, `manage` carga, digita, corrige, aprueba y rechaza |
@@ -116,6 +118,19 @@ API). No tiene pantalla propia: su fila del menú abre los maestros del área.
 - `[area]/maestros/[master]` responde 404 si el área no lista ese maestro (`requireGeneralMaster`).
 - Un maestro general nuevo se agrega al estándar del API y a `COMMERCIAL_MASTERS`. Las áreas con
   «Todos los maestros» lo reciben de una vez.
+
+**Maestro de productos** (API #165, 2026-12-04): el maestro da solo el catálogo. Los comerciales
+veían el histórico de alzas con sus costos.
+- **Vistas de alzas:** cada una pide su clave, que la página lee de `my_modules` del área
+  (`areaPermissions` en `src/features/areas/server/area-access.ts`, `PRODUCTS_VIEW_PERMISSIONS` en
+  `products-views.ts`).
+  - Una vista sin permiso no sale en el encabezado, y su `?vista=` abre el catálogo.
+  - Con solo el catálogo, el encabezado es el título del maestro, sin pestañas.
+- **Márgenes e impuesto al licor:** van con `productos-margenes`, leído de `can_see_margins` de
+  `GET /commercial/permissions`. Sin ella, la tabla quita esas columnas y los filtros «Margen» e
+  «Impuesto al consumo», y el detalle quita la sección de márgenes. El API ya los manda vacíos.
+- **En Comercial:** Director y Coordinador tienen las cuatro claves; los asesores, solo el
+  catálogo. BI y el líder de Abastecimiento las tienen por `*`.
 
 El navegador de vistas del DWH es otra cosa: Administración → Maestros (`/ti/administracion/maestros`,
 `GET /masters`). Cada vista se busca y se ve registro por registro; no hay descarga. El API las lee del

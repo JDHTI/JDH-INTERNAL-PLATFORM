@@ -15,13 +15,21 @@ import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 import { findCommercialMaster, type MasterColumn } from "../config/masters.config";
-import { useCanManageProducts, useCommercialMaster, useProductFilterOptions } from "../hooks/use-commercial-masters";
+import { useCanManageProducts, useCanSeeProductMargins, useCommercialMaster, useProductFilterOptions } from "../hooks/use-commercial-masters";
 import type { CommercialMasterKey, SupplierNit } from "../types/commercial-master.types";
 import MarginEditDialog from "./margin-edit-dialog";
 import MarginUpdaterDialog from "./margin-updater-dialog";
 import ProductDialog from "./product-dialog";
 
 const PAGE_SIZE = 50;
+
+/**
+ * The products master's columns and filters that `productos-margenes` opens (API #165): the
+ * margins and the liquor tax. Without it the API sends them empty and ignores the filters, so
+ * they are left out instead of showing a column of dashes.
+ */
+const MARGIN_ONLY_FILTERS = new Set(["has_margin", "has_consumption_tax"]);
+const isMarginColumn = (column: MasterColumn) => column.key.startsWith("margin_") || column.key.startsWith("liquor_tax");
 
 const numberFormat = new Intl.NumberFormat("es-CO");
 const percentFormat = new Intl.NumberFormat("es-CO", { style: "percent", maximumFractionDigits: 2 });
@@ -39,9 +47,19 @@ const TAX_GROUPS: Record<string, string> = { "0503": "Vino", "0509": "Licores" }
 export default function CommercialMasterTable({ masterKey }: { masterKey: CommercialMasterKey }) {
   // Looked up here, not passed down: the definition holds an icon component,
   // which a Server Component cannot hand to a Client Component.
-  const master = findCommercialMaster(masterKey)!;
+  const definition = findCommercialMaster(masterKey)!;
   // Edits are BI's (`manage` on maestros there): another area with the module only reads.
   const canManage = useCanManageProducts();
+  // The margins and the liquor tax have their own permission on products (API #165).
+  const seesMargins = useCanSeeProductMargins();
+  const hidesMargins = definition.key === "productos" && !seesMargins;
+  const master = hidesMargins
+    ? {
+        ...definition,
+        columns: definition.columns.filter((column) => !isMarginColumn(column)),
+        filters: definition.filters.filter((filter) => !MARGIN_ONLY_FILTERS.has(filter.param)),
+      }
+    : definition;
   const [text, setText] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
@@ -226,7 +244,7 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
 
       {master.key === "productos" && (
         <>
-          <ProductDialog sku={openSku} canManage={canManage} onClose={() => setOpenSku(null)} />
+          <ProductDialog sku={openSku} canManage={canManage} seesMargins={seesMargins} onClose={() => setOpenSku(null)} />
           <MarginUpdaterDialog open={updatingMargins} onClose={() => setUpdatingMargins(false)} />
           <MarginEditDialog sku={marginSku} onClose={() => setMarginSku(null)} />
         </>

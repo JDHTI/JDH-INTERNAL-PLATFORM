@@ -55,10 +55,13 @@ const NUMBER_FIELDS: { key: NumberKey; label: string }[] = [
 export default function ProductDialog({
   sku,
   canManage,
+  seesMargins = false,
   onClose,
 }: {
   sku: string | null;
   canManage: boolean;
+  /** `productos-margenes` (API #165): without it the margins section is left out. */
+  seesMargins?: boolean;
   onClose: () => void;
 }) {
   const product = useProduct(sku);
@@ -81,7 +84,7 @@ export default function ProductDialog({
       ) : canManage ? (
         <ProductForm product={product.data} onClose={onClose} />
       ) : (
-        <ProductReadOnly product={product.data} />
+        <ProductReadOnly product={product.data} seesMargins={seesMargins} />
       )}
     </Dialog>
   );
@@ -111,7 +114,7 @@ function Traceability({ product }: { product: CommercialProduct }) {
   );
 }
 
-function ProductReadOnly({ product }: { product: CommercialProduct }) {
+function ProductReadOnly({ product, seesMargins }: { product: CommercialProduct; seesMargins: boolean }) {
   const rows: [string, string | null][] = [
     ["SKU del proveedor", product.supplier_sku],
     ["Fabricante", product.manufacturer],
@@ -135,20 +138,22 @@ function ProductReadOnly({ product }: { product: CommercialProduct }) {
           </div>
         ))}
       </dl>
-      <section className="space-y-2">
-        <h3 className="font-semibold">Márgenes</h3>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
-          {MARGIN_FIELDS.map((field) => (
-            <div key={field}>
-              <dt className="text-xs text-text-secondary">{MARGIN_LABELS[field]}</dt>
-              <dd className="font-medium tabular-nums">{formatMargin(product[field])}</dd>
-            </div>
-          ))}
-        </dl>
-        {product.margin_notes && <p className="max-w-prose text-text-secondary">{product.margin_notes}</p>}
-        <Traceability product={product} />
-      </section>
-      {toNumber(product.liquor_tax) ? (
+      {seesMargins && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Márgenes</h3>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+            {MARGIN_FIELDS.map((field) => (
+              <div key={field}>
+                <dt className="text-xs text-text-secondary">{MARGIN_LABELS[field]}</dt>
+                <dd className="font-medium tabular-nums">{formatMargin(product[field])}</dd>
+              </div>
+            ))}
+          </dl>
+          {product.margin_notes && <p className="max-w-prose text-text-secondary">{product.margin_notes}</p>}
+          <Traceability product={product} />
+        </section>
+      )}
+      {seesMargins && toNumber(product.liquor_tax) ? (
         <p>
           <Badge tone="warning">Impuesto al consumo</Badge>{" "}
           <span className="text-text-secondary tabular-nums">
