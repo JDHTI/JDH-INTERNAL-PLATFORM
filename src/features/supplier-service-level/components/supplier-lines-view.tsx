@@ -14,12 +14,21 @@ import { Input } from "@/shared/components/ui/input";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
+import { toNumber } from "@/shared/lib/format";
 import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 
 import { useSupplierLevelOptions, useSupplierLines, useSupplierReasons } from "../hooks/use-supplier-service-level";
 import { LINE_STATUS, formatCompactCop, formatPct, formatWhen } from "../lib/format";
-import type { LineFilters, LineSort, LineStatus, SupplierKpis, SupplierLevelPermissions, SupplierLine } from "../types/supplier-service-level.types";
+import type {
+  LineFilters,
+  LineSort,
+  LineStatus,
+  ReasonKind,
+  SupplierKpis,
+  SupplierLevelPermissions,
+  SupplierLine,
+} from "../types/supplier-service-level.types";
 import LeadTimesDialog from "./lead-times-dialog";
 import { BulkReasonDialog, NoteDialog, OriginalOrderDialog, type BulkReason } from "./line-dialogs";
 import SupplierLinesTable from "./supplier-lines-table";
@@ -84,29 +93,37 @@ export default function SupplierLinesView({ permissions }: { permissions: Suppli
 
   // The selection belongs to the filter it was made under: another filter starts empty.
   const filterKey = JSON.stringify(applied);
-  const [picked, setPicked] = useState<{ key: string; keys: Set<string> }>({ key: "", keys: new Set() });
-  const selected = picked.key === filterKey ? picked.keys : new Set<string>();
+  // The lines themselves are kept, across pages: a bulk reason only sends the ones its kind applies to.
+  const [picked, setPicked] = useState<{ key: string; lines: Map<string, SupplierLine> }>({ key: "", lines: new Map() });
+  const pickedLines = picked.key === filterKey ? picked.lines : new Map<string, SupplierLine>();
+  const selected = new Set(pickedLines.keys());
   const pageKeys = rows.map((row) => row.line_key);
   const selection = {
     selected,
     allChecked: pageKeys.length > 0 && pageKeys.every((key) => selected.has(key)),
     someChecked: pageKeys.some((key) => selected.has(key)),
     toggle: (lineKey: string) => {
-      const next = new Set(selected);
+      const next = new Map(pickedLines);
+      const line = rows.find((row) => row.line_key === lineKey);
       if (next.has(lineKey)) next.delete(lineKey);
-      else next.add(lineKey);
-      setPicked({ key: filterKey, keys: next });
+      else if (line) next.set(lineKey, line);
+      setPicked({ key: filterKey, lines: next });
     },
     togglePage: (on: boolean) => {
-      const next = new Set(selected);
-      for (const key of pageKeys) {
-        if (on) next.add(key);
-        else next.delete(key);
+      const next = new Map(pickedLines);
+      for (const row of rows) {
+        if (on) next.set(row.line_key, row);
+        else next.delete(row.line_key);
       }
-      setPicked({ key: filterKey, keys: next });
+      setPicked({ key: filterKey, lines: next });
     },
   };
-  const clearSelection = () => setPicked({ key: filterKey, keys: new Set() });
+  const clearSelection = () => setPicked({ key: filterKey, lines: new Map() });
+  const openBulk = (kind: ReasonKind) => {
+    const lines = [...pickedLines.values()];
+    const eligible = lines.filter((line) => (kind === "incumplimiento" ? line.status === "incumplida" : (toNumber(line.qty_pending) ?? 0) > 0));
+    setBulk({ kind, lineKeys: eligible.map((line) => line.line_key), excluded: lines.length - eligible.length });
+  };
 
   return (
     <div className="space-y-3">
@@ -228,10 +245,10 @@ export default function SupplierLinesView({ permissions }: { permissions: Suppli
             <Button variant="ghost" size="sm" className="max-md:h-11" onClick={clearSelection}>
               Quitar la selección
             </Button>
-            <Button size="sm" className="max-md:h-11" disabled={selected.size > MAX_AT_ONCE} onClick={() => setBulk({ kind: "incumplimiento", lineKeys: [...selected] })}>
+            <Button size="sm" className="max-md:h-11" disabled={selected.size > MAX_AT_ONCE} onClick={() => openBulk("incumplimiento")}>
               Motivo de incumplimiento
             </Button>
-            <Button size="sm" className="max-md:h-11" disabled={selected.size > MAX_AT_ONCE} onClick={() => setBulk({ kind: "faltante", lineKeys: [...selected] })}>
+            <Button size="sm" className="max-md:h-11" disabled={selected.size > MAX_AT_ONCE} onClick={() => openBulk("faltante")}>
               Motivo de faltante
             </Button>
           </div>
