@@ -45,6 +45,7 @@ import CaseActionPlans from "./case-action-plans";
 import CaseImprovement from "./case-improvement";
 import CaseItems from "./case-items";
 import CaseOpenings from "./case-openings";
+import CasePickupOrder from "./case-pickup-order";
 import CaseProducts from "./case-products";
 import CaseTimeline from "./case-timeline";
 import CaseFiles from "./case-files";
@@ -160,6 +161,7 @@ export default function CaseDetailScreen({ area, caseId }: { area: string; caseI
             </section>
           )}
           <CaseClassification item={item} />
+          <CasePickupOrder item={item} />
           <CaseProducts item={item} />
           {showsDocuments && <CaseItems item={item} catalog={catalog.data} />}
           {request && <IntakeRequestSection caseId={item.id} request={request} />}

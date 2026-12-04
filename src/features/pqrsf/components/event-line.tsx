@@ -7,6 +7,8 @@ import {
   FileText,
   Mail,
   MessageSquare,
+  PackageCheck,
+  Send,
   Tags,
   Truck,
   UserCheck,
@@ -25,6 +27,14 @@ const ACTOR_ICONS: Partial<Record<string, LucideIcon>> = {
   external: AtSign,
 };
 
+// Entries that read better with their own icon than with their category's.
+const EVENT_ICONS: Partial<Record<string, LucideIcon>> = {
+  /** «Pidió la orden de recogida a …» */
+  pickup_order_request: Send,
+  /** «… respondió la orden de recogida 12347», written by the system. */
+  pickup_order_received: PackageCheck,
+};
+
 const CATEGORY_ICONS: Partial<Record<string, LucideIcon>> = {
   lifecycle: FilePlus2,
   access: Eye,
@@ -37,19 +47,27 @@ const CATEGORY_ICONS: Partial<Record<string, LucideIcon>> = {
 
 /**
  * Entries whose note is text a person wrote: a comment, a message to a supplier
- * and what the client or a supplier answered by email. They read as a message;
- * a system note reads as a caption.
+ * or to the sales executive, and what the client or a supplier answered by
+ * email. They read as a message; a system note reads as a caption.
  */
 export function isMessageEvent(event: Pick<CaseEvent, "event_type">): boolean {
   return (
     event.event_type === "comment" ||
     event.event_type === "supplier_message" ||
+    event.event_type === "pickup_order_request" ||
     event.event_type === "email_received"
   );
 }
 
-export function eventIcon(event: Pick<CaseEvent, "actor_kind" | "category">): LucideIcon {
-  return ACTOR_ICONS[event.actor_kind] ?? CATEGORY_ICONS[event.category] ?? Dot;
+export function eventIcon(
+  event: Pick<CaseEvent, "event_type" | "actor_kind" | "category">
+): LucideIcon {
+  return (
+    EVENT_ICONS[event.event_type] ??
+    ACTOR_ICONS[event.actor_kind] ??
+    CATEGORY_ICONS[event.category] ??
+    Dot
+  );
 }
 
 /** The icon on the timeline's rail, centered on the line. */

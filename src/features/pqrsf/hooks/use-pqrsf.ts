@@ -38,6 +38,9 @@ import {
   uploadEditedOm,
   uploadOmTemplate,
   getClientReplies,
+  getPickupOrderRequests,
+  requestPickupOrder,
+  retryPickupOrderRequest,
   getFeedback,
   getFeedbackSummary,
   getLastSeen,
@@ -84,6 +87,8 @@ import type {
   ItemInput,
   OmHistoryFilters,
   OmInput,
+  PickupOrderEmail,
+  PickupOrderRequestInput,
   PqrsfCase,
   PqrsfSiteAdmin,
   StatusChangeInput,
@@ -120,6 +125,7 @@ export const pqrsfKeys = {
   subjects: () => [...pqrsfKeys.all, "subjects"] as const,
   formTypes: () => [...pqrsfKeys.all, "form-types"] as const,
   supplierEmails: (id: string) => [...pqrsfKeys.detail(id), "supplier-emails"] as const,
+  pickupOrderRequests: (id: string) => [...pqrsfKeys.detail(id), "pickup-order-requests"] as const,
 };
 
 /** Catalogs change rarely and every screen needs them: loaded once, kept. */
@@ -542,6 +548,54 @@ export function useRetrySupplierEmail(id: string) {
   return useMutation({
     mutationFn: (notificationId: string) => retrySupplierEmail(id, notificationId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pqrsfKeys.supplierEmails(id) }),
+  });
+}
+
+/**
+ * The emails asking the executive for the pickup order, polled while one is
+ * still leaving. An API without #160 answers 404: no retries, and the screen
+ * hides the list.
+ */
+export function usePickupOrderRequests(id: string, enabled = true) {
+  return useQuery({
+    queryKey: pqrsfKeys.pickupOrderRequests(id),
+    queryFn: () => getPickupOrderRequests(id),
+    enabled,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.some((email) => email.status === "pending") ? 5000 : false,
+  });
+}
+
+/**
+ * Asking for the OR is work on the case (it may move it to En curso) and adds a
+ * timeline entry; the number shows up once the executive answers, through the
+ * case's own polling.
+ */
+export function useRequestPickupOrder(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PickupOrderRequestInput) => requestPickupOrder(id, input),
+    onSuccess: (result) => {
+      const { email, ...event } = result;
+      queryClient.setQueryData<CaseDetail>(pqrsfKeys.detail(id), (current) =>
+        current ? { ...current, events: [...current.events, event] } : current
+      );
+      queryClient.setQueryData<PickupOrderEmail[]>(pqrsfKeys.pickupOrderRequests(id), (current) =>
+        current ? [email, ...current.filter((other) => other.id !== email.id)] : [email]
+      );
+      void queryClient.invalidateQueries({ queryKey: pqrsfKeys.pickupOrderRequests(id) });
+      refreshCase(queryClient, id);
+    },
+  });
+}
+
+export function useRetryPickupOrderRequest(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (notificationId: string) => retryPickupOrderRequest(id, notificationId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: pqrsfKeys.pickupOrderRequests(id) }),
   });
 }
 

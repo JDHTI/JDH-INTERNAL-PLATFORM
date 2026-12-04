@@ -450,6 +450,33 @@ export interface SupplierEmail {
   created_at: string | null;
 }
 
+/**
+ * One email asking the sales executive for the pickup order (OR), and where its
+ * delivery stands (API #160). The executive answers «OR: número» in the thread.
+ */
+export interface PickupOrderEmail {
+  id: string;
+  event_id: string | null;
+  to: string;
+  subject: string;
+  status: "pending" | "sent" | "failed";
+  attempts: number;
+  error: string | null;
+  sent_at: string | null;
+  created_at: string | null;
+}
+
+export interface PickupOrderRequestInput {
+  /** A corporate address; without it the API writes to the case's executive. */
+  to?: string | null;
+  note?: string | null;
+}
+
+/** The timeline entry and the queued email. */
+export interface PickupOrderRequestResult extends CaseEvent {
+  email: PickupOrderEmail;
+}
+
 export interface SupplierContact {
   id: string;
   supplier_code: string | null;
@@ -497,6 +524,10 @@ export interface CaseEvent {
     | "om_generated"
     /** The OM went to the supplier by email. */
     | "om_sent"
+    /** The pickup order was asked of the sales executive; `note` is what they were told. */
+    | "pickup_order_request"
+    /** The executive answered «OR: número» and the number landed on the case. */
+    | "pickup_order_received"
     | "item_added"
     | "item_updated"
     | "item_removed"
