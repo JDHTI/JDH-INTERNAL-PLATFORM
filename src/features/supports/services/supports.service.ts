@@ -169,6 +169,26 @@ export async function downloadBulkTemplate(
   });
 }
 
+/** A bulk load sent to the background (`/supplier-supports/bulk/jobs`, API #166). */
+interface BulkJob {
+  id: string;
+  status: "procesando" | "terminada" | "fallida";
+  report: BulkReport | null;
+  error: string | null;
+}
+
+const BULK_POLL_MS = 2_000;
+// Past this the API itself shows a lost job as failed (15 minutes); a little more, to see it.
+const BULK_GIVE_UP_MS = 17 * 60_000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Simulates or applies a file and resolves with its report, as before. The load runs in the
+ * background (API #166): a 20.000-row file outlasts the 30 s the infrastructure proxy waits
+ * (it answered 504). The file goes up once and its job is asked for every 2 s until it ends; a
+ * failed job rejects with its reason, like the direct load did.
+ */
 export async function runBulkLoad({
   file,
   apply,
@@ -184,10 +204,11 @@ export async function runBulkLoad({
   form.append("file", file);
   if (Object.keys(defaults).length > 0) form.append("defaults", JSON.stringify(defaults));
   if (Object.keys(columnMap).length > 0) form.append("column_map", JSON.stringify(columnMap));
-  return apiFetch<BulkReport>(groups ? "/supplier-supports/bulk/groups" : "/supplier-supports/bulk", {
+  let job = await apiFetch<BulkJob>("/supplier-supports/bulk/jobs", {
     method: "POST",
     query: {
       apply,
+      groups: groups || undefined,
       supplier_code: supplierCode,
       sheet,
       // The group upload has no "close the missing ones".
@@ -196,6 +217,18 @@ export async function runBulkLoad({
     },
     body: form,
   });
+  const started = Date.now();
+  while (job.status === "procesando") {
+    if (Date.now() - started > BULK_GIVE_UP_MS) {
+      throw new ApiError(504, "La carga está tardando demasiado; revisa el maestro antes de subirla de nuevo.");
+    }
+    await wait(BULK_POLL_MS);
+    job = await apiFetch<BulkJob>(`/supplier-supports/bulk/jobs/${encodeURIComponent(job.id)}`);
+  }
+  if (job.status === "fallida" || !job.report) {
+    throw new ApiError(422, job.error ?? "No se pudo procesar el archivo; intenta de nuevo.");
+  }
+  return job.report;
 }
 
 export async function listAttachments(supportId: string): Promise<SupportAttachment[]> {
