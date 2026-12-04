@@ -272,7 +272,8 @@ export default function BulkLoad({ area }: { area: string }) {
               tabIndex={-1}
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
-            <p className="text-[13px] text-text-secondary">Excel (.xlsx, .xlsm) o CSV, hasta 10 MB y 10.000 filas.</p>
+            {/* The API's limits (API #162, 2026-12-04; they were 10 MB and 10.000 rows). */}
+            <p className="text-[13px] text-text-secondary">Excel (.xlsx, .xlsm) o CSV, hasta 20 MB y 20.000 filas.</p>
           </div>
         </div>
 
