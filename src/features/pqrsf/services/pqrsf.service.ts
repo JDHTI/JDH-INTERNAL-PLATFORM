@@ -35,6 +35,7 @@ import type {
   OmHistoryFilters,
   OmHistoryPage,
   OmInput,
+  OmOptions,
   OmTemplate,
   Person,
   PqrsfCase,
@@ -426,6 +427,11 @@ const omPath = (id: string) => `${casePath(id)}/improvement-opportunities`;
 
 export function listOms(id: string): Promise<ImprovementOpportunity[]> {
   return apiFetch<ImprovementOpportunity[]>(omPath(id));
+}
+
+/** «Causa de la OM» and «Acción tomada» of the P.06.F.04, and its default observations (API #159). */
+export function getOmOptions(): Promise<OmOptions> {
+  return apiFetch<OmOptions>("/pqrsf/om/options");
 }
 
 /** Fills the OM for a supplier, or fills it again keeping its number. */

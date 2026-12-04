@@ -17,6 +17,7 @@ import { cn } from "@/shared/lib/utils";
 import {
   useCaseOms,
   useGenerateOm,
+  useOmOptions,
   useRetryOmPdf,
   useUploadEditedOm,
 } from "../hooks/use-pqrsf";
@@ -26,6 +27,8 @@ import type {
   ImprovementOpportunity,
   IntakeAttachment,
   IntakeRequest,
+  OmInput,
+  OmOption,
   PqrsfCase,
 } from "../types/pqrsf.types";
 import SupplierMessageDialog, { suppliersOf, type OmPreset } from "./supplier-message-dialog";
@@ -34,6 +37,10 @@ const MAX_PHOTOS = 6;
 const OTHER_SUPPLIER = "__other__";
 const ACTIONS_LIMIT = 2000;
 const NOTE_LIMIT = 1000;
+const OBSERVATIONS_LIMIT = 2000;
+
+const labelOf = (options: OmOption[] | undefined, code: string) =>
+  options?.find((option) => option.code === code)?.label;
 
 function suggestedMessage(item: PqrsfCase, om: ImprovementOpportunity): string {
   return `Buen día,\n\nAdjuntamos la oportunidad de mejora ${om.code} del caso ${item.code}, para su revisión y respuesta.\n\nQuedamos atentos.`;
@@ -54,6 +61,8 @@ export default function CaseImprovement({
 }) {
   const id = useId();
   const oms = useCaseOms(item.id);
+  // Loaded with the section, so the form's boxes are ready when it opens.
+  useOmOptions();
   const [form, setForm] = useState<ImprovementOpportunity | "new" | null>(null);
   const [previewing, setPreviewing] = useState<ImprovementOpportunity | null>(null);
   const [sending, setSending] = useState<ImprovementOpportunity | null>(null);
@@ -161,8 +170,13 @@ function OmCard({
 }) {
   const retry = useRetryOmPdf(item.id);
   const upload = useUploadEditedOm(item.id);
+  const options = useOmOptions().data;
   const fileInput = useRef<HTMLInputElement>(null);
   const isSent = om.status === "sent";
+  const causeLabel = om.om_cause ? labelOf(options?.causes, om.om_cause) : undefined;
+  const actionLabels = (om.actions_taken ?? [])
+    .map((code) => labelOf(options?.actions, code))
+    .filter((label): label is string => Boolean(label));
 
   const download = (format: "pdf" | "docx") =>
     downloadOm(item.id, om.id, format, `OM ${om.code}.${format}`).catch((error) =>
@@ -194,6 +208,8 @@ function OmCard({
         {om.signer?.name && (
           <OmFact label="Firma" value={[om.signer.name, om.signer.position].filter(Boolean).join(", ")} />
         )}
+        {causeLabel && <OmFact label="Causa de la OM" value={causeLabel} wide />}
+        {actionLabels.length > 0 && <OmFact label="Acción tomada" value={actionLabels.join(" · ")} wide />}
         {om.immediate_actions && (
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-[13px] text-text-secondary">Acciones inmediatas</dt>
@@ -293,9 +309,9 @@ function OmCard({
   );
 }
 
-function OmFact({ label, value }: { label: string; value: string }) {
+function OmFact({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
       <dt className="text-[13px] text-text-secondary">{label}</dt>
       <dd className="break-words">{value}</dd>
     </div>
@@ -385,9 +401,26 @@ function OmFormDialog({
   const [chosen, setChosen] = useState<string[]>(editing?.evidence_ids ?? []);
   const [documentNumber, setDocumentNumber] = useState(editing?.document_number ?? "");
   const [documentDate, setDocumentDate] = useState(editing?.document_date ?? "");
+  // The boxes of the format. Without their options (an API before #159) they are
+  // neither shown nor sent, and the OM is generated as before.
+  const options = useOmOptions().data;
+  const [omCause, setOmCause] = useState(editing?.om_cause ?? "");
+  const [actionsTaken, setActionsTaken] = useState<string[]>(editing?.actions_taken ?? []);
+  const [observations, setObservations] = useState(editing?.observations ?? "");
   const [problem, setProblem] = useState<string | null>(null);
 
   const supplier = suppliers.find((option) => option.key === supplierKey) ?? null;
+
+  /** Empty on a new OM lets the API suggest the cause; on one that had it, "" clears it. */
+  const boxes = (): Pick<OmInput, "om_cause" | "actions_taken" | "observations"> => {
+    if (!options) return {};
+    const cause = omCause ? omCause : editing?.om_cause ? "" : undefined;
+    return {
+      ...(cause !== undefined && { om_cause: cause }),
+      actions_taken: actionsTaken,
+      observations: observations.trim(),
+    };
+  };
 
   const submit = () => {
     const name = supplier?.name ?? otherName.trim();
@@ -402,6 +435,7 @@ function OmFormDialog({
         evidence_ids: chosen,
         document_number: documentNumber.trim() || null,
         document_date: documentDate || null,
+        ...boxes(),
       },
       {
         onSuccess: (result) => {
@@ -472,6 +506,19 @@ function OmFormDialog({
           </>
         )}
 
+        {options && (
+          <CausePicker
+            options={options.causes}
+            value={omCause}
+            onChange={setOmCause}
+            hint={
+              editing
+                ? "Si la quitas, la OM sale sin causa marcada."
+                : "Si la dejas vacía, se sugiere según la causal del caso."
+            }
+          />
+        )}
+
         <Field label="Acciones inmediatas" htmlFor={`${id}-actions`} optional hint="Lo que ya se hizo para atender el caso.">
           <Textarea
             id={`${id}-actions`}
@@ -481,6 +528,50 @@ function OmFormDialog({
             className="min-h-24 resize-y"
           />
         </Field>
+
+        {options && (
+          <>
+            <fieldset className="space-y-1">
+              <legend className="mb-1.5 text-[13px] font-medium">
+                Acción tomada <span className="font-normal text-text-secondary">(opcional)</span>
+              </legend>
+              {options.actions.map((option) => (
+                <label key={option.code} className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm sm:min-h-0 sm:py-1">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+                    checked={actionsTaken.includes(option.code)}
+                    onChange={(event) =>
+                      setActionsTaken((current) =>
+                        event.target.checked
+                          ? [...current, option.code]
+                          : current.filter((code) => code !== option.code)
+                      )
+                    }
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <Field
+              label="Observaciones"
+              htmlFor={`${id}-observations`}
+              optional
+              hint="Si las dejas vacías, se imprime el texto del formato."
+            >
+              <Textarea
+                id={`${id}-observations`}
+                value={observations}
+                maxLength={OBSERVATIONS_LIMIT}
+                placeholder={options.default_observations}
+                aria-describedby={`${id}-observations-hint`}
+                onChange={(event) => setObservations(event.target.value)}
+                className="min-h-28 resize-y"
+              />
+            </Field>
+          </>
+        )}
 
         <Field
           label="Nota final"
@@ -531,6 +622,53 @@ function OmFormDialog({
         </DialogFooter>
       </form>
     </Dialog>
+  );
+}
+
+// ── «Causa de la OM» ──
+
+/** One of the format's eleven boxes, or none; radios because the labels are long and are read whole. */
+function CausePicker({
+  options,
+  value,
+  onChange,
+  hint,
+}: {
+  options: OmOption[];
+  value: string;
+  onChange: (next: string) => void;
+  hint: string;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="space-y-1" aria-describedby={`${id}-hint`}>
+      <legend className="mb-1.5 text-[13px] font-medium">
+        Causa de la OM <span className="font-normal text-text-secondary">(opcional)</span>
+      </legend>
+      {options.map((option) => (
+        <label key={option.code} className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm sm:min-h-0 sm:py-1">
+          <input
+            type="radio"
+            name={`${id}-cause`}
+            value={option.code}
+            checked={value === option.code}
+            onChange={() => onChange(option.code)}
+            className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+        <p id={`${id}-hint`} className="text-[13px] text-text-secondary">
+          {hint}
+        </p>
+        {value && (
+          <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => onChange("")}>
+            Quitar la causa
+          </Button>
+        )}
+      </div>
+    </fieldset>
   );
 }
 

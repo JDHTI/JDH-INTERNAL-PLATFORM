@@ -292,6 +292,13 @@ export interface ImprovementOpportunity {
   /** AAAA-MM-DD. */
   document_date: string | null;
   evidence_ids: string[];
+  // The boxes of the P.06.F.04 V1 (API #159); an API without them leaves them out.
+  /** «Causa de la OM»: a code of `GET /pqrsf/om/options`. */
+  om_cause?: string | null;
+  /** «Acción tomada»: codes of `GET /pqrsf/om/options`. */
+  actions_taken?: string[];
+  /** Null prints the format's default text. */
+  observations?: string | null;
   signer: OmSigner | null;
   has_docx: boolean;
   /** False when the converter was down: the PDF can be made again. */
@@ -313,6 +320,25 @@ export interface OmInput {
   evidence_ids: string[];
   document_number?: string | null;
   document_date?: string | null;
+  /** Omitted keeps it; `""` clears it. */
+  om_cause?: string;
+  /** Omitted keeps them. */
+  actions_taken?: string[];
+  /** Omitted keeps them; `""` prints the format's default text. */
+  observations?: string;
+}
+
+/** One box of the OM format. */
+export interface OmOption {
+  code: string;
+  label: string;
+}
+
+/** The boxes of the P.06.F.04, in the format's order, and the observations it prints when none are written. */
+export interface OmOptions {
+  causes: OmOption[];
+  actions: OmOption[];
+  default_observations: string;
 }
 
 /** A version of the OM Word template; `is_active` marks the one in use. */
