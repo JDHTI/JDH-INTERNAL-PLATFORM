@@ -6,8 +6,8 @@ export { formatCompactCop, formatCop, formatDay, formatNumber, formatPct, format
 
 /** On time is done; late asks for a reason; no entry is a warning; no delivery time is a gap in the table. */
 export const LINE_STATUS: Record<LineStatus, { label: string; tone: BadgeTone; help: string }> = {
-  cumplida: { label: "Cumplida", tone: "success", help: "La última entrada llegó hasta la fecha límite." },
-  incumplida: { label: "Incumplida", tone: "danger", help: "La última entrada llegó después de la fecha límite." },
+  cumplida: { label: "Cumplida", tone: "success", help: "La primera entrada llegó hasta la fecha límite, aunque trajera solo una parte." },
+  incumplida: { label: "Incumplida", tone: "danger", help: "La primera entrada llegó después de la fecha límite." },
   sin_entrada: { label: "Sin entrada", tone: "warning", help: "No ha llegado ninguna entrada de la línea." },
   sin_tiempo: { label: "Sin tiempo", tone: "neutral", help: "El proveedor no tiene días de entrega en este C.O." },
 };

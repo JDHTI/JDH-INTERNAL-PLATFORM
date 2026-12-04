@@ -589,6 +589,8 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     available: true,
     permission: "novedades-entrega-proveedores",
   },
+  // Their board (2026-12-04): the six cards, OTIF by C.O. and the tables that filter it; read only.
+  { key: "tablero-proveedores", name: "Tablero de proveedores", category: "Nivel de servicio", icon: BarChart3, available: true, permission: "tablero-proveedores" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
