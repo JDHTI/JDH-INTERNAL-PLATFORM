@@ -335,7 +335,12 @@ export default function BulkLoad({ area }: { area: string }) {
           >
             {bulk.isPending && !bulk.variables?.apply ? "Simulando" : report ? "Volver a simular" : "Simular carga"}
           </Button>
-          <p className="text-[13px] text-text-secondary">La simulación no guarda nada.</p>
+          <p className="text-[13px] text-text-secondary" aria-live="polite">
+            {/* The load runs in the background (API #166): a big file takes minutes, not a 504. */}
+            {bulk.isPending
+              ? "Procesando el archivo. Un maestro grande puede tardar unos minutos: deja esta pantalla abierta."
+              : "La simulación no guarda nada."}
+          </p>
         </div>
       </section>
 
