@@ -141,8 +141,14 @@ function Row({
     );
 
   return (
-    <tr>
-      <th scope="row" className="px-3 py-2 text-left font-medium">
+    // The whole row says it opens: it lights up under the pointer, and a click anywhere opens all its
+    // references. The name and the counts stay buttons, for the keyboard and for one status.
+    <tr
+      className={cn(openable && "cursor-pointer transition-colors hover:bg-primary-subtle motion-reduce:transition-none")}
+      onClick={openable ? () => onOpen(row, total, "", name) : undefined}
+      title={openable ? `Ver las referencias de ${name}` : undefined}
+    >
+      <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">
         {openable ? (
           <Open label={`Ver las referencias de ${name}`} onClick={() => onOpen(row, total, "", name)} className="text-left">
             {name}
@@ -174,7 +180,11 @@ function Open({ label, onClick, className, children }: { label: string; onClick:
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={(event) => {
+        // The row opens all its references; a count opens only its own.
+        event.stopPropagation();
+        onClick();
+      }}
       aria-label={label}
       title={label}
       className={cn(

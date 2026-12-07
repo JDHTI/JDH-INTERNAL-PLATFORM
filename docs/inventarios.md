@@ -67,8 +67,13 @@ costo de una ventana de días.
 
 ## Referencias (`GET /inventory/items`)
 
-- **Cómo se abre:** un clic en el nombre de una fila, en el total o en una de sus cifras abre, debajo
-  de la tabla, sus referencias con los mismos filtros, en la pestaña del estado de la cifra.
+- **Cómo se abre:**
+  - Bajo el puntero, toda la fila de la tabla de arriba se resalta y el cursor cambia, para que se
+    note que filtra.
+  - Un clic en cualquier parte de la fila (o en el total) abre, debajo, todas sus referencias con
+    los mismos filtros.
+  - Un clic en una de sus cifras las abre en la pestaña de ese estado.
+  - Con el teclado, el nombre y las cifras siguen siendo botones.
 - **Filtro de la fila:**
   - un C.O. pone `co`;
   - una bodega cuenta solo esa bodega (`warehouses`, sin `segments`) con `grain=bodega`;
@@ -81,7 +86,16 @@ costo de una ventana de días.
 - **Búsqueda:** referencia o descripción.
 - **Orden:** desde los encabezados (referencia, descripción, C.O., unidades, inventario, venta a
   costo y días). Las agotadas abren por venta a costo y las demás por inventario.
-- **Columnas:**
+- **Columnas** (antes eran trece; desde el 2026-12-07 son seis y caben sin scroll lateral):
+  - **C.O. o bodega:** solo si las filas pueden venir de más de un lugar.
+  - **Producto:** referencia · descripción y el fabricante.
+  - **Proveedor y grupo:** el proveedor con su código, y categoría · subcategoría · línea. Por debajo
+    de 1.280 px esta columna se oculta y el proveedor va bajo el producto.
+  - **Inventario:** valor y unidades.
+  - **Venta a costo:** valor y unidades vendidas.
+  - **Estado y días:** el badge, los días de inventario y la última venta.
+  - Por debajo de 768 px, la tabla pasa a una tarjeta por referencia.
+- **Contenido** (el mismo de antes):
   - C.O., solo en Nacional;
   - referencia y descripción, con el fabricante;
   - proveedor;
