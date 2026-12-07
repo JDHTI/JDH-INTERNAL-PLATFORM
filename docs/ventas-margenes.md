@@ -19,8 +19,8 @@ margen bruto antes de IVA.
   - El proveedor se busca en `/commercial/suppliers`.
 - **Segunda fila:**
   - C.O. (Nacional);
-  - Desde / Hasta, en días. Sin elegir, el API lee del 1 de enero a hoy y los campos muestran lo que
-    respondió. Un rango al revés se vuelve un solo día;
+  - Fecha: el `DateRangePicker` compartido. Sin elegir, o al quitar el rango, el API lee del 1 de
+    enero a hoy y el selector muestra lo que respondió;
   - «Incluir descuentos comerciales (NC530535)», apagado por defecto. Con él cuadra con el tablero
     del área; el tooltip explica por qué no es venta comercial;
   - Bodegas: el mismo `WarehousePicker` de Inventarios. Aquí arranca con todos los grupos, porque el

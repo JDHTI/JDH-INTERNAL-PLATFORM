@@ -25,9 +25,10 @@ costo de una ventana de días.
     los filtros.
 - **Segunda fila:**
   - C.O.: «Nacional» o uno de `options.centers`.
-  - Ventana de venta: 1 a 365 días, con atajos de 30, 60, 90 y 180.
+  - Ventana de venta: 1 a 365 días, con atajos de 30, 60, 90 y 180 en un selector segmentado.
   - Sobreinventario desde: en días.
-  - Días: calendario o hábiles.
+  - Días: calendario o hábiles, en un selector segmentado.
+  - Cada campo lleva su etiqueta arriba y un control de 36 px, para que la fila quede alineada.
   - **Bodegas** (`WarehousePicker`):
     - Los chips BP, BSP, Promocionales y Otras toman el grupo completo (`segments`). Por defecto van
       todos menos Promocionales.
@@ -55,8 +56,10 @@ costo de una ventana de días.
   - Una fila sin valor («Sin categoría»…) no abre detalle: no hay filtro que la nombre.
 - **Columnas:**
   - inventario vendible (`stock`, las bodegas elegidas);
-  - venta a costo, con la ventana en el encabezado;
-  - días de inventario (`days` o `working_days` según el selector);
+  - venta a costo; la ventana va en el tooltip y en la línea bajo la tabla;
+  - días de inventario (`days` o `working_days` según el selector). Calendario o hábiles se ve en el
+    filtro y en el tooltip, no en el encabezado.
+  - Los encabezados van en una línea y centrados en la fila.
   - agotadas con venta;
   - sobreinventario y sin venta, cada una con su conteo y su valor.
 - **Valores:** en millones, como el tablero del área ($9.714 M).

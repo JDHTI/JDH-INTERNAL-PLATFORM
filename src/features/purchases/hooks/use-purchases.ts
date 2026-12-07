@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/shared/lib/api-client";
 
 import { downloadPending, downloadReceived, getPendingSummary, getReceivedSummary, listPendingLines } from "../services/purchases.service";
-import type { MonthRange, PendingBy, PendingLineParams, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
+import type { DayRange, PendingBy, PendingLineParams, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
 
 const keys = { all: ["purchases"] as const };
 const STALE = 5 * 60_000;
@@ -33,7 +33,7 @@ export function usePendingLines(params: PendingLineParams) {
   });
 }
 
-export function useReceivedSummary(filters: PurchaseFilters, range: MonthRange, by: ReceivedBy) {
+export function useReceivedSummary(filters: PurchaseFilters, range: DayRange, by: ReceivedBy) {
   return useQuery({
     queryKey: [...keys.all, "received", "summary", by, range, filters] as const,
     queryFn: () => getReceivedSummary(filters, range, by),
@@ -49,6 +49,6 @@ export function useDownloadPending() {
 
 export function useDownloadReceived() {
   return useMutation({
-    mutationFn: ({ filters, range, by }: { filters: PurchaseFilters; range: MonthRange; by: ReceivedBy }) => downloadReceived(filters, range, by),
+    mutationFn: ({ filters, range, by }: { filters: PurchaseFilters; range: DayRange; by: ReceivedBy }) => downloadReceived(filters, range, by),
   });
 }

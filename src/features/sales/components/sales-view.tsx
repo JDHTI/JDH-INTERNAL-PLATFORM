@@ -12,7 +12,7 @@ import FilterPanel from "@/shared/components/filter-panel";
 import OptionFilter from "@/shared/components/option-filter";
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
+import { DateRangePicker } from "@/shared/components/ui/date-range-picker";
 import { Switch } from "@/shared/components/ui/switch";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -78,19 +78,13 @@ export default function SalesView() {
     return labels;
   }, [options.data]);
 
-  // The dates shown: the ones picked, or the API's default range it answered with (January 1 to today).
+  // The range shown: the one picked, or the API's default it answered with (January 1 to today).
   const today = toIso(new Date());
-  const shownSince = filters.since || summary?.filters.since || "";
-  const shownUntil = filters.until || summary?.filters.until || "";
-  const setDate = (field: "since" | "until", value: string) => {
-    if (!value) return;
-    const next = { since: shownSince, until: shownUntil, [field]: value };
-    if (next.since > next.until) {
-      if (field === "since") next.until = value;
-      else next.since = value;
-    }
-    change(next);
-  };
+  const shownRange = filters.since
+    ? { from: filters.since, to: filters.until }
+    : summary
+      ? { from: summary.filters.since, to: summary.filters.until }
+      : {};
 
   const margin = summary?.totals.margin_pct ?? null;
 
@@ -102,27 +96,46 @@ export default function SalesView() {
         fields={<ProductFilterFields filters={filters} onChange={change} supplierName={names.supplier} />}
         chips={
           <div className="space-y-3">
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              <OptionFilter
-                label="Centro de operación"
-                allLabel="Nacional"
-                value={filters.co}
-                options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
-                loading={options.isPending}
-                onChange={(co) => change({ co })}
-              />
-              <label className="space-y-1">
-                <span className="block text-xs font-medium text-text-secondary">Desde</span>
-                <Input type="date" value={shownSince} max={today} onChange={(event) => setDate("since", event.target.value)} />
-              </label>
-              <label className="space-y-1">
-                <span className="block text-xs font-medium text-text-secondary">Hasta</span>
-                <Input type="date" value={shownUntil} max={today} onChange={(event) => setDate("until", event.target.value)} />
-              </label>
-              <label className="flex min-h-9 items-center gap-2 text-sm" title="El artículo de descuentos comerciales no es venta comercial: va al PyG como gasto. Inclúyelo para cuadrar con el tablero del área.">
-                <Switch checked={filters.discounts === "incluir"} onCheckedChange={(on) => change({ discounts: on ? "incluir" : "excluir" })} />
-                Incluir descuentos comerciales (NC530535)
-              </label>
+            {/* Every field: its label on top, then a 36 px control, so they line up. */}
+            <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+              <div className="w-full space-y-1 sm:w-56">
+                <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
+                  Centro de operación
+                </span>
+                <OptionFilter
+                  label="Centro de operación"
+                  allLabel="Nacional"
+                  value={filters.co}
+                  options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
+                  loading={options.isPending}
+                  onChange={(co) => change({ co })}
+                />
+              </div>
+              <div className="w-full space-y-1 sm:w-72">
+                <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
+                  Fecha
+                </span>
+                {/* Clearing the range goes back to the API's default, January 1 to today. */}
+                <DateRangePicker
+                  label="Fecha de la venta"
+                  value={shownRange}
+                  max={today}
+                  placeholder="Del 1 de enero a hoy"
+                  onChange={(next) => change({ since: next.from ?? "", until: next.to ?? "" })}
+                />
+              </div>
+              <div className="space-y-1">
+                <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
+                  Descuentos comerciales
+                </span>
+                <label
+                  className="flex h-9 items-center gap-2 text-sm max-md:h-11"
+                  title="El artículo de descuentos comerciales no es venta comercial: va al PyG como gasto. Inclúyelo para cuadrar con el tablero del área."
+                >
+                  <Switch checked={filters.discounts === "incluir"} onCheckedChange={(on) => change({ discounts: on ? "incluir" : "excluir" })} />
+                  Incluir NC530535
+                </label>
+              </div>
             </div>
             <WarehousePicker
               value={{ segments: filters.segments, warehouses: filters.warehouses }}

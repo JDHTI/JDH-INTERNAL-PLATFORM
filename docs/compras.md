@@ -61,9 +61,11 @@ Dos módulos de la sección «Ventas e inventarios» (2026-12-07), junto a Inven
 
 ## Compras ingresadas (`/purchases/received`)
 
-- **Segunda fila:** C.O. y Desde / Hasta por mes.
-  - Sin elegir, el API lee de enero del año a hoy, y los campos muestran lo que respondió.
-  - Un rango al revés se vuelve un solo mes.
+- **Segunda fila:** C.O. y Fecha, con el `DateRangePicker` compartido (API #179, días `AAAA-MM-DD`).
+  - Sirve para hoy, un día suelto o cualquier rango.
+  - Sin elegir, o al quitar el rango, el API lee del 1 de enero a hoy, y el selector muestra lo que
+    respondió.
+  - Un clic en un mes lo deja como rango del primer al último día.
   - Más de 24 meses: el API responde 422 y la pantalla muestra su mensaje.
 - **Encabezado:** «Entradas de almacén de SIESA (EA) menos devoluciones a proveedor (DE), antes de
   IVA» y el último día con datos (`data_until`).

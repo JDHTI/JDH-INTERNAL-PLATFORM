@@ -1,6 +1,6 @@
 import { apiDownload, apiFetch } from "@/shared/lib/api-client";
 
-import type { MonthRange, PendingBy, PendingLineParams, PendingPage, PendingSummary, PurchaseFilters, ReceivedBy, ReceivedSummary } from "../types/purchases.types";
+import type { DayRange, PendingBy, PendingLineParams, PendingPage, PendingSummary, PurchaseFilters, ReceivedBy, ReceivedSummary } from "../types/purchases.types";
 
 const BASE = "/purchases";
 
@@ -34,12 +34,12 @@ export function downloadPending(filters: PurchaseFilters, q: string): Promise<vo
   return apiDownload(`${BASE}/pending/export`, { query: { ...filterQuery(filters), q }, fallbackName: "odc-pendientes.csv" });
 }
 
-export function getReceivedSummary(filters: PurchaseFilters, range: MonthRange, by: ReceivedBy): Promise<ReceivedSummary> {
+export function getReceivedSummary(filters: PurchaseFilters, range: DayRange, by: ReceivedBy): Promise<ReceivedSummary> {
   return apiFetch<ReceivedSummary>(`${BASE}/received/summary`, { query: { ...filterQuery(filters), since: range.since, until: range.until, by } });
 }
 
 /** The breakdown on screen, with its total last. */
-export function downloadReceived(filters: PurchaseFilters, range: MonthRange, by: ReceivedBy): Promise<void> {
+export function downloadReceived(filters: PurchaseFilters, range: DayRange, by: ReceivedBy): Promise<void> {
   return apiDownload(`${BASE}/received/export`, {
     query: { ...filterQuery(filters), since: range.since, until: range.until, by },
     fallbackName: "compras-ingresadas.csv",
