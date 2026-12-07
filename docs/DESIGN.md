@@ -575,6 +575,13 @@ URL suelta. Esta sección describe el espacio de trabajo.
 - **Acceso:** el API decide. Entrar a un área ajena devuelve a la guía con un aviso; abrir por URL
   un módulo que el rol no concede devuelve al resumen del área con un aviso. El menú solo lista
   los módulos concedidos; un módulo que no se puede abrir no es una fila deshabilitada, no existe.
+- **Buscador de módulos:** debajo de la card del área y fuera de la lista que se desplaza, así
+  queda a mano por largo que sea el menú. Filtra por nombre (sin tildes ni mayúsculas) los
+  módulos concedidos y sus páginas; una página sale con su módulo debajo. Enter abre el primer
+  resultado, flecha abajo entra a la lista, Escape limpia. Su borde es `--sidebar-muted`
+  (7.52:1): el borde de un campo lleva información, y `--sidebar-border` no la da. En el rail
+  colapsado es una lupa que expande el rail y enfoca el campo. Abrir un resultado limpia la
+  búsqueda; cambiar de área también.
 - **Salida a la vista general:** la fila «Volver a la intranet» en el pie del sidebar, encima del
   selector de tema. La marca del breadcrumb también lleva a `/`.
 
