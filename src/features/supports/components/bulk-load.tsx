@@ -249,10 +249,11 @@ export default function BulkLoad({ area }: { area: string }) {
                     ? `La plantilla sigue el perfil del proveedor, con listas para clase, tipo y unidad, y fechas dd/mm/aaaa. Por grupo cambia el cliente por el grupo empresarial. Con datos trae los apoyos vigentes y programados de ${supplier.label} con las columnas Observaciones y Validación: marca Sí o No (el motivo de un No va en Observaciones) y vuelve a subir el archivo aquí.`
                     : "Elige el proveedor para descargar cualquier plantilla."}
                 </p>
-                {/* Margins are read in points (the API's template fix for «% Margen Garantizado»). */}
+                {/* Margin columns are read in points; a cell formatted as % as it shows (API #170). */}
                 <p>
-                  Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %. En el % Margen Garantizado, el
-                  Margen mínimo garantizado proveedor puede ser 0 o negativo y debe quedar por debajo del Margen garantizado.
+                  Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %. En la plantilla esas columnas ya
+                  tienen formato %: revisa que el porcentaje que ves sea el margen. En el % Margen Garantizado, el Margen mínimo
+                  garantizado proveedor puede ser 0 o negativo y debe quedar por debajo del Margen garantizado.
                 </p>
               </div>
             )}
