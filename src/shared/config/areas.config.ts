@@ -143,6 +143,9 @@ export const MODULE_CATEGORIES = [
   "Costos",
   // Abastecimiento's service level, out of the area's Power BI board: the pending lines and the board (2026-11-26).
   "Nivel de servicio",
+  // The suppliers' service level (2026-12-03), its own section (2026-12-07): its items keep the
+  // general names (Nivel de servicio, Novedades de entrega, Tablero) and the section says whose.
+  "Nivel de servicio proveedores",
   "Reportes",
   "Monitoreo",
   // The supplier supports and what each supplier owes for them in the month.
@@ -575,22 +578,22 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   // The suppliers' side (2026-12-03): purchase orders delivered on time and complete, by line and by order.
   {
     key: "nivel-servicio-proveedores",
-    name: "Nivel de servicio de proveedores",
-    category: "Nivel de servicio",
+    name: "Nivel de servicio",
+    category: "Nivel de servicio proveedores",
     icon: Truck,
     available: true,
     permission: "nivel-servicio-proveedores",
   },
   {
     key: "novedades-entrega-proveedores",
-    name: "Novedades de entrega de proveedores",
-    category: "Nivel de servicio",
+    name: "Novedades de entrega",
+    category: "Nivel de servicio proveedores",
     icon: PackageX,
     available: true,
     permission: "novedades-entrega-proveedores",
   },
   // Their board (2026-12-04): the six cards, OTIF by C.O. and the tables that filter it; read only.
-  { key: "tablero-proveedores", name: "Tablero de proveedores", category: "Nivel de servicio", icon: BarChart3, available: true, permission: "tablero-proveedores" },
+  { key: "tablero-proveedores", name: "Tablero", category: "Nivel de servicio proveedores", icon: BarChart3, available: true, permission: "tablero-proveedores" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
