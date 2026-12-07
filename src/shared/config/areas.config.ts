@@ -38,6 +38,7 @@ import {
   ListOrdered,
   ListRestart,
   MessageSquareWarning,
+  PackageCheck,
   PackageSearch,
   Palette,
   ReceiptText,
@@ -600,6 +601,9 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   { key: "tablero-proveedores", name: "Tablero", category: "Nivel de servicio proveedores", icon: BarChart3, available: true, permission: "tablero-proveedores" },
   // Each C.O.'s stock today against the cost of its sales; read only, on by default in BI and Abastecimiento.
   { key: "inventarios", name: "Inventarios", category: "Ventas e inventarios", icon: Warehouse, available: true, permission: "inventarios" },
+  // What the purchase orders still owe, and what came in less what went back (2026-12-07); read only.
+  { key: "odc-pendientes", name: "ODC pendientes", category: "Ventas e inventarios", icon: Hourglass, available: true, permission: "odc-pendientes" },
+  { key: "compras-ingresadas", name: "Compras ingresadas", category: "Ventas e inventarios", icon: PackageCheck, available: true, permission: "compras-ingresadas" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
