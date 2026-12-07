@@ -14,7 +14,7 @@ import { cn } from "@/shared/lib/utils";
 import { useListTemplateUpload } from "../hooks/use-quotations";
 import { formatCount } from "../lib/format";
 import { downloadListTemplate } from "../services/quotations.service";
-import type { ListTemplateResult, Quotation } from "../types/quotations.types";
+import { type ListTemplateResult, type Quotation, isListKind } from "../types/quotations.types";
 
 const references = (count: number) => `${formatCount(count)} ${count === 1 ? "referencia" : "referencias"}`;
 
@@ -195,14 +195,20 @@ function PreviewSummary({ preview }: { preview: ListTemplateResult }) {
   );
 }
 
-/** In the header, so whoever validates sees that references were taken out with the template. */
+/**
+ * In the header, so whoever validates sees that references were taken out: with a list
+ * update's template or with «Quitar seleccionadas» (API #173), in any kind.
+ */
 export function ExcludedSkus({ quotation }: { quotation: Quotation }) {
   const skus = quotation.excluded_skus ?? [];
   if (skus.length === 0) return null;
   return (
-    <InfoPopover label={`${references(skus.length)} quitadas con la plantilla`} title="Quitadas con la plantilla">
+    <InfoPopover label={`${references(skus.length)} quitadas`} title="Referencias quitadas">
       <p className="mb-2">
-        No van en esta actualización: en SIESA su precio no cambia. Un refresco no las trae de vuelta; agregarlas otra vez sí.
+        {isListKind(quotation.kind)
+          ? "No van en esta actualización: en SIESA su precio no cambia."
+          : "No van en esta cotización."}{" "}
+        Un refresco no las trae de vuelta; agregarlas otra vez sí.
       </p>
       <p className="max-h-48 overflow-y-auto font-mono text-xs break-words">{skus.join(", ")}</p>
     </InfoPopover>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -47,6 +47,7 @@ import { Switch } from "@/shared/components/ui/switch";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useStoredPreference } from "@/shared/hooks/use-stored-preference";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
+import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 import SupportDetail from "@/features/supports/components/support-detail";
@@ -129,7 +130,31 @@ const OWN_FILTERS: Partial<Record<LineFilter, (line: QuotationLine) => boolean>>
   sin_cambios: (line) => !isModified(line),
 };
 
-type ChipKey = "all" | "activos" | "modificados" | "sin_cambios" | "nuevos" | "objetivo" | "rango" | "minimo" | "apoyo" | "sin_referencia" | "local";
+/** Stock filters: they add to the others, like «Activos», and exclude each other. */
+type StockKey = "con_existencia" | "con_disponible" | "sin_existencia";
+type StockFigures = { onHand: number | null; available: number | null };
+/** A line without the figure (unknown, or a product only for quoting) is in none of them. */
+const STOCK_TESTS: Record<StockKey, (stock: StockFigures) => boolean> = {
+  con_existencia: ({ onHand }) => onHand !== null && onHand > 0,
+  con_disponible: ({ available }) => available !== null && available > 0,
+  sin_existencia: ({ onHand }) => onHand !== null && onHand <= 0,
+};
+const STOCK_KEYS = Object.keys(STOCK_TESTS) as StockKey[];
+const isStockKey = (key: string): key is StockKey => key in STOCK_TESTS;
+
+type ChipKey =
+  | "all"
+  | "activos"
+  | "modificados"
+  | "sin_cambios"
+  | "nuevos"
+  | "objetivo"
+  | "rango"
+  | "minimo"
+  | "apoyo"
+  | StockKey
+  | "sin_referencia"
+  | "local";
 /** Every filter a person can keep in the toolbar: the chips and the two dropdowns. */
 type ToolbarKey = ChipKey | "categorias" | "proveedores";
 
@@ -147,8 +172,8 @@ type ChipFilter = {
 /**
  * The chips, in the order they show wherever they are: in the toolbar or in «Más filtros».
  * The indicators above are only a summary, so every group they count can be filtered here.
- * «Activos» adds to the others (active and modified, active and below the minimum); the rest
- * are one at a time. A list update has the same ones (decided 2026-11-20), except the products
+ * «Activos» and the stock ones add to the others (active and modified, with stock available
+ * and below the minimum); the rest are one at a time. A list update has the same ones (decided 2026-11-20), except the products
  * only for quoting it cannot have.
  */
 const CHIP_FILTERS: ChipFilter[] = [
@@ -161,6 +186,24 @@ const CHIP_FILTERS: ChipFilter[] = [
   { key: "rango", label: "En rango", help: "Entre el mínimo y el objetivo.", forLists: true, margin: true },
   { key: "minimo", label: "Bajo mínimo", help: "Por debajo del margen mínimo.", forLists: true, margin: true },
   { key: "apoyo", label: "Con apoyo", help: "Con un apoyo del proveedor que entra en el margen.", forLists: true },
+  {
+    key: "con_existencia",
+    label: "Con existencia",
+    help: "Con existencia en las bodegas vendibles de los C.O. elegidos. Se suma a los otros filtros.",
+    forLists: true,
+  },
+  {
+    key: "con_disponible",
+    label: "Con disponible",
+    help: "Con disponible para despachar en las bodegas vendibles de los C.O. elegidos. Se suma a los otros filtros.",
+    forLists: true,
+  },
+  {
+    key: "sin_existencia",
+    label: "Sin existencia",
+    help: "Sin existencia en las bodegas vendibles de los C.O. elegidos. Se suma a los otros filtros.",
+    forLists: true,
+  },
   {
     key: "sin_referencia",
     label: "Sin precio de referencia",
@@ -178,7 +221,7 @@ const TOOLBAR_OPTIONS: { key: ToolbarKey; label: string; forLists: boolean }[] =
 ];
 
 /** What the toolbar shows until each person chooses: «Todos» is implied when no chip is on. */
-const DEFAULT_TOOLBAR: readonly ToolbarKey[] = ["activos", "modificados", "minimo", "categorias", "proveedores"];
+const DEFAULT_TOOLBAR: readonly ToolbarKey[] = ["activos", "modificados", "minimo", "con_disponible", "categorias", "proveedores"];
 const TOOLBAR_KEYS = new Set<string>(TOOLBAR_OPTIONS.map((option) => option.key));
 const parseToolbar = (stored: unknown): readonly ToolbarKey[] | null =>
   Array.isArray(stored) ? stored.filter((key): key is ToolbarKey => typeof key === "string" && TOOLBAR_KEYS.has(key)) : null;
@@ -296,6 +339,8 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const [filter, setFilter] = useState<LineFilter>("all");
   // «Activos» adds to the filter above instead of replacing it.
   const [onlyActive, setOnlyActive] = useState(false);
+  // So do the stock filters, one of them at a time.
+  const [stockFilter, setStockFilter] = useState<StockKey | null>(null);
   const [toolbarKeys, setToolbarKeys] = useStoredPreference("jdh-quoter-toolbar-filters", DEFAULT_TOOLBAR, parseToolbar);
   const inToolbar = useMemo(() => new Set(toolbarKeys), [toolbarKeys]);
   // A list update filters by the item's review and by where its price leaves the margin.
@@ -343,6 +388,19 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const supplierOptions = useMemo(() => distinctValues(quotation.lines, supplierOf), [quotation.lines]);
 
   const imported = useMemo(() => new Set(importer.lastImport ?? []), [importer.lastImport]);
+  // The stock each row shows: a list update's comes from the list's warehouses (GET /stock),
+  // a quotation's with each line. The filters read the same figures, so both always agree.
+  const stockItems = stockTotals.data?.items;
+  const stockOf = useCallback(
+    (line: QuotationLine): StockFigures => {
+      if (isList) {
+        const stock = stockItems?.[line.sku];
+        return { onHand: toNumber(stock?.on_hand ?? null), available: toNumber(stock?.available ?? null) };
+      }
+      return { onHand: toNumber(line.stock_on_hand ?? null), available: toNumber(line.stock_available ?? null) };
+    },
+    [isList, stockItems]
+  );
   const visible = useMemo(() => {
     const byCategory = new Set(categories);
     const bySupplier = new Set(suppliers);
@@ -350,15 +408,19 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       (line) =>
         (filter === "imported" ? imported.has(line.sku) : (OWN_FILTERS[filter] ?? INDICATORS[filter as Indicator])(line)) &&
         (!onlyActive || line.is_active) &&
+        (stockFilter === null || STOCK_TESTS[stockFilter](stockOf(line))) &&
         (listFilter === "all" || LIST_FILTERS[listFilter](line)) &&
         (q === "" || line.sku.toLowerCase().includes(q) || (line.description ?? "").toLowerCase().includes(q)) &&
         (byCategory.size === 0 || byCategory.has(line.category?.trim() ?? "")) &&
         (bySupplier.size === 0 || bySupplier.has(supplierOf(line)?.trim() ?? ""))
     );
     return sort ? sortLines(matching, sort) : newFirst(matching);
-  }, [quotation.lines, filter, onlyActive, listFilter, q, imported, categories, suppliers, sort]);
+  }, [quotation.lines, filter, onlyActive, stockFilter, stockOf, listFilter, q, imported, categories, suppliers, sort]);
   const quickCounts = useMemo(
     () => ({
+      ...(Object.fromEntries(
+        STOCK_KEYS.map((key) => [key, quotation.lines.filter((line) => STOCK_TESTS[key](stockOf(line))).length])
+      ) as Record<StockKey, number>),
       activos: quotation.lines.filter((line) => line.is_active).length,
       modificados: quotation.lines.filter(isModified).length,
       sin_cambios: quotation.lines.filter((line) => !isModified(line)).length,
@@ -370,12 +432,19 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       sin_referencia: quotation.lines.filter(INDICATORS.sin_referencia).length,
       local: quotation.lines.filter(INDICATORS.local).length,
     }),
-    [quotation.lines]
+    [quotation.lines, stockOf]
   );
   const chips = isList
     ? CHIP_FILTERS.filter((chip) => chip.forLists).map((chip) => (chip.list ? { ...chip, ...chip.list } : chip))
     : CHIP_FILTERS;
-  const chipActive = (key: ChipKey) => (key === "all" ? filter === "all" && !onlyActive : key === "activos" ? onlyActive : filter === key);
+  const chipActive = (key: ChipKey) =>
+    key === "all"
+      ? filter === "all" && !onlyActive && stockFilter === null
+      : key === "activos"
+        ? onlyActive
+        : isStockKey(key)
+          ? stockFilter === key
+          : filter === key;
   const hiddenChips = chips.filter((chip) => !inToolbar.has(chip.key));
   // How many filters are on inside «Más filtros», so its trigger never hides why the table is short.
   const moreActive =
@@ -386,7 +455,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const lastPage = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, lastPage);
   const pageLines = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const filtered = filter !== "all" || onlyActive || listFilter !== "all" || text.trim() !== "" || categories.length > 0 || suppliers.length > 0;
+  const filtered = filter !== "all" || onlyActive || stockFilter !== null || listFilter !== "all" || text.trim() !== "" || categories.length > 0 || suppliers.length > 0;
 
   const chooseFilter = (next: LineFilter) => {
     setFilter(next);
@@ -398,7 +467,11 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const toggleChip = (key: ChipKey) => {
     if (key === "all") {
       setOnlyActive(false);
+      setStockFilter(null);
       chooseFilter("all");
+    } else if (isStockKey(key)) {
+      setStockFilter(stockFilter === key ? null : key);
+      setPage(1);
     } else if (key === "activos") {
       if (!onlyActive && filter === "inactive") setFilter("all");
       setOnlyActive(!onlyActive);
@@ -412,7 +485,8 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       key={item.key}
       active={chipActive(item.key)}
       onClick={() => toggleChip(item.key)}
-      count={item.key === "all" ? undefined : quickCounts[item.key]}
+      // A list update's stock arrives on its own: no count until it does.
+      count={item.key === "all" || (isStockKey(item.key) && isList && !stockItems) ? undefined : quickCounts[item.key]}
       title={item.margin && !marginHints ? undefined : item.help}
     >
       {item.label}
@@ -457,6 +531,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const clearFilters = () => {
     setFilter("all");
     setOnlyActive(false);
+    setStockFilter(null);
     setListFilter("all");
     setText("");
     setCategories([]);
