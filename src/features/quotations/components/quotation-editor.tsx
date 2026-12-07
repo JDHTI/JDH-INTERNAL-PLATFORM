@@ -91,6 +91,7 @@ import CostCentersSelect, {
 import LineDetailDialog from "./line-detail-dialog";
 import { LinesList, LinesTable, type LineSelection, type ReviewControl } from "./lines-table";
 import LocalProductDialog from "./local-product-dialog";
+import RemoveSelected from "./remove-selected";
 import { TotalsTable } from "./offer-document";
 import OfferSection from "./offer-section";
 import { DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
@@ -984,13 +985,16 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         </div>
         {canManage && (
           // Next to the references they work on, not among the quotation's own actions. Adding
-          // products is the usual step: it stands alone on the left, solid; the rest go right.
+          // products is the usual step: it stands on the left, solid, with the removal of the
+          // selected ones beside it; the rest go right.
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {editable && (
               <Button onClick={openImport} disabled={busy} className="max-md:h-11">
                 <PackagePlus aria-hidden="true" /> Agregar productos
               </Button>
             )}
+            {/* Shows only while references are selected (it renders nothing otherwise). */}
+            {editable && <RemoveSelected quotation={quotation} selected={selected} onSelectionChange={setSelected} disabled={busy} />}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
               {!isList && offerEditable && <QuantitiesToggle quotation={quotation} disabled={busy} />}
               {supportCandidates > 0 && (
