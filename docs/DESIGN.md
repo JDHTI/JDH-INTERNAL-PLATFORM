@@ -229,6 +229,17 @@ Medido con verificador WCAG. **Estos números son resultados, no estimaciones.**
 | `overlay-on-dark-64` → #adadac | **7.52** | ✅ | **Texto secundario** |
 | `--neutral-500` #919189 | **5.32** | ✅ | Deshabilitado legible |
 
+**Borde de campo sobre la sidebar (`--sidebar-border-control`, blanco al 38 %)**
+
+Un borde de control pide 3:1 (WCAG 1.4.11) contra lo que tiene a los dos lados: la sidebar por
+fuera y el relleno `--sidebar-subtle` (blanco al 4 %) por dentro. Al 36 % el lado interior en claro
+cae a **2.97** ❌; 38 % es el mínimo que pasa en los cuatro casos.
+
+| Tema | Contra la sidebar | Contra el relleno del campo |
+|---|---|---|
+| Claro (#1d1d1b) | #737372 · **3.56** ✅ | #737372 / #262624 · **3.19** ✅ |
+| Oscuro (#151513) | #6e6e6d · **3.58** ✅ | #6e6e6d / #1f1f1d · **3.23** ✅ |
+
 **Estados semánticos**
 
 | Estado | Claro / #ffffff | Oscuro / #1d1d1b |
@@ -549,7 +560,8 @@ URL suelta. Esta sección describe el espacio de trabajo.
 > tema oscuro la sidebar saldría blanca — un bloque luminoso junto a un lienzo negro. La
 > sidebar es oscura **en ambos temas** porque es un ancla permanente, no una superficie que
 > alterna. Por eso tiene su propia familia: `--sidebar`, `--sidebar-foreground`,
-> `--sidebar-muted`, `--sidebar-border`, `--sidebar-hover`, `--sidebar-active`. En claro
+> `--sidebar-muted`, `--sidebar-border`, `--sidebar-border-control`, `--sidebar-hover`,
+> `--sidebar-active`. En claro
 > `--sidebar` es `--neutral-900`; en oscuro baja a `#151513` para no competir con el canvas.
 > Contraste medido: blanco sobre `#1d1d1b` = **16.88:1**; `--sidebar-muted` = **7.52:1**.
 - **Header:** 72px, sobre `--sidebar` con borde inferior `--sidebar-border`. La card empieza
@@ -578,8 +590,9 @@ URL suelta. Esta sección describe el espacio de trabajo.
 - **Buscador de módulos:** debajo de la card del área y fuera de la lista que se desplaza, así
   queda a mano por largo que sea el menú. Filtra por nombre (sin tildes ni mayúsculas) los
   módulos concedidos y sus páginas; una página sale con su módulo debajo. Enter abre el primer
-  resultado, flecha abajo entra a la lista, Escape limpia. Su borde es `--sidebar-muted`
-  (7.52:1): el borde de un campo lleva información, y `--sidebar-border` no la da. En el rail
+  resultado, flecha abajo entra a la lista, Escape limpia. Su borde es
+  `--sidebar-border-control` (blanco al 38 %, 3.19:1 o más, §3.5): el borde de un campo lleva
+  información, y `--sidebar-border` no la da; `--sidebar-muted` (64 %) pasaba pero pesaba como texto. En el rail
   colapsado es una lupa que expande el rail y enfoca el campo. Abrir un resultado limpia la
   búsqueda; cambiar de área también.
 - **Salida a la vista general:** la fila «Volver a la intranet» en el pie del sidebar, encima del

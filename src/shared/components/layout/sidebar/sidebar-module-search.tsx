@@ -118,9 +118,9 @@ export const SidebarModuleSearch = forwardRef<HTMLInputElement, SidebarModuleSea
           placeholder="Buscar módulo"
           aria-label={`Buscar en los módulos de ${areaName}`}
           className={cn(
-            // The border is sidebar-muted (7.52:1 on the sidebar, DESIGN.md §5.3): an
-            // input's edge carries information, so the faint sidebar-border will not do.
-            "h-9 w-full min-w-0 rounded-md border border-sidebar-muted bg-sidebar-subtle py-1 pr-8 pl-8",
+            // sidebar-border-control (3:1 or more, DESIGN.md §3.5): an input's edge carries
+            // information, so the faint sidebar-border will not do.
+            "h-9 w-full min-w-0 rounded-md border border-sidebar-border-control bg-sidebar-subtle py-1 pr-8 pl-8",
             "text-sm text-sidebar-foreground placeholder:text-sidebar-muted",
             "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
             "max-md:h-11 [&::-webkit-search-cancel-button]:hidden"
