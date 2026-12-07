@@ -1,0 +1,211 @@
+"use client";
+
+import { useId, useState } from "react";
+import { Search, X } from "lucide-react";
+
+import Pager from "@/shared/components/pager";
+import SortHeader, { td, type SortOrder } from "@/shared/components/sort-header";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { ViewTab } from "@/shared/components/ui/view-tab";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { errorMessage } from "@/shared/lib/api-client";
+import { cn } from "@/shared/lib/utils";
+
+import { useInventoryItems } from "../hooks/use-inventory";
+import { STATUS_LOOK, formatCop, formatCount, formatDay, formatDays, formatUnits } from "../lib/format";
+import type { InventoryFilters, ItemSort, ItemStatus } from "../types/inventory.types";
+
+const PAGE_SIZE = 50;
+const TABS: { status: ItemStatus | ""; label: string }[] = [
+  { status: "", label: "Todas" },
+  { status: "agotada", label: "Agotadas con venta" },
+  { status: "sobreinventario", label: "Sobreinventario" },
+  { status: "sin_venta", label: "Sin venta" },
+  { status: "normal", label: "Normales" },
+];
+
+/** What a tab opens sorted by: the agotadas by what they sold, the rest by the stock they hold. */
+const defaultSort = (status: ItemStatus | ""): ItemSort => (status === "agotada" ? "cost" : "value");
+
+/**
+ * The references of one C.O. (or the whole country) with the board's filters,
+ * one tab per status. Opened from a figure of the table above.
+ */
+export default function InventoryItems({
+  filters,
+  centerName,
+  initialStatus,
+  onClose,
+}: {
+  filters: InventoryFilters;
+  centerName: string;
+  initialStatus: ItemStatus | "";
+  onClose: () => void;
+}) {
+  const [status, setStatus] = useState<ItemStatus | "">(initialStatus);
+  const [text, setText] = useState("");
+  const [sort, setSort] = useState<ItemSort>(defaultSort(initialStatus));
+  const [order, setOrder] = useState<SortOrder>("desc");
+  const [page, setPage] = useState(1);
+  const q = useDebouncedValue(text.trim());
+  const query = useInventoryItems({ ...filters, status, q, sort, order, page, size: PAGE_SIZE });
+  const result = query.data;
+  const rows = result?.items ?? [];
+  const panelId = useId();
+  const national = filters.co === "";
+
+  const choose = (next: ItemStatus | "") => {
+    setStatus(next);
+    setSort(defaultSort(next));
+    setOrder("desc");
+    setPage(1);
+  };
+  const changeSort = (field: ItemSort, direction: SortOrder) => {
+    setSort(field);
+    setOrder(direction);
+    setPage(1);
+  };
+  const sortProps = { sort, order, onSort: changeSort, onReset: () => changeSort(defaultSort(status), "desc") };
+
+  return (
+    <section aria-label={`Referencias de ${centerName}`} className="space-y-3 rounded-lg border border-border bg-surface p-4">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold">Referencias · {centerName}</h2>
+          <p className="text-xs text-text-secondary">Con los mismos filtros de arriba. Días en base {filters.basis === "habiles" ? "hábil" : "calendario"}.</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          <X aria-hidden="true" /> Cerrar
+        </Button>
+      </header>
+
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
+        <div role="tablist" aria-label="Estado de la referencia" className="flex flex-wrap">
+          {TABS.map((tab) => (
+            <ViewTab key={tab.status || "all"} selected={tab.status === status} onSelect={() => choose(tab.status)} controls={panelId}>
+              <span className="whitespace-nowrap">{tab.label}</span>
+            </ViewTab>
+          ))}
+        </div>
+        <div className="relative mb-2 w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+          <Input
+            type="search"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Referencia o descripción"
+            aria-label="Buscar por referencia o descripción"
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      <div id={panelId} role="tabpanel">
+        {query.isPending ? (
+          <div className="h-60 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando las referencias" />
+        ) : query.isError && !result ? (
+          <p role="alert" className="text-sm text-danger">
+            {errorMessage(query.error)}{" "}
+            <button type="button" className="underline" onClick={() => query.refetch()}>
+              Reintentar
+            </button>
+          </p>
+        ) : rows.length === 0 ? (
+          <p className="py-6 text-center text-sm text-text-secondary">Ninguna referencia con este estado y estos filtros.</p>
+        ) : (
+          <div className={cn("space-y-2", query.isPlaceholderData && "opacity-60")}>
+            <div className="overflow-x-auto">
+              <table className={cn("w-full table-fixed text-left text-sm", national ? "min-w-[100rem]" : "min-w-[95rem]")}>
+                <caption className="sr-only">Referencias de {centerName}</caption>
+                <colgroup>
+                  {national && <col style={{ width: "5rem" }} />}
+                  <col style={{ width: "7rem" }} />
+                  <col style={{ width: "16rem" }} />
+                  <col style={{ width: "10rem" }} />
+                  <col style={{ width: "10rem" }} />
+                  <col style={{ width: "6.5rem" }} />
+                  <col style={{ width: "8.5rem" }} />
+                  <col style={{ width: "8.5rem" }} />
+                  <col style={{ width: "6.5rem" }} />
+                  <col style={{ width: "4.5rem" }} />
+                  <col style={{ width: "8.5rem" }} />
+                  <col style={{ width: "7rem" }} />
+                </colgroup>
+                <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                  <tr>
+                    {national && <SortHeader label="C.O." fields={[["co", "C.O."]]} {...sortProps} />}
+                    <SortHeader label="Referencia" fields={[["sku", "Referencia"]]} {...sortProps} />
+                    <SortHeader label="Descripción" fields={[["description", "Descripción"]]} {...sortProps} />
+                    <SortHeader label="Proveedor" {...sortProps} />
+                    <SortHeader label="Categoría / línea" {...sortProps} />
+                    <SortHeader label="Unidades" fields={[["qty", "Unidades"]]} className="text-right" {...sortProps} />
+                    <SortHeader label="Inventario" title="Inventario a costo de los segmentos elegidos" fields={[["value", "Inventario"]]} className="text-right" {...sortProps} />
+                    <SortHeader label="Venta a costo" fields={[["cost", "Venta a costo"]]} className="text-right" {...sortProps} />
+                    <SortHeader label="Unid. vendidas" className="text-right" {...sortProps} />
+                    <SortHeader label="Días" fields={[["days", "Días"]]} className="text-right" {...sortProps} />
+                    <SortHeader label="Estado" {...sortProps} />
+                    <SortHeader label="Última venta" {...sortProps} />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map((item, index) => {
+                    const look = STATUS_LOOK[item.status] ?? { label: item.status, tone: "neutral" as const, help: "" };
+                    const group = [item.category, item.subcategory, item.line].filter(Boolean).join(" · ");
+                    return (
+                      <tr key={`${item.co}-${item.sku ?? index}`} className="hover:bg-primary-subtle">
+                        {national && <td className={cn(td, "tabular-nums")}>{item.co}</td>}
+                        <td className={cn(td, "font-mono")}>{item.sku ?? "—"}</td>
+                        <td className={td}>
+                          <span className="line-clamp-2" title={item.description ?? undefined}>
+                            {item.description ?? "—"}
+                          </span>
+                          {item.manufacturer && <span className="block truncate text-xs text-text-secondary">{item.manufacturer}</span>}
+                        </td>
+                        <td className={td}>
+                          <span className="block truncate" title={item.supplier ?? undefined}>
+                            {item.supplier ?? "—"}
+                          </span>
+                          {item.supplier_code && <span className="block text-xs text-text-secondary">{item.supplier_code}</span>}
+                        </td>
+                        <td className={td}>
+                          <span className="line-clamp-2 text-xs" title={group}>
+                            {group || "—"}
+                          </span>
+                        </td>
+                        <td className={cn(td, "text-right tabular-nums")}>{formatUnits(item.qty)}</td>
+                        {/* One reference is often under a million: in millions it would read $0 M. */}
+                        <td className={cn(td, "text-right tabular-nums")}>{formatCop(item.stock)}</td>
+                        <td className={cn(td, "text-right tabular-nums")}>{formatCop(item.cost)}</td>
+                        <td className={cn(td, "text-right tabular-nums")}>{formatUnits(item.qty_sold)}</td>
+                        <td className={cn(td, "text-right tabular-nums")}>{formatDays(item.days)}</td>
+                        <td className={td}>
+                          <Badge tone={look.tone} title={look.help}>
+                            {look.label}
+                          </Badge>
+                        </td>
+                        <td className={cn(td, "tabular-nums")}>{formatDay(item.last_sale)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {result && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs tabular-nums text-text-secondary">
+                  {formatCount(result.total)} {result.total === 1 ? "referencia" : "referencias"}
+                </span>
+                <Pager page={result.page} size={result.size} total={result.total} count={rows.length} onPageChange={setPage} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

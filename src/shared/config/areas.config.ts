@@ -49,6 +49,7 @@ import {
   SlidersHorizontal,
   ThumbsUp,
   Users,
+  Warehouse,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -146,6 +147,9 @@ export const MODULE_CATEGORIES = [
   // The suppliers' service level (2026-12-03), its own section (2026-12-07): its items keep the
   // general names (Nivel de servicio, Novedades de entrega, Tablero) and the section says whose.
   "Nivel de servicio proveedores",
+  // Stock against sales (2026-12-07): Inventarios first, Ventas y márgenes next. Not under Maestros:
+  // each one is a module with its own permission.
+  "Ventas e inventarios",
   "Reportes",
   "Monitoreo",
   // The supplier supports and what each supplier owes for them in the month.
@@ -594,6 +598,8 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   },
   // Their board (2026-12-04): the six cards, OTIF by C.O. and the tables that filter it; read only.
   { key: "tablero-proveedores", name: "Tablero", category: "Nivel de servicio proveedores", icon: BarChart3, available: true, permission: "tablero-proveedores" },
+  // Each C.O.'s stock today against the cost of its sales; read only, on by default in BI and Abastecimiento.
+  { key: "inventarios", name: "Inventarios", category: "Ventas e inventarios", icon: Warehouse, available: true, permission: "inventarios" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
