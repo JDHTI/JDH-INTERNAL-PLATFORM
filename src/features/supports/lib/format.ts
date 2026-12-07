@@ -164,6 +164,14 @@ export const SUPPORTED_MARGIN_LABEL = "Excepción margen mínimo autorizado JDH"
 export const SUPPORTED_MARGIN_HELP =
   "El margen mínimo que JDH autoriza para este apoyo. Con él se calcula el precio apoyado mínimo: (costo − apoyo) / (1 − margen).";
 
+/**
+ * In a «% Margen Garantizado» it sits beside the guaranteed margin and the supplier's minimum:
+ * set, the minimum price is taken at this margin instead of the guaranteed one (the API's
+ * pricing), and the supplier's amount does not change.
+ */
+export const GUARANTEED_EXCEPTION_HELP =
+  "Opcional, la decide JDH. Si la escribes, el precio apoyado mínimo sale con este margen y no con el garantizado: (costo − apoyo) / (1 − margen). Lo que pone el proveedor no cambia.";
+
 /** What wrote a support's current version (`last_origin`). */
 export const ORIGIN_LABELS: Record<string, string> = {
   manual: "Creado a mano",

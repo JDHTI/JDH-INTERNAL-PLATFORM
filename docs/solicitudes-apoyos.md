@@ -231,6 +231,18 @@ Pedido de Daniel: eliminar más de 2.000 apoyos de una vez.
 - **Tope de espera:** pasados 35 minutos, la UI deja de consultar y pide revisar el maestro antes de reintentar. El API marca como fallido un trabajo que lleva 30 minutos procesando.
 - **Sin cambios:** «Anular o vencer» sigue con su tope de 2.000 (`RETIRE_LIMIT`).
 
+## Excepción margen JDH en todos los tipos (API #172, 2026-12-07)
+
+Pedido de Daniel: el formulario «Nuevo apoyo» pide la «Excepción margen mínimo autorizado JDH» con cualquier tipo.
+
+- **API:** `supported_margin_pct` está en `shows` de todos los métodos. Solo es obligatoria en la Excepción margen JDH.
+- **Creación:** la UI la muestra según `shows`, así que sale sola, marcada como opcional.
+- **Ayuda:** en los demás tipos se queda la de siempre: «Con él sale el precio apoyado mínimo…».
+- **% Margen Garantizado:** la Excepción sale junto al margen garantizado y al mínimo del proveedor, así que tiene una ayuda propia (`GUARANTEED_EXCEPTION_HELP`). Esa ayuda es la misma en la creación y en la edición.
+  - La decide JDH.
+  - Si se escribe, el precio apoyado mínimo sale con ese margen y no con el garantizado (así lo calcula `pricing.py` del API).
+  - Lo que pone el proveedor no cambia.
+
 ## Márgenes del % Margen Garantizado en la carga masiva (2026-12-07)
 
 Daniel reportó que la carga del «% Margen Garantizado» fallaba por el margen mínimo. Se reprodujo con el API de origin/master:
