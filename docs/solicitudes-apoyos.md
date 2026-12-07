@@ -242,6 +242,9 @@ Pedido de Daniel: el formulario «Nuevo apoyo» pide la «Excepción margen mín
   - La decide JDH.
   - Si se escribe, el precio apoyado mínimo sale con ese margen y no con el garantizado (así lo calcula `pricing.py` del API).
   - Lo que pone el proveedor no cambia.
+- **Carga masiva (mismo API #172):** como la Excepción ya vale en cualquier tipo, la columna de la Excepción solo se toma como margen garantizado si el archivo no trae la columna «Margen garantizado».
+  - Si la trae vacía, la Excepción se guarda como excepción JDH y la fila da error porque falta el margen garantizado.
+  - Pasa lo mismo con «Margen mínimo»: se toma como mínimo del proveedor solo si el archivo no trae «Margen mínimo garantizado proveedor».
 
 ## Márgenes del % Margen Garantizado en la carga masiva (2026-12-07)
 
