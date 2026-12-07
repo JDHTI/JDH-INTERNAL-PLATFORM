@@ -43,6 +43,7 @@ import {
   PackageSearch,
   Palette,
   ReceiptText,
+  RefreshCcw,
   School,
   Settings,
   Target,
@@ -671,6 +672,16 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
         icon: master.icon,
         generalMaster: master.key,
       })),
+  },
+  {
+    // Customers and products rebuilt in the DWH on demand (2026-12-07); on by default in BI. The
+    // API's bell notice links to /{area}/actualizacion-maestros, so the key is the segment.
+    key: "actualizacion-maestros",
+    name: "Actualización de maestros",
+    category: "Maestros generales",
+    icon: RefreshCcw,
+    available: true,
+    permission: "actualizacion-maestros",
   },
   { key: "documentos", name: "Gestor documental", category: "Documentación", icon: FolderOpen, available: true, permission: "documentos" },
   {
