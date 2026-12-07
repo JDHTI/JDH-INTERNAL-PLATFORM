@@ -230,3 +230,16 @@ Pedido de Daniel: eliminar más de 2.000 apoyos de una vez.
 - **Si falla:** muestra el error del API y aclara «No se eliminó ninguno», porque es todo o nada.
 - **Tope de espera:** pasados 35 minutos, la UI deja de consultar y pide revisar el maestro antes de reintentar. El API marca como fallido un trabajo que lleva 30 minutos procesando.
 - **Sin cambios:** «Anular o vencer» sigue con su tope de 2.000 (`RETIRE_LIMIT`).
+
+## Márgenes del % Margen Garantizado en la carga masiva (2026-12-07)
+
+Daniel reportó que la carga del «% Margen Garantizado» fallaba por el margen mínimo. Se reprodujo con el API de origin/master:
+
+- **Valores bajo 1:** un margen bajo 1 se leía como fracción. `0,5` (0,5 %) pasaba a 50 % y bloqueaba la fila («debe ser menor que el Margen garantizado»). `-0,5` pasaba a -50 % y se aceptaba sin aviso.
+- **Sin columna propia:** el margen garantizado no tenía columna en la plantilla corta; iba en «Excepción margen mínimo autorizado JDH».
+- **Descarga con datos:** lo dejaba vacío.
+- **Encabezados:** los que llevan «%» o «(%)» no se reconocían.
+
+El arreglo es del API: márgenes en puntos, columnas con formato de porcentaje y validación, columna «Margen garantizado», export y encabezados. La plantilla conserva la aclaración en Instrucciones. La UI repite la regla bajo los botones de plantilla en Carga masiva: «Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %».
+
+El formulario «Nuevo apoyo» no cambia: ya lee todo porcentaje como puntos (`toDecimal`), acepta 0 y negativos en el margen mínimo del proveedor y valida que quede bajo el garantizado (`guaranteedMinError`).

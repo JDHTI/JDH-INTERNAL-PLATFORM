@@ -243,11 +243,18 @@ export default function BulkLoad({ area }: { area: string }) {
             {template.error ? (
               <p role="alert" className="text-[13px] text-danger">{template.error}</p>
             ) : (
-              <p id={`${id}-templates-hint`} className="text-[13px] text-text-secondary">
-                {supplier
-                  ? `La plantilla sigue el perfil del proveedor, con listas para clase, tipo y unidad, y fechas dd/mm/aaaa. Por grupo cambia el cliente por el grupo empresarial. Con datos trae los apoyos vigentes y programados de ${supplier.label} con las columnas Observaciones y Validación: marca Sí o No (el motivo de un No va en Observaciones) y vuelve a subir el archivo aquí.`
-                  : "Elige el proveedor para descargar cualquier plantilla."}
-              </p>
+              <div id={`${id}-templates-hint`} className="space-y-1 text-[13px] text-text-secondary">
+                <p>
+                  {supplier
+                    ? `La plantilla sigue el perfil del proveedor, con listas para clase, tipo y unidad, y fechas dd/mm/aaaa. Por grupo cambia el cliente por el grupo empresarial. Con datos trae los apoyos vigentes y programados de ${supplier.label} con las columnas Observaciones y Validación: marca Sí o No (el motivo de un No va en Observaciones) y vuelve a subir el archivo aquí.`
+                    : "Elige el proveedor para descargar cualquier plantilla."}
+                </p>
+                {/* Margins are read in points (the API's template fix for «% Margen Garantizado»). */}
+                <p>
+                  Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %. En el % Margen Garantizado, el
+                  Margen mínimo garantizado proveedor puede ser 0 o negativo y debe quedar por debajo del Margen garantizado.
+                </p>
+              </div>
             )}
           </div>
 
