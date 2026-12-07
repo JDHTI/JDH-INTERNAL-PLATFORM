@@ -10,7 +10,7 @@ import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
 import { useCreateSupport, useFormSchema, useKindLabel, useProfile, useSupportCatalogs } from "../hooks/use-supports";
-import { supportValueText } from "../lib/format";
+import { GUARANTEED_EXCEPTION_HELP, supportValueText } from "../lib/format";
 import {
   draftFromDefaults,
   fieldErrorsFrom,
@@ -232,7 +232,9 @@ function CreateForm({
     if (hasGroup && CUSTOMER_FIELDS.includes(name)) return [];
     if (name === "customer_branch_id" && !asksBranch) return [];
     if (hasCustomer && name === "customer_group") return [];
-    const shown = { ...spec, group: section, label: label ?? spec.label, help: HELP[name] ?? (API_HELP.has(name) ? spec.help : "") };
+    // Beside the guaranteed margin and the supplier's minimum, the JDH exception says how it differs from both.
+    const help = name === "supported_margin_pct" && method === "precio_neto" ? GUARANTEED_EXCEPTION_HELP : HELP[name];
+    const shown = { ...spec, group: section, label: label ?? spec.label, help: help ?? (API_HELP.has(name) ? spec.help : "") };
     // Only the rules v2 classes are created, each with its own types.
     if (name === "kind" && catalogs?.active_kinds) return [{ ...shown, choices: catalogs.active_kinds }];
     if (name === "calc_method") return [{ ...shown, choices: methodsFor(kind) ?? spec.choices }];

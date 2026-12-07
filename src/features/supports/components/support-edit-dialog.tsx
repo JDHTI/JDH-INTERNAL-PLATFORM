@@ -13,7 +13,7 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
 import { useCalcMethodLabel, useUpdateSupport } from "../hooks/use-supports";
-import { PERCENT_METHODS, SUPPORTED_MARGIN_HELP, SUPPORTED_MARGIN_LABEL } from "../lib/format";
+import { GUARANTEED_EXCEPTION_HELP, PERCENT_METHODS, SUPPORTED_MARGIN_HELP, SUPPORTED_MARGIN_LABEL } from "../lib/format";
 import { NUMBER_ERROR, toDecimal, toInput } from "../lib/form-values";
 import { guaranteedMinError } from "../lib/guaranteed-margin";
 import { overlapsOf } from "../lib/overlaps";
@@ -259,7 +259,7 @@ function EditForm({
             </Field>
           )
         )}
-        <Field label={`${SUPPORTED_MARGIN_LABEL} (%)`} htmlFor={`${id}-supported`} hint={SUPPORTED_MARGIN_HELP} optional>
+        <Field label={`${SUPPORTED_MARGIN_LABEL} (%)`} htmlFor={`${id}-supported`} hint={guaranteed ? GUARANTEED_EXCEPTION_HELP : SUPPORTED_MARGIN_HELP} optional>
           <Input
             id={`${id}-supported`}
             inputMode="decimal"
