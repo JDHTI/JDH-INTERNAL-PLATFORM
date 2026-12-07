@@ -15,7 +15,7 @@ import { cn } from "@/shared/lib/utils";
 
 import { useInventoryItems } from "../hooks/use-inventory";
 import { STATUS_LOOK, formatCop, formatCount, formatDay, formatDays, formatUnits } from "../lib/format";
-import type { InventoryFilters, ItemSort, ItemStatus } from "../types/inventory.types";
+import type { InventoryFilters, ItemGrain, ItemSort, ItemStatus } from "../types/inventory.types";
 
 const PAGE_SIZE = 50;
 const TABS: { status: ItemStatus | ""; label: string }[] = [
@@ -30,17 +30,20 @@ const TABS: { status: ItemStatus | ""; label: string }[] = [
 const defaultSort = (status: ItemStatus | ""): ItemSort => (status === "agotada" ? "cost" : "value");
 
 /**
- * The references of one C.O. (or the whole country) with the board's filters,
- * one tab per status. Opened from a figure of the table above.
+ * The references behind a row of the table, with its filters, one tab per
+ * status. By warehouse (`grain=bodega`) each row is a reference in one warehouse.
  */
 export default function InventoryItems({
   filters,
-  centerName,
+  grain,
+  title,
   initialStatus,
   onClose,
 }: {
   filters: InventoryFilters;
-  centerName: string;
+  grain: ItemGrain;
+  /** The row it was opened from: «001 · ANTIOQUIA», «MDE1 · PRINCIPAL», a category… */
+  title: string;
   initialStatus: ItemStatus | "";
   onClose: () => void;
 }) {
@@ -50,11 +53,13 @@ export default function InventoryItems({
   const [order, setOrder] = useState<SortOrder>("desc");
   const [page, setPage] = useState(1);
   const q = useDebouncedValue(text.trim());
-  const query = useInventoryItems({ ...filters, status, q, sort, order, page, size: PAGE_SIZE });
+  const query = useInventoryItems({ ...filters, grain, status, q, sort, order, page, size: PAGE_SIZE });
   const result = query.data;
   const rows = result?.items ?? [];
   const panelId = useId();
+  // The C.O. column, when the rows may come from more than one; the warehouse, by warehouse.
   const national = filters.co === "";
+  const byWarehouse = grain === "bodega";
 
   const choose = (next: ItemStatus | "") => {
     setStatus(next);
@@ -70,10 +75,10 @@ export default function InventoryItems({
   const sortProps = { sort, order, onSort: changeSort, onReset: () => changeSort(defaultSort(status), "desc") };
 
   return (
-    <section aria-label={`Referencias de ${centerName}`} className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <section aria-label={`Referencias de ${title}`} className="space-y-3 rounded-lg border border-border bg-surface p-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Referencias · {centerName}</h2>
+          <h2 className="text-sm font-semibold">Referencias · {title}</h2>
           <p className="text-xs text-text-secondary">Con los mismos filtros de arriba. Días en base {filters.basis === "habiles" ? "hábil" : "calendario"}.</p>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose}>
@@ -120,10 +125,11 @@ export default function InventoryItems({
         ) : (
           <div className={cn("space-y-2", query.isPlaceholderData && "opacity-60")}>
             <div className="overflow-x-auto">
-              <table className={cn("w-full table-fixed text-left text-sm", national ? "min-w-[100rem]" : "min-w-[95rem]")}>
-                <caption className="sr-only">Referencias de {centerName}</caption>
+              <table className="w-full table-fixed text-left text-sm" style={{ minWidth: `${95 + (national ? 5 : 0) + (byWarehouse ? 6 : 0)}rem` }}>
+                <caption className="sr-only">Referencias de {title}</caption>
                 <colgroup>
                   {national && <col style={{ width: "5rem" }} />}
+                  {byWarehouse && <col style={{ width: "6rem" }} />}
                   <col style={{ width: "7rem" }} />
                   <col style={{ width: "16rem" }} />
                   <col style={{ width: "10rem" }} />
@@ -139,6 +145,7 @@ export default function InventoryItems({
                 <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                   <tr>
                     {national && <SortHeader label="C.O." fields={[["co", "C.O."]]} {...sortProps} />}
+                    {byWarehouse && <SortHeader label="Bodega" fields={[["warehouse", "Bodega"]]} {...sortProps} />}
                     <SortHeader label="Referencia" fields={[["sku", "Referencia"]]} {...sortProps} />
                     <SortHeader label="Descripción" fields={[["description", "Descripción"]]} {...sortProps} />
                     <SortHeader label="Proveedor" {...sortProps} />
@@ -157,8 +164,9 @@ export default function InventoryItems({
                     const look = STATUS_LOOK[item.status] ?? { label: item.status, tone: "neutral" as const, help: "" };
                     const group = [item.category, item.subcategory, item.line].filter(Boolean).join(" · ");
                     return (
-                      <tr key={`${item.co}-${item.sku ?? index}`} className="hover:bg-primary-subtle">
+                      <tr key={`${item.co}-${item.warehouse ?? ""}-${item.sku ?? index}`} className="hover:bg-primary-subtle">
                         {national && <td className={cn(td, "tabular-nums")}>{item.co}</td>}
+                        {byWarehouse && <td className={cn(td, "font-mono text-xs")}>{item.warehouse ?? "—"}</td>}
                         <td className={cn(td, "font-mono")}>{item.sku ?? "—"}</td>
                         <td className={td}>
                           <span className="line-clamp-2" title={item.description ?? undefined}>

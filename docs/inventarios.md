@@ -5,7 +5,8 @@ Primer módulo de la sección «Ventas e inventarios» del menú (2026-12-07). L
 costo de una ventana de días.
 
 - **Contrato del API:** las reglas (segmentos de bodega, C.O. de la bodega, costo, días hábiles,
-  estados) están en `docs/inventarios.md` del repositorio del API (PR #174). Este documento cubre la UI.
+  estados) están en `docs/inventarios.md` del repositorio del API (PR #174; bodegas sueltas y
+  desgloses, PR #175). Este documento cubre la UI.
 - **Ruta y clave:** `/{área}/inventarios`, clave `inventarios`, encendida por defecto en BI y
   Abastecimiento.
 - **Permisos:** es de solo lectura y no tiene `GET /permissions`; la página solo llama a
@@ -26,35 +27,56 @@ costo de una ventana de días.
   - C.O.: «Nacional» o uno de `options.centers`.
   - Ventana de venta: 1 a 365 días, con atajos de 30, 60, 90 y 180.
   - Sobreinventario desde: en días.
-  - Segmentos de bodega: BP, BSP, Promocionales y Otras. Por defecto van todos menos
-    Promocionales, y siempre queda al menos uno.
   - Días: calendario o hábiles.
-- **«Limpiar filtros»:** vuelve a Nacional, 90 días, sobreinventario desde 60, sin promocionales y
-  días calendario.
+  - **Bodegas** (`WarehousePicker`):
+    - Los chips BP, BSP, Promocionales y Otras toman el grupo completo (`segments`). Por defecto van
+      todos menos Promocionales.
+    - «Elegir bodegas» abre la lista de `options.warehouses` por grupo, solo las del C.O. si se eligió
+      uno, con su C.O., si no tiene inventario hoy y si está inactiva.
+    - Una bodega marcada fuera de un grupo completo va en `warehouses`, con el código tal como lo
+      escribe SIESA.
+    - Desmarcar una de un grupo completo deja las demás del grupo como bodegas sueltas. Marcar todas
+      las de un grupo lo vuelve completo.
+    - El chip de un grupo con bodegas sueltas muestra cuántas.
+    - Siempre queda algo elegido; con solo bodegas sueltas no se manda `segments`.
+    - La venta es la que despacharon las bodegas elegidas.
+- **«Limpiar filtros»:** vuelve a Nacional, 90 días, sobreinventario desde 60, todos los grupos menos
+  Promocionales y días calendario.
 - **Cuándo pregunta al API:** la consulta espera 350 ms a que el valor se asiente. Un número de días
   fuera de rango no se manda.
 
-## Tabla por C.O. (`GET /inventory/summary`)
+## Tabla (`GET /inventory/summary?by=`)
 
-- **Filas:** una por C.O. y la Nacional al final.
+- **«Ver por»:** C.O. (por defecto), Bodega, Categoría, Subcategoría, Línea, Fabricante o Proveedor
+  (`by`).
+- **Filas:** una por valor y el total al final, que se llama «Nacional», o el C.O. si se eligió uno.
+  - Por bodega, cada fila dice su C.O. y su grupo. Una referencia está agotada en la bodega que la
+    vendió, así que las agotadas pueden sumar más que por C.O., y la pantalla lo advierte.
+  - Una fila sin valor («Sin categoría»…) no abre detalle: no hay filtro que la nombre.
 - **Columnas:**
-  - inventario vendible (`stock`, los segmentos elegidos);
+  - inventario vendible (`stock`, las bodegas elegidas);
   - venta a costo, con la ventana en el encabezado;
   - días de inventario (`days` o `working_days` según el selector);
   - agotadas con venta;
   - sobreinventario y sin venta, cada una con su conteo y su valor.
 - **Valores:** en millones, como el tablero del área ($9.714 M).
-- **«Inventario por segmento»:** agrega una columna por segmento. Los no elegidos se marcan «no
-  cuenta».
+- **«Inventario por segmento»:** agrega una columna por segmento.
 - **Debajo de la tabla:** la ventana (fechas, días calendario y hábiles) y la hora de la foto de
   inventario de SIESA.
-- **Error:** si el DWH no responde (503), la pantalla lo dice y ofrece reintentar. Si falla con
-  filtros nuevos, la tabla anterior queda a la vista con el aviso.
+- **Error:** si el DWH no responde (503), la pantalla lo dice y ofrece reintentar.
 
 ## Referencias (`GET /inventory/items`)
 
-- **Cómo se abre:** un clic en un C.O. (o en Nacional) o en una de sus cifras abre, debajo de la
-  tabla, las referencias de ese C.O. con los mismos filtros, en la pestaña del estado de la cifra.
+- **Cómo se abre:** un clic en el nombre de una fila, en el total o en una de sus cifras abre, debajo
+  de la tabla, sus referencias con los mismos filtros, en la pestaña del estado de la cifra.
+- **Filtro de la fila:**
+  - un C.O. pone `co`;
+  - una bodega cuenta solo esa bodega (`warehouses`, sin `segments`) con `grain=bodega`;
+  - un valor de producto pone `category`, `subcategory`, `line`, `manufacturer` o `supplier`;
+  - el total deja los filtros como están, por bodega con `grain=bodega`.
+- **El detalle sigue los filtros:** si cambian después de abrirlo, se vuelve a pedir con los nuevos.
+- **Por bodega:** cada fila es una referencia en una bodega, con la columna Bodega, que también
+  ordena.
 - **Pestañas:** todas, agotadas con venta, sobreinventario, sin venta y normales.
 - **Búsqueda:** referencia o descripción.
 - **Orden:** desde los encabezados (referencia, descripción, C.O., unidades, inventario, venta a
