@@ -60,6 +60,14 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
     elegir aquí). En Listas principales, las 14 listas salen en una lista para elegir.
   - **Por cliente:** todos los clientes, sin cartera (`/customers?kind=lista`). Se toma la lista
     que el cliente tiene asignada.
+    - **Varias listas** (API #169, 2026-12-04): si las sucursales del vendedor en ese cliente tienen
+      varias listas, el API responde 422 `elige_lista` con `price_lists`. El diálogo:
+      - muestra el mensaje como aviso y ofrece las listas, «Lista 14S» y «Lista 96L»;
+      - con la lista elegida, arma la actualización por lista (`price_list_id`).
+    - **Lista general:** una lista de más de 50 clientes responde 403 para un vendedor, y se
+      muestra el mensaje.
+    - **Búsqueda por lista:** para un vendedor, `/price-lists?kind=lista` ya llega filtrada a las
+      listas de sus sucursales.
 - **Lo que no aparece:** oferta, «Cotizar con cantidades», «Crear producto», el consolidado, el
   estado de la actualización y la confirmación.
 - **Revisión por ítem** (`list-review-controls.tsx`, `lib/list-review.ts`): cada ítem lleva un
@@ -498,6 +506,23 @@ migración `0052`.
      - **Qué envía:** `customer_branch_id` en `POST /quotations`.
      - **Cómo se muestra:** la cotización enseña la sucursal en el título, en la tarjeta Cliente y en
        el listado.
+     - **Sucursales por vendedor** (API #169, 2026-12-04): el vendedor solo ve sus sucursales, en el
+       buscador, en el selector y en las listas. Las cuentas internas (0257 SERVICIOS JDH, 0314,
+       0001…) solo las ven los administradores.
+       - **Hay que elegir sucursal:** si las sucursales que cuentan tienen distinta lista o canal,
+         `POST /quotations` por NIT responde 422 `elige_sucursal` con `branches`. El diálogo no lo
+         muestra como error:
+         - abre el selector, aunque el cliente tenga una sola sucursal activa en el buscador;
+         - deja solo las sucursales que nombra el API;
+         - quita «Todo el NIT» («Elige la sucursal»);
+         - pone la insignia «Elige 1 de N» y muestra el mensaje del API como aviso.
+         - Al elegir la sucursal y volver a armar, envía `customer_branch_id`. Si no se eligió
+           ninguna, pide hacerlo antes de enviar.
+         - Cambiar de cliente, de destino o de cartera quita el aviso.
+       - **Sucursal de otro vendedor:** el 403 «La sucursal X del cliente N no está en tu cartera»
+         se muestra tal cual.
+       - **Dónde se lee:** el `code` y las opciones llegan junto al `detail`. Los lee `choiceFrom`
+         (`lib/choice-error.ts`).
    - **Jerarquía de apoyos:** manda el más específico.
      - Una cotización de todo el NIT toma el apoyo del NIT y, si no hay, el del grupo. Los de
        sucursal no aplican.

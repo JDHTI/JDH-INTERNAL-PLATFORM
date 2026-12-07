@@ -16,6 +16,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useCreateQuotation, useQuotationCustomerBranches, useQuotationPermissions } from "../hooks/use-quotations";
+import { choiceFrom } from "../lib/choice-error";
 import { WINDOW_OPTIONS } from "../lib/format";
 import { QUOTATIONS_BASE } from "../services/quotations.service";
 import type { CustomerScope, WindowMonths } from "../types/quotations.types";
@@ -106,7 +107,9 @@ type Mode = CustomerScope | "temporary";
  * or starts empty for the advisor to add references. The validity is set
  * while confirming. Building from SIESA reads the DWH, so while it runs the
  * dialog cannot be dismissed: closing it would leave a request running that
- * later navigates away on its own.
+ * later navigates away on its own. When the NIT's branches have different
+ * lists or channels (API #169, 422 `elige_sucursal`), the branch selector
+ * opens with the ones the API names and the NIT cannot be quoted whole.
  */
 export default function NewQuotationDialog({
   basePath,
@@ -169,13 +172,20 @@ function NewQuotationForm({
 
   // «Cotización por sucursal»: only a SIESA customer (not a group) with more than one active branch.
   const [branch, setBranch] = useState("");
+  // API #169: the NIT's branches that count have different lists or channels, so one has to be
+  // chosen. The API names them; the selector shows only those, and the whole NIT is not offered.
+  const [mustChoose, setMustChoose] = useState<{ branches: string[]; detail: string } | null>(null);
   const activeBranches = Number(customer?.data?.active_branch_count ?? 0);
-  const byBranch = kind === "existing" && target === "customer" && customer !== null && activeBranches > 1;
+  const byBranch = kind === "existing" && target === "customer" && customer !== null && (activeBranches > 1 || mustChoose !== null);
   const branches = useQuotationCustomerBranches(byBranch ? customer.value : null);
+  const offered = mustChoose ? (branches.data ?? []).filter((item) => mustChoose.branches.includes(item.branch_id)) : (branches.data ?? []);
+  // Should the two lists not meet (the API's branches outside the selector), all of them, rather than none.
+  const branchOptions = mustChoose && offered.length === 0 ? (branches.data ?? []) : offered;
 
   const chooseCustomer = (next: AutocompleteOption | null) => {
     setCustomer(next);
     setBranch("");
+    setMustChoose(null);
   };
 
   const chooseMode = (next: Mode) => {
@@ -187,7 +197,16 @@ function NewQuotationForm({
 
   const done = {
     onSuccess: (quotation: { id: string }) => router.push(`${basePath}/${quotation.id}`),
-    onError: (failure: Error) => setError(errorMessage(failure)),
+    onError: (failure: Error) => {
+      const choices = choiceFrom(failure, "elige_sucursal");
+      if (choices) {
+        // Not an error to fix by hand: the branch selector opens with the ones to choose from.
+        setMustChoose({ branches: choices, detail: errorMessage(failure) });
+        setBranch("");
+        return;
+      }
+      setError(errorMessage(failure));
+    },
   };
 
   const submit = (event: React.FormEvent) => {
@@ -196,6 +215,10 @@ function NewQuotationForm({
     if (kind === "existing") {
       if (!customer) {
         setError(target === "group" ? "Elige el grupo empresarial que vas a cotizar." : "Elige el cliente que vas a cotizar.");
+        return;
+      }
+      if (target === "customer" && mustChoose && !branch) {
+        setError("Elige la sucursal que vas a cotizar.");
         return;
       }
       create.mutate(
@@ -315,27 +338,38 @@ function NewQuotationForm({
                     <label htmlFor={`${id}-branch`} className="text-[13px] font-medium">
                       Cotización por sucursal
                     </label>
-                    <Badge tone="info" className="py-0 text-xs tabular-nums">
-                      {activeBranches} sucursales
+                    <Badge tone={mustChoose ? "warning" : "info"} className="py-0 text-xs tabular-nums">
+                      {mustChoose ? `Elige 1 de ${mustChoose.branches.length}` : `${activeBranches} sucursales`}
                     </Badge>
                   </div>
                   <BranchSelect
                     id={`${id}-branch`}
-                    branches={branches.data ?? []}
+                    branches={branchOptions}
                     value={branch}
-                    onValueChange={setBranch}
+                    onValueChange={(next) => {
+                      setBranch(next);
+                      setError(null);
+                    }}
+                    allLabel={mustChoose ? "Elige la sucursal" : undefined}
                     isLoading={branches.isPending}
                     isError={branches.isError}
                     aria-describedby={`${id}-branch-hint`}
+                    aria-invalid={mustChoose !== null && !branch ? true : undefined}
                   />
                 </div>
               )}
             </div>
             {byBranch && (
-              <p id={`${id}-branch-hint`} className="text-[13px] text-text-secondary" aria-live="polite">
-                {branch
-                  ? "Los apoyos de esta sucursal reemplazan a los del NIT y a los del grupo empresarial."
-                  : "Todo el NIT: aplica el apoyo del NIT y, si no hay, el del grupo. Los apoyos de una sucursal no aplican."}
+              <p
+                id={`${id}-branch-hint`}
+                className={cn("text-[13px]", mustChoose && !branch ? "text-warning" : "text-text-secondary")}
+                aria-live="polite"
+              >
+                {mustChoose && !branch
+                  ? mustChoose.detail
+                  : branch
+                    ? "Los apoyos de esta sucursal reemplazan a los del NIT y a los del grupo empresarial."
+                    : "Todo el NIT: aplica el apoyo del NIT y, si no hay, el del grupo. Los apoyos de una sucursal no aplican."}
               </p>
             )}
 

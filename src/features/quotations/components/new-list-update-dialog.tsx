@@ -14,6 +14,7 @@ import { apiFetch, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useCreateListUpdate } from "../hooks/use-quotations";
+import { choiceFrom } from "../lib/choice-error";
 import { formatCount } from "../lib/format";
 import { useQuotationKind } from "../lib/kind";
 import { QUOTATIONS_BASE } from "../services/quotations.service";
@@ -113,7 +114,9 @@ type Mode = "lista" | "cliente";
  * New list update: the list is picked by its code or its name, or through a
  * customer (the list SIESA has assigned to it). Building it reads the DWH (the
  * list, its branches and the last sales), so while it runs the dialog cannot
- * be dismissed.
+ * be dismissed. When the seller's branches of the customer have several lists
+ * (API #169, 422 `elige_lista`), the lists are offered and the update is built
+ * by the one chosen.
  */
 export default function NewListUpdateDialog({
   basePath,
@@ -154,10 +157,20 @@ function NewListUpdateForm({
   const [mode, setMode] = useState<Mode>("lista");
   const [choice, setChoice] = useState<AutocompleteOption | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // API #169: the seller's branches of that customer have several lists; one is chosen and the
+  // update is built by that list.
+  const [mustChoose, setMustChoose] = useState<{ lists: string[]; detail: string } | null>(null);
+  const [pickedList, setPickedList] = useState("");
+
+  const chooseCustomer = (next: AutocompleteOption | null) => {
+    setChoice(next);
+    setMustChoose(null);
+    setPickedList("");
+  };
 
   const chooseMode = (next: Mode) => {
     setMode(next);
-    setChoice(null);
+    chooseCustomer(null);
     setError(null);
   };
 
@@ -168,9 +181,23 @@ function NewListUpdateForm({
       setError(mode === "lista" ? "Elige la lista que vas a actualizar." : "Elige el cliente cuya lista vas a actualizar.");
       return;
     }
-    create.mutate(mode === "lista" ? { price_list_id: choice.value } : { customer_nit: choice.value }, {
+    if (mustChoose && !pickedList) {
+      setError("Elige la lista que vas a actualizar.");
+      return;
+    }
+    const input =
+      mode === "lista" ? { price_list_id: choice.value } : mustChoose ? { price_list_id: pickedList } : { customer_nit: choice.value };
+    create.mutate(input, {
       onSuccess: (quotation) => router.push(`${basePath}/${quotation.id}`),
-      onError: (failure) => setError(errorMessage(failure)),
+      onError: (failure) => {
+        const lists = mode === "cliente" ? choiceFrom(failure, "elige_lista") : null;
+        if (lists && lists.length > 0) {
+          setMustChoose({ lists, detail: errorMessage(failure) });
+          setPickedList("");
+          return;
+        }
+        setError(errorMessage(failure));
+      },
     });
   };
 
@@ -199,11 +226,41 @@ function NewListUpdateForm({
             config={mode === "lista" ? LIST_PICKER : customerPicker(kind)}
             selected={choice}
             onSelect={(option) => {
-              setChoice(option);
+              chooseCustomer(option);
               setError(null);
             }}
-            onClear={() => setChoice(null)}
+            onClear={() => chooseCustomer(null)}
           />
+        )}
+        {mode === "cliente" && mustChoose && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Lista a actualizar</legend>
+            <p className="text-[13px] text-warning">{mustChoose.detail}</p>
+            <div role="radiogroup" aria-label="Lista a actualizar" className="flex flex-wrap gap-2">
+              {mustChoose.lists.map((code) => {
+                const checked = pickedList === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    onClick={() => {
+                      setPickedList(code);
+                      setError(null);
+                    }}
+                    className={cn(
+                      "min-h-8 rounded-md border px-3 font-mono text-sm font-semibold max-md:min-h-11",
+                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      checked ? "border-primary bg-primary-subtle" : "border-border-control bg-surface hover:bg-canvas-subtle"
+                    )}
+                  >
+                    Lista {code}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
         )}
         <p className="text-[13px] text-text-secondary">
           {mode === "lista"
