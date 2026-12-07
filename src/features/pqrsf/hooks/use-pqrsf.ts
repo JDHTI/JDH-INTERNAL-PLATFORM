@@ -129,11 +129,12 @@ export const pqrsfKeys = {
 };
 
 /** Catalogs change rarely and every screen needs them: loaded once, kept. */
-export function useCatalog(includeInactive = false) {
+export function useCatalog(includeInactive = false, enabled = true) {
   return useQuery({
     queryKey: pqrsfKeys.catalog(includeInactive),
     queryFn: () => getCatalog(includeInactive),
     staleTime: 5 * 60_000,
+    enabled,
   });
 }
 
