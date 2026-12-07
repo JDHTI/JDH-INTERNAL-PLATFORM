@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/shared/lib/api-client";
 
 import { getInventoryOptions, getInventorySummary, listInventoryItems } from "../services/inventory.service";
-import type { InventoryFilters, ItemParams } from "../types/inventory.types";
+import type { Breakdown, InventoryFilters, ItemParams } from "../types/inventory.types";
 
 const keys = {
   all: ["inventory"] as const,
@@ -21,10 +21,10 @@ export function useInventoryOptions() {
   return useQuery({ queryKey: [...keys.all, "options"] as const, queryFn: getInventoryOptions, staleTime: 30 * 60_000, retry: retryTransient });
 }
 
-export function useInventorySummary(filters: InventoryFilters) {
+export function useInventorySummary(filters: InventoryFilters, by: Breakdown) {
   return useQuery({
-    queryKey: [...keys.all, "summary", filters] as const,
-    queryFn: () => getInventorySummary(filters),
+    queryKey: [...keys.all, "summary", by, filters] as const,
+    queryFn: () => getInventorySummary(filters, by),
     staleTime: STALE,
     retry: retryTransient,
     placeholderData: keepPreviousData,

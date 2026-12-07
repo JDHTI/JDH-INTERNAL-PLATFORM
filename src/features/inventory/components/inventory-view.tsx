@@ -16,10 +16,11 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useInventoryOptions, useInventorySummary } from "../hooks/use-inventory";
-import { DEFAULT_SEGMENTS, SEGMENT_ORDER, formatDay, formatTaken } from "../lib/format";
-import type { InventoryFilters, ItemStatus, ProductGroup, Segment } from "../types/inventory.types";
+import { BREAKDOWNS, DEFAULT_SEGMENTS, formatDay, formatTaken } from "../lib/format";
+import type { Breakdown, GroupRow, InventoryFilters, ItemGrain, ItemStatus, ProductGroup, Segment } from "../types/inventory.types";
 import InventoryItems from "./inventory-items";
 import SummaryTable from "./summary-table";
+import WarehousePicker from "./warehouse-picker";
 
 const DEFAULTS: InventoryFilters = {
   co: "",
@@ -30,6 +31,7 @@ const DEFAULTS: InventoryFilters = {
   supplier: "",
   channel: "",
   segments: DEFAULT_SEGMENTS,
+  warehouses: [],
   window_days: 90,
   overstock_days: 60,
   basis: "calendario",
@@ -60,18 +62,52 @@ function groupValues(groups: ProductGroup[], filters: InventoryFilters, field: G
   return [...values].sort((a, b) => a.localeCompare(b, "es")).map((value) => ({ value, label: value }));
 }
 
+/** The product filter each product breakdown's row stands for. */
+const PRODUCT_FILTER: Partial<Record<Breakdown, keyof InventoryFilters>> = {
+  categoria: "category",
+  subcategoria: "subcategory",
+  linea: "line",
+  fabricante: "manufacturer",
+  proveedor: "supplier",
+};
+
+interface Detail {
+  filters: InventoryFilters;
+  grain: ItemGrain;
+  title: string;
+  status: ItemStatus | "";
+}
+
 /**
- * Inventarios: each C.O.'s stock today against the cost of its sales in a
- * window of days. The table opens the references behind any of its figures.
+ * The references behind a row: the table's filters plus the row's own. A
+ * warehouse's row counts that warehouse alone, a reference per warehouse; the
+ * total keeps the filters as they are. Null for a row without a value
+ * («Sin categoría»), which no filter can name.
+ */
+function detailOf(filters: InventoryFilters, by: Breakdown, row: GroupRow, total: boolean, status: ItemStatus | "", title: string): Detail | null {
+  if (total) return { filters, grain: by === "bodega" ? "bodega" : "co", title, status };
+  if (row.key === null) return null;
+  if (by === "co") return { filters: { ...filters, co: row.key }, grain: "co", title, status };
+  if (by === "bodega") return { filters: { ...filters, segments: [], warehouses: [row.key] }, grain: "bodega", title, status };
+  const field = PRODUCT_FILTER[by];
+  return field ? { filters: { ...filters, [field]: row.key }, grain: "co", title, status } : null;
+}
+
+/**
+ * Inventarios: the stock today against the cost of its sales in a window of
+ * days, by C.O., warehouse or product group. The table opens the references
+ * behind any of its rows and figures.
  */
 export default function InventoryView() {
   const [filters, setFilters] = useState<InventoryFilters>(DEFAULTS);
+  const [by, setBy] = useState<Breakdown>("co");
   const [supplier, setSupplier] = useState<AutocompleteOption | null>(null);
-  const [detail, setDetail] = useState<{ co: string; status: ItemStatus | "" } | null>(null);
+  // The row opened, kept as the row and its breakdown so the detail follows later filter changes.
+  const [detail, setDetail] = useState<{ by: Breakdown; row: GroupRow; total: boolean; status: ItemStatus | ""; title: string } | null>(null);
   const options = useInventoryOptions();
   // The two day fields ask while typing: the request waits for the number to settle.
   const applied = useDebouncedValue(filters, 350);
-  const query = useInventorySummary(applied);
+  const query = useInventorySummary(applied, by);
   const summary = query.data;
   const detailRef = useRef<HTMLDivElement>(null);
 
@@ -102,19 +138,12 @@ export default function InventoryView() {
     return labels;
   }, [options.data]);
 
-  const toggleSegment = (segment: Segment) => {
-    const next = filters.segments.includes(segment) ? filters.segments.filter((item) => item !== segment) : [...filters.segments, segment];
-    // At least one segment: with none there is no stock to count.
-    if (next.length > 0) change({ segments: SEGMENT_ORDER.filter((item) => next.includes(item)) });
-  };
-
-  const open = (co: string, status: ItemStatus | "") => setDetail({ co, status });
+  const open = (row: GroupRow, total: boolean, status: ItemStatus | "", title: string) => setDetail({ by, row, total, status, title });
+  const shown = detail ? detailOf(applied, detail.by, detail.row, detail.total, detail.status, detail.title) : null;
   // The detail opens below the table: bring it into view once it is there.
   useEffect(() => {
     if (detail) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [detail]);
-
-  const centerName = (code: string) => (code ? (options.data?.centers.find((center) => center.code === code)?.name ?? code) : "Nacional");
 
   return (
     <div className="space-y-4">
@@ -190,21 +219,6 @@ export default function InventoryView() {
             />
             <DaysField label="Sobreinventario desde (días)" value={filters.overstock_days} max={9999} onChange={(overstock_days) => change({ overstock_days })} />
             <fieldset className="space-y-1">
-              <legend className="text-xs font-medium text-text-secondary">Segmentos de bodega</legend>
-              <div className="flex flex-wrap gap-2">
-                {SEGMENT_ORDER.map((segment) => (
-                  <ToggleChip
-                    key={segment}
-                    active={filters.segments.includes(segment)}
-                    onClick={() => toggleSegment(segment)}
-                    title={filters.segments.length === 1 && filters.segments.includes(segment) ? "Debe quedar al menos un segmento" : undefined}
-                  >
-                    {segmentLabels[segment]}
-                  </ToggleChip>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="space-y-1">
               <legend className="text-xs font-medium text-text-secondary">Días</legend>
               <div className="flex gap-2">
                 <ToggleChip active={filters.basis === "calendario"} onClick={() => change({ basis: "calendario" })}>
@@ -215,6 +229,15 @@ export default function InventoryView() {
                 </ToggleChip>
               </div>
             </fieldset>
+            <div className="w-full">
+              <WarehousePicker
+                value={{ segments: filters.segments, warehouses: filters.warehouses }}
+                options={options.data?.warehouses ?? []}
+                labels={segmentLabels}
+                co={filters.co}
+                onChange={(next) => change(next)}
+              />
+            </div>
           </div>
         }
         end={
@@ -247,7 +270,7 @@ export default function InventoryView() {
           {errorMessage(query.error)} La consulta se hace en vivo contra el DWH; si estaba ocupado, reintenta en un momento.
         </StatePanel>
       ) : (
-        <section aria-label="Inventario por C.O." className={cn("space-y-2", query.isFetching && "opacity-60")}>
+        <section aria-label="Inventario" className={cn("space-y-2", query.isFetching && "opacity-60")}>
           {query.isError && (
             <p role="alert" className="text-sm text-danger">
               No se pudo actualizar con los filtros nuevos: {errorMessage(query.error)}{" "}
@@ -256,7 +279,23 @@ export default function InventoryView() {
               </button>
             </p>
           )}
-          <SummaryTable summary={summary} filters={applied} segmentLabels={segmentLabels} onOpen={open} />
+          <SummaryTable
+            summary={summary}
+            filters={applied}
+            segmentLabels={segmentLabels}
+            totalName={applied.co ? `${applied.co} · ${options.data?.centers.find((center) => center.code === applied.co)?.name ?? ""}`.trim() : "Nacional"}
+            onOpen={open}
+            breakdowns={
+              <div role="group" aria-label="Ver por" className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-text-secondary">Ver por</span>
+                {BREAKDOWNS.map((item) => (
+                  <ToggleChip key={item.key} active={by === item.key} onClick={() => setBy(item.key)}>
+                    {item.label}
+                  </ToggleChip>
+                ))}
+              </div>
+            }
+          />
           <p className="text-xs text-text-secondary">
             Ventana: {formatDay(summary.window.since)} – {formatDay(summary.window.until)} ({summary.window.calendar_days} días calendario,{" "}
             {summary.window.working_days} hábiles)
@@ -265,13 +304,14 @@ export default function InventoryView() {
         </section>
       )}
 
-      {detail && (
+      {shown && (
         <div ref={detailRef} className="scroll-mt-4">
           <InventoryItems
-            key={`${detail.co}-${detail.status}`}
-            filters={{ ...applied, co: detail.co }}
-            centerName={centerName(detail.co)}
-            initialStatus={detail.status}
+            key={`${shown.title}-${shown.status}`}
+            filters={shown.filters}
+            grain={shown.grain}
+            title={shown.title}
+            initialStatus={shown.status}
             onClose={() => setDetail(null)}
           />
         </div>

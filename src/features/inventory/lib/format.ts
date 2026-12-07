@@ -1,7 +1,7 @@
 import type { BadgeTone } from "@/shared/components/ui/badge";
 import { toNumber, type Decimal } from "@/shared/lib/format";
 
-import type { ItemStatus, Segment } from "../types/inventory.types";
+import type { Breakdown, ItemStatus, Segment } from "../types/inventory.types";
 
 const millions = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 const cop = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -45,6 +45,17 @@ export function formatTaken(value: string): string {
   const taken = new Date(value);
   return taken.toDateString() === new Date().toDateString() ? time.format(taken) : dayTime.format(taken).replace(/\./g, "");
 }
+
+/** «Ver por»: what each row of the table is, and its first column's header. */
+export const BREAKDOWNS: { key: Breakdown; label: string; column: string }[] = [
+  { key: "co", label: "C.O.", column: "C.O." },
+  { key: "bodega", label: "Bodega", column: "Bodega" },
+  { key: "categoria", label: "Categoría", column: "Categoría" },
+  { key: "subcategoria", label: "Subcategoría", column: "Subcategoría" },
+  { key: "linea", label: "Línea", column: "Línea" },
+  { key: "fabricante", label: "Fabricante", column: "Fabricante" },
+  { key: "proveedor", label: "Proveedor", column: "Proveedor" },
+];
 
 export const SEGMENT_ORDER: Segment[] = ["bp", "bsp", "promocional", "otras"];
 /** All but the promotional warehouses, as the API counts by default. */
