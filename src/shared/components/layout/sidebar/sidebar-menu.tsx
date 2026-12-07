@@ -115,8 +115,7 @@ export default function SidebarMenu() {
   };
 
   return (
-    // The list hides its scrollbar; the faded edge and the chevron say there is more.
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
     {/* Under the area card and outside the scrolling list, so it is in reach however long the menu is. */}
     <div className="shrink-0 px-3 pb-2">
       {isSidebarCollapsed ? (
@@ -151,6 +150,9 @@ export default function SidebarMenu() {
         {isSearching ? (hitCount === 0 ? "Sin resultados" : `${hitCount} ${hitCount === 1 ? "resultado" : "resultados"}`) : ""}
       </p>
     </div>
+    {/* The list hides its scrollbar; the faded edge and the chevrons say there is more. Their
+        own box starts under the search, so the upper chevron sits on the list, not on the field. */}
+    <div className="relative flex min-h-0 flex-1 flex-col">
     <nav
       ref={(element) => {
         navRef.current = element;
@@ -263,6 +265,7 @@ export default function SidebarMenu() {
       )}
     </nav>
     <ScrollCue hints={hints} onScroll={scrollPage} tone="sidebar" />
+    </div>
     </div>
   );
 }
