@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, ChevronDown, CircleSlash, Eraser, ListChecks, Loader2, Percent, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, CircleSlash, Eraser, ListChecks, Loader2, Percent, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
@@ -14,8 +14,9 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-import { useUpdateLines } from "../hooks/use-quotations";
+import { useRemoveLines, useUpdateLines } from "../hooks/use-quotations";
 import { formatCount, parseMarginInput } from "../lib/format";
+import { KIND_COPY } from "../lib/kind";
 import type { LineChange, Quotation, QuotationLine, SkippedLine } from "../types/quotations.types";
 
 type Mode = "optimo" | "minimo" | "personalizado";
@@ -63,6 +64,7 @@ export default function BulkPricingPanel({
 }) {
   const update = useUpdateLines(quotation.id);
   const clear = useUpdateLines(quotation.id);
+  const remove = useRemoveLines(quotation.id);
   const id = useId();
   // Folded or not, it stays as each person left it, in every quotation.
   const [open, setOpen] = useStoredPreference("jdh-quoter-bulk-open", true, parseBoolean);
@@ -71,9 +73,13 @@ export default function BulkPricingPanel({
   const [marginInvalid, setMarginInvalid] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const count = selected.size;
   const selectedLines = quotation.lines.filter((line) => selected.has(line.sku));
+  const removeCount = selectedLines.length;
+  const references = (n: number) => (n === 1 ? "1 referencia" : `${formatCount(n)} referencias`);
   const withPrice = selectedLines.filter((line) => line.new_price !== null).map((line) => line.sku);
   const allFiltered = filteredSkus.length > 0 && filteredSkus.every((sku) => selected.has(sku));
   const countLabel = count === 1 ? "1 línea seleccionada" : `${formatCount(count)} líneas seleccionadas`;
@@ -151,6 +157,23 @@ export default function BulkPricingPanel({
           onSelectionChange(new Set());
         },
         onError: (failure) => setClearError(errorMessage(failure)),
+      }
+    );
+  };
+
+  // Any reference goes, whatever its origin (API #173); the SIESA ones stay out after a refresh.
+  const runRemove = () => {
+    setRemoveError(null);
+    const skus = selectedLines.map((line) => line.sku);
+    remove.mutate(
+      { version: quotation.version, skus },
+      {
+        onSuccess: () => {
+          setConfirmRemove(false);
+          toast.success(`Se ${skus.length === 1 ? "quitó" : "quitaron"} ${references(skus.length)} de ${KIND_COPY[quotation.kind].one}.`);
+          onSelectionChange(new Set());
+        },
+        onError: (failure) => setRemoveError(errorMessage(failure)),
       }
     );
   };
@@ -262,6 +285,18 @@ export default function BulkPricingPanel({
                 <Eraser aria-hidden="true" /> Limpiar precios{withPrice.length > 0 && ` (${formatCount(withPrice.length)})`}
               </Button>
               <Button
+                variant="outline"
+                onClick={() => {
+                  setRemoveError(null);
+                  setConfirmRemove(true);
+                }}
+                disabled={disabled || removeCount === 0 || remove.isPending}
+                title={`Quita de ${KIND_COPY[quotation.kind].one} las referencias seleccionadas`}
+                className="max-md:h-11"
+              >
+                <Trash2 aria-hidden="true" /> Quitar seleccionadas{removeCount > 0 && ` (${formatCount(removeCount)})`}
+              </Button>
+              <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => onSelectionChange(new Set())}
@@ -287,6 +322,20 @@ export default function BulkPricingPanel({
         error={clearError}
       >
         Esas líneas vuelven a «Sin precio nuevo» y salen del Excel y del plano. El resto de la cotización no cambia.
+      </ConfirmDeleteDialog>
+
+      <ConfirmDeleteDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title={`¿Quitar ${references(removeCount)}?`}
+        confirmLabel="Quitar"
+        onConfirm={runRemove}
+        isPending={remove.isPending}
+        error={removeError}
+      >
+        Salen de {KIND_COPY[quotation.kind].one} con su precio nuevo, si lo tenían. Al refrescar no vuelven; si las necesitas,
+        agrégalas otra vez con «Agregar productos».
+        {selectedLines.some((line) => line.origin === "local") && " Los productos creados solo para cotizar se borran."}
       </ConfirmDeleteDialog>
     </section>
   );

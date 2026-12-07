@@ -28,6 +28,7 @@ import {
   markUploaded,
   refreshQuotation,
   removeLine,
+  removeLines,
   returnQuotation,
   updateCostCenters,
   updateLines,
@@ -290,6 +291,14 @@ export function useRemoveLine(id: string) {
   const store = useStoreQuotation();
   return useMutation({
     mutationFn: ({ version, sku }: { version: number; sku: string }) => removeLine(id, sku, version),
+    onSuccess: store,
+  });
+}
+
+export function useRemoveLines(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: ({ version, skus }: { version: number; skus: string[] }) => removeLines(id, version, skus),
     onSuccess: store,
   });
 }

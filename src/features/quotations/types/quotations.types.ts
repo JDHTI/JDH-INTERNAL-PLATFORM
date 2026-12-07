@@ -817,8 +817,9 @@ export interface Quotation extends QuotationSummary {
    */
   cost_warehouse_groups?: (WarehouseGroup & { classification_label: string })[];
   /**
-   * List updates: the references taken out with the template (API #128). A refresh does not
-   * bring them back; adding them again does. In SIESA their price simply does not change.
+   * The SIESA references taken out: with a list update's template (API #128) or, in any kind,
+   * with «Quitar» on the selection (API #173). A refresh does not bring them back; adding them
+   * again does. In a list update their price in SIESA simply does not change.
    */
   excluded_skus?: string[];
   /**

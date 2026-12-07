@@ -274,6 +274,15 @@ export function removeLine(id: string, sku: string, version: number): Promise<Qu
   return apiFetch<Quotation>(`${one(id)}/lines/${encodeURIComponent(sku)}`, { method: "DELETE", query: { version } });
 }
 
+/**
+ * Removes many references at once, of any origin (API #173, up to 10.000). The SIESA ones stay
+ * in `excluded_skus`, so a refresh does not bring them back; adding them again lifts it. 422 when
+ * none is in the quotation or a list update would be left empty.
+ */
+export function removeLines(id: string, version: number, skus: string[]): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/lines/remove`, { method: "POST", body: { version, skus } });
+}
+
 /** Rebuilds from the DWH keeping the new prices by reference and a CO chosen by hand; back to draft. */
 export function refreshQuotation(id: string, version: number): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/refresh`, { method: "POST", body: { version } });

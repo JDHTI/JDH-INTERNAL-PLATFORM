@@ -441,6 +441,31 @@ seleccionado y la notificación dice por qué. La plantilla masiva de Excel (la 
 vuelta) se retiró: los precios se gestionan en la plataforma. La «Plantilla» de BI es solo de
 consulta.
 
+**Existencia y quitar en masa (API #173, 2026-12-07).** Pedido de Daniel: llegar rápido a lo que se
+puede despachar y quitar de una vez lo que no se va a vender.
+- **Filtros de existencia** (`quotation-editor.tsx`), con su conteo. Se suman a los otros filtros
+  como «Activos» (por ejemplo, Con disponible + Bajo mínimo) y se excluyen entre sí:
+  - «Con existencia»: existencia > 0.
+  - «Con disponible»: disponible > 0. Va en la barra por defecto; los demás quedan en «Más filtros».
+  - «Sin existencia»: existencia ≤ 0. Sirve para seleccionarlas todas y quitarlas.
+  - Una línea sin el dato (desconocido o producto solo para cotizar) no entra en ninguno.
+- **De dónde sale el dato:** la misma cifra que muestra la fila, así filtro y fila coinciden.
+  - Cotización: `stock_on_hand` y `stock_available` de cada línea.
+  - Actualización de listas: `GET /stock` (`useStockTotals`). Sin conteo mientras carga.
+- **«Quitar seleccionadas (N)»** en la fila de la selección de la asignación masiva, solo donde la
+  cotización es editable. Pide confirmación y manda `POST /{id}/lines/remove` con `{version, skus}`
+  (hasta 10.000).
+  - Quita cualquier referencia: histórico, de la lista, agregada, inactiva o local. Con «Filtradas
+    (N)» se pueden quitar todas las del filtro.
+  - La respuesta es la cotización completa y reemplaza la caché. La selección se limpia.
+  - Las de SIESA quedan en `excluded_skus`: un refresco no las trae y agregarlas otra vez levanta la
+    exclusión. Los `LOC-n` simplemente se borran.
+  - Los errores del API (409 de versión, 422 «No puedes quitar todas las referencias…») se muestran
+    en el mismo diálogo.
+  - El encabezado muestra «N referencias quitadas» en cualquier tipo, no solo en la actualización con
+    plantilla.
+  - La X de una sola referencia (`DELETE /lines/{sku}`) no cambia.
+
 **Crear producto.** Junto a «Agregar productos»: descripción, proveedor (opcional), precio
 estimado sin IVA e IVA 19, 5 o 0 %. `POST /local-lines` lo crea como `LOC-n`, origen `local`
 («Solo cotización»): sin costo ni regla y no sale en el Excel de SIESA ni en el plano; su precio
