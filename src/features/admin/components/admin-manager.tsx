@@ -56,6 +56,8 @@ import JobsPanel from "@/features/jobs/components/jobs-panel";
 import MastersBrowser from "@/features/masters/components/masters-browser";
 import SalespeopleAdmin from "@/features/salespeople/components/salespeople-admin";
 import PageHeader from "@/shared/components/page-header";
+import Pager from "@/shared/components/pager";
+import { SearchInput } from "@/shared/components/ui/search-input";
 import { ADMIN_SECTIONS, type AdminSection } from "@/shared/config/areas.config";
 import {
   AREA_ICON_OPTIONS,
@@ -72,7 +74,7 @@ import { ScrollCue } from "@/shared/components/ui/scroll-cue";
 import { useScrollHints } from "@/shared/hooks/use-scroll-hints";
 import { roleLabel } from "@/features/session/types/session.types";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
+import { cn, foldText } from "@/shared/lib/utils";
 
 import { isReservedSlug, slugFromName } from "../lib/area-slug";
 import { normalizeCompanyEmail } from "../lib/company-email";
@@ -92,6 +94,9 @@ const SECTION_COPY: Record<AdminSection, string> = {
   maestros:
     "Los maestros que la plataforma lee del DWH, cuándo se actualizan y todos sus registros. Qué maestros ve cada área se elige en Módulos por área.",
 };
+
+const MEMBERS_PER_PAGE = 10;
+const ALL_ROLES = "all";
 
 const EMPTY_AREA: AreaDraft = {
   name: "",
@@ -329,6 +334,8 @@ export default function AdminManager({ section }: { section: AdminSection }) {
 
               {activeArea && (
                 <AreaDetails
+                  // Another area starts with its own search, filter and first page.
+                  key={activeArea.slug}
                   area={activeArea}
                   roles={roles}
                   members={members ?? []}
@@ -566,6 +573,31 @@ function AreaDetails({
   const permissions = useRolePermissions(area.slug, roles.map((role) => role.id));
   const memberEmails = useMemo(() => members.map((member) => member.user.email), [members]);
 
+  // Some areas have hundreds of members: the list is searched, filtered by role and paged,
+  // so the card keeps its height beside the roles.
+  const [memberQuery, setMemberQuery] = useState("");
+  const [memberRoleFilter, setMemberRoleFilter] = useState(ALL_ROLES);
+  const [memberPage, setMemberPage] = useState(1);
+  const memberNeedle = foldText(memberQuery);
+  const filteredMembers = members.filter(
+    (member) =>
+      (memberRoleFilter === ALL_ROLES || member.role.id === memberRoleFilter) &&
+      (memberNeedle === "" ||
+        foldText(`${member.user.display_name ?? ""} ${member.user.email ?? ""}`).includes(memberNeedle))
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredMembers.length / MEMBERS_PER_PAGE));
+  // A removal or a narrower filter can leave the page past the end: show the last one.
+  const currentPage = Math.min(memberPage, pageCount);
+  const pageMembers = filteredMembers.slice(
+    (currentPage - 1) * MEMBERS_PER_PAGE,
+    currentPage * MEMBERS_PER_PAGE
+  );
+  const membersNarrowed = memberNeedle !== "" || memberRoleFilter !== ALL_ROLES;
+  const roleCounts = members.reduce<Record<string, number>>((counts, member) => {
+    counts[member.role.id] = (counts[member.role.id] ?? 0) + 1;
+    return counts;
+  }, {});
+
   const saveRole = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleaned = roleName.trim();
@@ -654,7 +686,9 @@ function AreaDetails({
         onSave={savePermissions}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Side by side only on very wide screens: beside the areas list, half the width
+          truncated every member's name and role. */}
+      <div className="grid gap-4 2xl:grid-cols-2">
         <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <div>
             <h3 className="font-semibold">Roles del área</h3>
@@ -704,7 +738,7 @@ function AreaDetails({
 
         <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <div>
-            <h3 className="font-semibold">Miembros</h3>
+            <h3 className="font-semibold">Miembros{members.length > 0 && ` (${members.length})`}</h3>
             <p className="text-sm text-text-secondary">Escribe el nombre o el correo corporativo de la persona y elige su rol.</p>
           </div>
           <form onSubmit={addMember} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto]">
@@ -730,13 +764,57 @@ function AreaDetails({
             <p className="text-sm text-text-secondary">Crea un rol antes de agregar miembros.</p>
           )}
           {membersPending ? <LoadingBlock label="Cargando miembros" compact /> : members.length === 0 ? <p className="text-sm text-text-secondary">Aún no hay miembros asignados.</p> : (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {members.map((member) => (
+            <div className="space-y-3">
+            {/* Under ten members there is nothing to narrow: the list is the whole team. */}
+            {(members.length > MEMBERS_PER_PAGE || membersNarrowed) && (
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+                <SearchInput
+                  value={memberQuery}
+                  onChange={(event) => {
+                    setMemberQuery(event.target.value);
+                    setMemberPage(1);
+                  }}
+                  placeholder="Buscar miembro"
+                  aria-label={`Buscar miembro de ${area.name}`}
+                />
+                <Dropdown
+                  value={memberRoleFilter}
+                  onValueChange={(value) => {
+                    setMemberRoleFilter(value);
+                    setMemberPage(1);
+                  }}
+                  options={[
+                    { value: ALL_ROLES, label: "Todos los roles" },
+                    ...roles.map((role) => ({ value: role.id, label: `${role.name} (${roleCounts[role.id] ?? 0})` })),
+                  ]}
+                  aria-label="Filtrar por rol"
+                  className="max-md:h-11"
+                />
+              </div>
+            )}
+            {filteredMembers.length === 0 ? (
+              <div className="space-y-2 rounded-md border border-border px-3 py-4 text-sm text-text-secondary">
+                <p>Ningún miembro de {area.name} coincide con la búsqueda y el rol elegidos.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setMemberQuery("");
+                    setMemberRoleFilter(ALL_ROLES);
+                    setMemberPage(1);
+                  }}
+                >
+                  Quitar filtros
+                </Button>
+              </div>
+            ) : (
+            <ul className="divide-y divide-border rounded-md border border-border" aria-label={membersNarrowed ? "Miembros que coinciden" : "Miembros"}>
+              {pageMembers.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0"><span className="block truncate font-medium">{member.user.display_name ?? "Sin nombre"}</span><span className="block truncate text-xs text-text-secondary">{member.user.email ?? "Sin correo"}</span></span>
                   <span className="flex shrink-0 items-center gap-1">
                     <Dropdown
-                      className="w-32"
+                      className="w-32 sm:w-44"
                       size="sm"
                       value={member.role.id}
                       onValueChange={(value) => onRun("member-role", () => updateAreaMember(area.slug, member.id, value))}
@@ -748,6 +826,17 @@ function AreaDetails({
                 </li>
               ))}
             </ul>
+            )}
+            {filteredMembers.length > MEMBERS_PER_PAGE && (
+              <Pager
+                page={currentPage}
+                size={MEMBERS_PER_PAGE}
+                total={filteredMembers.length}
+                count={pageMembers.length}
+                onPageChange={setMemberPage}
+              />
+            )}
+            </div>
           )}
         </section>
       </div>
