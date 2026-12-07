@@ -26,6 +26,7 @@
   --overlay-on-dark-04: rgba(255, 255, 255, 0.04);
   --overlay-on-dark-08: rgba(255, 255, 255, 0.08);
   --overlay-on-dark-12: rgba(255, 255, 255, 0.12);
+  --overlay-on-dark-38: rgba(255, 255, 255, 0.38);
   --overlay-on-dark-64: rgba(255, 255, 255, 0.64);
   --overlay-on-light-04: rgba(29, 29, 27, 0.04);
   --overlay-on-light-08: rgba(29, 29, 27, 0.08);
@@ -75,6 +76,10 @@
   --sidebar-subtle: var(--overlay-on-dark-04);
   --sidebar-hover: var(--overlay-on-dark-08);
   --sidebar-active: var(--overlay-on-dark-12);
+  /* Borde de un campo sobre la sidebar (el buscador de módulos). Claro: 3.56:1 contra
+     la sidebar, 3.19:1 contra el relleno subtle; oscuro: 3.58:1 y 3.23:1. Cumple
+     WCAG 1.4.11 sin el blanco del 64 %, que en un borde pesaba como texto. */
+  --sidebar-border-control: var(--overlay-on-dark-38);
 
   --success: #067647;
   --success-surface: rgba(6, 118, 71, 0.08);
@@ -269,6 +274,7 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-border-control: var(--sidebar-border-control);
   --color-sidebar-subtle: var(--sidebar-subtle);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-active: var(--sidebar-active);
