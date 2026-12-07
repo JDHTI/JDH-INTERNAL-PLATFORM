@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowLeftRight,
   BadgeDollarSign,
+  BadgePercent,
   Banknote,
   BarChart3,
   Blocks,
@@ -600,6 +601,8 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   { key: "tablero-proveedores", name: "Tablero", category: "Nivel de servicio proveedores", icon: BarChart3, available: true, permission: "tablero-proveedores" },
   // Each C.O.'s stock today against the cost of its sales; read only, on by default in BI and Abastecimiento.
   { key: "inventarios", name: "Inventarios", category: "Ventas e inventarios", icon: Warehouse, available: true, permission: "inventarios" },
+  // The sale, its cost and the gross margin, by period and breakdown (2026-12-07); read only.
+  { key: "ventas-margenes", name: "Ventas y márgenes", category: "Ventas e inventarios", icon: BadgePercent, available: true, permission: "ventas-margenes" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
