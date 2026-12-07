@@ -201,34 +201,37 @@ export default function InventoryView() {
           </>
         }
         chips={
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <OptionFilter
-              label="Centro de operación"
-              allLabel="Nacional"
-              value={filters.co}
-              options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
-              loading={options.isPending}
-              onChange={(co) => change({ co })}
-            />
+          // Every field of this row: its label on top, then a 36 px control, so they line up.
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            <Field label="Centro de operación" className="w-full sm:w-56">
+              <OptionFilter
+                label="Centro de operación"
+                allLabel="Nacional"
+                value={filters.co}
+                options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
+                loading={options.isPending}
+                onChange={(co) => change({ co })}
+              />
+            </Field>
             <DaysField
-              label="Ventana de venta (días)"
+              label="Ventana de venta"
               value={filters.window_days}
               max={MAX_WINDOW}
               suggestions={WINDOW_SUGGESTIONS}
               onChange={(window_days) => change({ window_days })}
             />
-            <DaysField label="Sobreinventario desde (días)" value={filters.overstock_days} max={9999} onChange={(overstock_days) => change({ overstock_days })} />
-            <fieldset className="space-y-1">
-              <legend className="text-xs font-medium text-text-secondary">Días</legend>
-              <div className="flex gap-2">
-                <ToggleChip active={filters.basis === "calendario"} onClick={() => change({ basis: "calendario" })}>
-                  Calendario
-                </ToggleChip>
-                <ToggleChip active={filters.basis === "habiles"} onClick={() => change({ basis: "habiles" })} title="Lunes a sábado, sin festivos de Colombia">
-                  Hábiles
-                </ToggleChip>
-              </div>
-            </fieldset>
+            <DaysField label="Sobreinventario desde" value={filters.overstock_days} max={9999} onChange={(overstock_days) => change({ overstock_days })} />
+            <Field label="Días">
+              <Segmented
+                label="Días"
+                value={filters.basis}
+                options={[
+                  { value: "calendario", label: "Calendario" },
+                  { value: "habiles", label: "Hábiles", title: "Lunes a sábado, sin festivos de Colombia" },
+                ]}
+                onChange={(basis) => change({ basis })}
+              />
+            </Field>
             <div className="w-full">
               <WarehousePicker
                 value={{ segments: filters.segments, warehouses: filters.warehouses }}
@@ -345,35 +348,87 @@ function DaysField({
   const invalid = text !== "" && (!Number.isInteger(parsed) || parsed < 1 || parsed > max);
 
   return (
-    <div className="space-y-1">
-      <span className="block text-xs font-medium text-text-secondary">{label}</span>
+    <Field label={label}>
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={max}
-          value={text}
-          aria-label={label}
-          aria-invalid={invalid || undefined}
-          className="w-24"
-          onChange={(event) => {
-            const next = event.target.value;
-            setText(next);
-            const number = Number(next);
-            if (next !== "" && Number.isInteger(number) && number >= 1 && number <= max) {
-              setLast(number);
-              onChange(number);
-            }
-          }}
-        />
-        {suggestions.map((days) => (
-          <ToggleChip key={days} active={value === days} onClick={() => onChange(days)}>
-            {days}
-          </ToggleChip>
-        ))}
+        <div className="relative">
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={max}
+            value={text}
+            aria-label={`${label}, en días`}
+            aria-invalid={invalid || undefined}
+            className="w-24 pr-10 tabular-nums"
+            onChange={(event) => {
+              const next = event.target.value;
+              setText(next);
+              const number = Number(next);
+              if (next !== "" && Number.isInteger(number) && number >= 1 && number <= max) {
+                setLast(number);
+                onChange(number);
+              }
+            }}
+          />
+          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-secondary" aria-hidden="true">
+            días
+          </span>
+        </div>
+        {suggestions.length > 0 && (
+          <Segmented
+            label={`${label}: atajos`}
+            value={suggestions.includes(value) ? String(value) : ""}
+            options={suggestions.map((days) => ({ value: String(days), label: String(days) }))}
+            onChange={(days) => onChange(Number(days))}
+          />
+        )}
       </div>
       {invalid && <p className="text-xs text-danger">Entre 1 y {max}.</p>}
+    </Field>
+  );
+}
+
+/** A filter of the second row: the label on top, the control under it. */
+function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("space-y-1", className)}>
+      <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** One choice among a few, in a single 36 px box like the inputs beside it. */
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T | "";
+  options: { value: T; label: string; title?: string }[];
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex h-9 items-stretch rounded-md border border-border-control p-0.5 max-md:h-11">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          title={option.title}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "rounded-sm px-2.5 text-sm font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none",
+            value === option.value ? "bg-primary text-text-on-primary" : "hover:bg-canvas-subtle"
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   );
 }

@@ -6,20 +6,21 @@ import { toast } from "sonner";
 
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
+import { DateRangePicker } from "@/shared/components/ui/date-range-picker";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
 import { toNumber } from "@/shared/lib/format";
+import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 
 import { useDownloadReceived, useReceivedSummary } from "../hooks/use-purchases";
 import { RECEIVED_BREAKDOWNS, ROW_FILTER, formatAverageDays, formatCount, formatDay, formatMillions, formatMonth, rowName } from "../lib/format";
-import type { EntryGroup, MonthRange, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
+import type { EntryGroup, DayRange, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
 import PurchaseFilterPanel, { CenterFilter, EMPTY_FILTERS, type FilterNames } from "./purchase-filters";
 
 const th = "px-3 py-2 align-bottom";
 const td = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
-const EMPTY_RANGE: MonthRange = { since: "", until: "" };
+const EMPTY_RANGE: DayRange = { since: "", until: "" };
 
 /**
  * Compras ingresadas: the warehouse entries (EA) less the returns to
@@ -30,7 +31,7 @@ const EMPTY_RANGE: MonthRange = { since: "", until: "" };
 export default function ReceivedPurchasesView() {
   const [filters, setFilters] = useState<PurchaseFilters>(EMPTY_FILTERS);
   const [names, setNames] = useState<FilterNames>({});
-  const [range, setRange] = useState<MonthRange>(EMPTY_RANGE);
+  const [range, setRange] = useState<DayRange>(EMPTY_RANGE);
   const [by, setBy] = useState<ReceivedBy>("mes");
   const query = useReceivedSummary(filters, range, by);
   const summary = query.data;
@@ -44,24 +45,17 @@ export default function ReceivedPurchasesView() {
     setRange(EMPTY_RANGE);
   };
 
-  // The months shown: the ones picked, or the API's default it answered with.
-  const shownSince = range.since || summary?.since.slice(0, 7) || "";
-  const shownUntil = range.until || summary?.until.slice(0, 7) || "";
-  const setMonth = (field: keyof MonthRange, value: string) => {
-    if (!value) return;
-    const next = { since: shownSince, until: shownUntil, [field]: value };
-    // A range the wrong way round becomes a single month.
-    if (next.since && next.until && next.since > next.until) {
-      if (field === "since") next.until = value;
-      else next.since = value;
-    }
-    setRange(next);
-  };
+  // The range shown: the one picked, or the API's default it answered with (January 1 to today).
+  const today = toIso(new Date());
+  const shownRange = range.since ? { from: range.since, to: range.until } : summary ? { from: summary.since, to: summary.until } : {};
 
   const drill = (row: EntryGroup) => {
     if (row.key === null) return;
     if (by === "mes") {
-      setRange({ since: row.key, until: row.key });
+      // A month's row becomes its days; the API cuts a future end at today.
+      const [year, month] = row.key.split("-").map(Number);
+      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      setRange({ since: `${row.key}-01`, until: `${row.key}-${String(last).padStart(2, "0")}` });
       setBy("proveedor");
       return;
     }
@@ -86,14 +80,14 @@ export default function ReceivedPurchasesView() {
         second={
           <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-5">
             <CenterFilter value={filters.co} onChange={(co) => change({ co })} />
-            <label className="space-y-1">
-              <span className="block text-xs font-medium text-text-secondary">Desde</span>
-              <Input type="month" value={shownSince} max={shownUntil || undefined} onChange={(event) => setMonth("since", event.target.value)} />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-xs font-medium text-text-secondary">Hasta</span>
-              <Input type="month" value={shownUntil} min={shownSince || undefined} onChange={(event) => setMonth("until", event.target.value)} />
-            </label>
+            {/* One shared range picker: today, a single day or any range. Clearing it goes back to January 1 – today. */}
+            <DateRangePicker
+              label="Fecha de la entrada"
+              value={shownRange}
+              max={today}
+              placeholder="Del 1 de enero a hoy"
+              onChange={(next) => setRange({ since: next.from ?? "", until: next.to ?? "" })}
+            />
           </div>
         }
       />

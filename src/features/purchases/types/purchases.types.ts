@@ -129,8 +129,8 @@ export interface ReceivedSummary {
   total: EntryGroup;
 }
 
-/** Months as «2026-01»; empty is the API's default, January of this year to this month. */
-export interface MonthRange {
+/** Days as «2026-01-31» (one day: since = until); empty is the API's default, January 1 to today. */
+export interface DayRange {
   since: string;
   until: string;
 }

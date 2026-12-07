@@ -8,7 +8,8 @@ import { cn } from "@/shared/lib/utils";
 import { BREAKDOWNS, SEGMENT_ORDER, formatCount, formatDays, formatMillions } from "../lib/format";
 import type { Breakdown, GroupRow, InventoryFilters, InventorySummary, ItemStatus, Segment } from "../types/inventory.types";
 
-const th = "px-3 py-2 align-bottom";
+// One line per header, centered on the row: two-line headers left the columns at different heights.
+const th = "h-10 whitespace-nowrap px-3 py-2 align-middle";
 const td = "px-3 py-2 text-right tabular-nums";
 
 /**
@@ -60,17 +61,19 @@ export default function SummaryTable({
                     {segmentLabels[segment]}
                   </th>
                 ))}
-              <th scope="col" className={cn(th, "text-right")} title="El inventario a costo de las bodegas elegidas">
-                Inventario vendible
+              <th scope="col" className={cn(th, "text-right")} title="Inventario vendible: el inventario a costo de las bodegas elegidas">
+                Inventario
               </th>
-              <th scope="col" className={cn(th, "text-right")}>
-                Venta a costo ({formatCount(summary.window.calendar_days)} días)
+              <th scope="col" className={cn(th, "text-right")} title={`Venta a costo de los últimos ${formatCount(summary.window.calendar_days)} días`}>
+                Venta a costo
               </th>
-              <th scope="col" className={cn(th, "text-right")} title={`Inventario ÷ venta a costo diaria, en días ${daysLabel}`}>
+              {/* The basis (calendar or working days) is the filter's: the header only says it in its tooltip. */}
+              <th scope="col" className={cn(th, "text-right")} title={`Días de inventario: inventario ÷ venta a costo diaria, en días ${daysLabel}`}>
                 Días de inventario
-                <span className="block normal-case tracking-normal">{daysLabel}</span>
               </th>
-              <th scope="col" className={cn(th, "text-right")}>Agotadas con venta</th>
+              <th scope="col" className={cn(th, "text-right")} title="Referencias agotadas con venta en la ventana">
+                Agotadas
+              </th>
               <th scope="col" className={cn(th, "text-right")} title={`Referencias con inventario para ${filters.overstock_days} días o más`}>
                 Sobreinventario
               </th>
