@@ -13,7 +13,24 @@ import { Button } from "@/shared/components/ui/button";
 
 import type { PurchaseFilters } from "../types/purchases.types";
 
-export const EMPTY_FILTERS: PurchaseFilters = { co: "", category: "", subcategory: "", line: "", manufacturer: "", supplier: "", nit: "" };
+export const EMPTY_FILTERS: PurchaseFilters = {
+  co: "",
+  category: "",
+  subcategory: "",
+  line: "",
+  manufacturer: "",
+  supplier: "",
+  nit: "",
+  warehouse: "",
+  document: "",
+};
+
+/** The filters only a table row sets, shown as chips because no field holds them. */
+const ROW_ONLY: { key: "nit" | "warehouse" | "document"; label: string }[] = [
+  { key: "nit", label: "NIT" },
+  { key: "warehouse", label: "Bodega" },
+  { key: "document", label: "Orden" },
+];
 
 /** Names for values a table row set, which no field lists (a NIT, a supplier the picker never searched). */
 export type FilterNames = Partial<Record<keyof PurchaseFilters, string>>;
@@ -37,8 +54,8 @@ function groupValues(groups: ProductGroup[], filters: PurchaseFilters, field: Gr
  * The product filters of the purchase views, in the area's order: Subcategoría,
  * Línea, Fabricante, Categoría and Proveedor, with the values of
  * `GET /inventory/options`. The three groups narrow each other both ways. The
- * second row (C.O., search, months) is the view's own. A NIT, set only from a
- * table row, shows as a chip.
+ * second row (C.O., search, months) is the view's own. A NIT, a warehouse or
+ * an order, set only from a table row, shows as a chip.
  */
 export default function PurchaseFilterPanel({
   label,
@@ -115,22 +132,27 @@ export default function PurchaseFilterPanel({
       chips={
         <div className="space-y-3">
           {second}
-          {filters.nit && (
+          {ROW_ONLY.some((item) => filters[item.key]) && (
             <ul className="flex flex-wrap gap-1.5" aria-label="Filtros aplicados">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onChange({ nit: "" })}
-                  aria-label={`Quitar el filtro NIT ${filters.nit}`}
-                  className="inline-flex h-7 max-w-80 items-center gap-1 rounded-full border border-border-control bg-canvas-subtle pl-2.5 pr-1.5 text-xs hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:h-11"
-                >
-                  <span className="truncate">
-                    NIT {filters.nit}
-                    {names.nit && ` · ${names.nit}`}
-                  </span>
-                  <X className="size-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
-                </button>
-              </li>
+              {ROW_ONLY.filter((item) => filters[item.key]).map((item) => {
+                const value = filters[item.key];
+                const named = names[item.key];
+                const text = `${item.label}: ${value}${named && named !== value ? ` · ${named}` : ""}`;
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      onClick={() => onChange({ [item.key]: "" })}
+                      aria-label={`Quitar el filtro ${text}`}
+                      title={text}
+                      className="inline-flex h-7 max-w-80 items-center gap-1 rounded-full border border-border-control bg-canvas-subtle pl-2.5 pr-1.5 text-xs hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:h-11"
+                    >
+                      <span className="truncate">{text}</span>
+                      <X className="size-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

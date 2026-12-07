@@ -14,6 +14,8 @@ function filterQuery(filters: PurchaseFilters) {
     manufacturer: filters.manufacturer,
     supplier: filters.supplier,
     nit: filters.nit,
+    warehouse: filters.warehouse,
+    document: filters.document,
   };
 }
 

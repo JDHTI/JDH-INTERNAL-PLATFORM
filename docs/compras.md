@@ -27,7 +27,9 @@ Dos módulos de la sección «Ventas e inventarios» (2026-12-07), junto a Inven
     Inventarios.
   - El proveedor se busca en `/commercial/suppliers` y se manda su código.
   - No hay canal: las compras no tienen canal de cliente.
-- **NIT:** no tiene campo. Lo pone un clic en una fila «por NIT» y se muestra como chip que se quita.
+- **NIT, bodega y orden** (`nit`, `warehouse` y `document`, exactos): no tienen campo. Los pone un
+  clic en una fila «por NIT», «por bodega» u «por orden», y cada uno se muestra como un chip que se
+  quita.
 - **Segunda fila:** es de cada vista.
 - **«Limpiar filtros»:** vuelve a los valores por defecto.
 
@@ -49,9 +51,9 @@ Dos módulos de la sección «Ventas e inventarios» (2026-12-07), junto a Inven
   - lead time pactado y real.
   - El total va al final.
 - **Líneas** (`/pending/lines`, `PendingLines`):
-  - Un clic en una fila abre sus líneas debajo, con los filtros más el de la fila. Una orden se busca
-    por su número (`q`).
-  - Las bodegas no abren líneas: no hay filtro de bodega. El total sí abre.
+  - Un clic en una fila abre sus líneas debajo, con los filtros más el de la fila: una bodega con
+    `warehouse` y una orden con `document`, exacto. No va por `q`, porque `q=ODC-1` también trae
+    ODC-10. El total también abre sus líneas.
   - Pestañas por antigüedad, orden por columnas (por defecto, días de mayor a menor) y páginas de 50.
   - El valor con IVA va en el tooltip del valor pendiente.
 - **«Descargar Excel (CSV)»** (`/pending/export`): todas las líneas del filtro, la más antigua
@@ -76,8 +78,7 @@ Dos módulos de la sección «Ventas e inventarios» (2026-12-07), junto a Inven
   final.
 - **Jerarquía:**
   - Un clic en un mes lo deja como rango y pasa a ver por proveedor.
-  - Un clic en cualquier otra fila la pone como filtro y pasa a ver por mes.
-  - Las bodegas no filtran.
+  - Un clic en cualquier otra fila, bodega incluida, la pone como filtro y pasa a ver por mes.
 - **«Descargar Excel (CSV)»** (`/received/export`): el desglose en pantalla, con el total al final.
 
 Los CSV llegan con «;», coma decimal y UTF-8 con BOM, para que Excel en español los abra tal cual.

@@ -73,11 +73,13 @@ export const RECEIVED_BREAKDOWNS: { key: ReceivedBy; label: string }[] = [
   { key: "fabricante", label: "Fabricante" },
 ];
 
-/** The filter a row of each breakdown stands for. Warehouses and months have none: no filter names them. */
+/** The filter a row of each breakdown stands for. A month is a range, not a filter. */
 export const ROW_FILTER: Partial<Record<PendingBy | ReceivedBy, keyof PurchaseFilters>> = {
   proveedor: "supplier",
   nit: "nit",
   co: "co",
+  bodega: "warehouse",
+  orden: "document",
   categoria: "category",
   subcategoria: "subcategory",
   linea: "line",

@@ -58,16 +58,14 @@ export default function PendingOrdersView() {
     if (detail) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [detail]);
 
-  /** A row's lines: the view's filters plus the row's own; an order is found by its number. */
+  /** A row's lines: the view's filters plus the row's own (an order exactly, a warehouse by code). */
   const openRow = (row: PendingGroup, total: boolean) => {
     const title = total ? "Todas las líneas" : rowName(row.key, row.name);
     if (total) return setDetail({ filters, q, bucket: "", title });
-    if (row.key === null) return;
-    if (by === "orden") return setDetail({ filters, q: row.key, bucket: "", title });
     const field = ROW_FILTER[by];
-    if (field) setDetail({ filters: { ...filters, [field]: row.key }, q, bucket: "", title });
+    if (row.key !== null && field) setDetail({ filters: { ...filters, [field]: row.key }, q, bucket: "", title });
   };
-  const openable = (row: PendingGroup, total: boolean) => total || (row.key !== null && (by === "orden" || ROW_FILTER[by] !== undefined));
+  const openable = (row: PendingGroup, total: boolean) => total || (row.key !== null && ROW_FILTER[by] !== undefined);
 
   return (
     <div className="space-y-4">
@@ -194,7 +192,6 @@ export default function PendingOrdersView() {
                 </tfoot>
               </table>
             </div>
-            {by === "bodega" && <p className="text-xs text-text-secondary">Por bodega las filas no abren sus líneas: ábrelas desde el total o por C.O.</p>}
           </section>
         </div>
       )}

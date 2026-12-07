@@ -66,7 +66,7 @@ export default function ReceivedPurchasesView() {
       return;
     }
     const field = ROW_FILTER[by];
-    if (!field) return;
+    if (!field || field === "document") return;
     change({ [field]: row.key });
     setNames((current) => ({ ...current, [field]: row.name ?? row.key ?? "" }));
     setBy("mes");

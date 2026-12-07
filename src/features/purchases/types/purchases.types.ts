@@ -14,6 +14,10 @@ export interface PurchaseFilters {
   supplier: string;
   /** The NIT of the order's or the document's supplier; only a table row sets it. */
   nit: string;
+  /** One warehouse by code; only a table row sets it. */
+  warehouse: string;
+  /** One purchase order, exactly («ODC-64102»); only a table row sets it. */
+  document: string;
 }
 
 export type PendingBy = "proveedor" | "nit" | "co" | "bodega" | "categoria" | "subcategoria" | "linea" | "fabricante" | "orden";
