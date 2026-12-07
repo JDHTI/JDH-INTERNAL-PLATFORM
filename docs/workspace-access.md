@@ -94,6 +94,7 @@ las que creó (`docs/cotizador.md`).
 | Costos · Acumulado de alzas | `acumulado-alzas`; las mismas vistas que Maestros > Productos de BI, `can_manage` lo responde `/commercial/price-increases` |
 | Ventas e inventarios · Inventarios (encendido por defecto en BI y Abastecimiento) | `inventarios`; solo lectura, sin `GET /permissions`: quien lo lee lo ve completo, y abre el buscador de proveedores (`docs/inventarios.md`) |
 | Ventas e inventarios · ODC pendientes y Compras ingresadas (encendidos por defecto en BI y Abastecimiento) | `odc-pendientes` y `compras-ingresadas`; solo lectura, sin `GET /permissions`; cada una abre también las opciones de Inventarios y el buscador de proveedores (`docs/compras.md`) |
+| Ventas e inventarios · Ventas y márgenes (encendido por defecto en BI y Abastecimiento) | `ventas-margenes`; solo lectura, sin `GET /permissions`; abre también las opciones de Inventarios y el buscador de proveedores (`docs/ventas-margenes.md`) |
 
 Si el API suma un módulo al catálogo (`app/modules/areas/domain/catalog.py`), se agrega su plantilla
 a `MODULE_TEMPLATES` y sus páginas bajo `[area]/`, cada una con `requireModule`. La lista completa de

@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowLeftRight,
   BadgeDollarSign,
+  BadgePercent,
   Banknote,
   BarChart3,
   Blocks,
@@ -604,6 +605,8 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   // What the purchase orders still owe, and what came in less what went back (2026-12-07); read only.
   { key: "odc-pendientes", name: "ODC pendientes", category: "Ventas e inventarios", icon: Hourglass, available: true, permission: "odc-pendientes" },
   { key: "compras-ingresadas", name: "Compras ingresadas", category: "Ventas e inventarios", icon: PackageCheck, available: true, permission: "compras-ingresadas" },
+  // The sale, its cost and the gross margin, by period and breakdown (2026-12-07); read only.
+  { key: "ventas-margenes", name: "Ventas y márgenes", category: "Ventas e inventarios", icon: BadgePercent, available: true, permission: "ventas-margenes" },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
