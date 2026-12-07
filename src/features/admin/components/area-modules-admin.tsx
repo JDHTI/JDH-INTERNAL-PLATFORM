@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CloudOff, Loader2, Lock, RotateCcw, Settings2 } from "lucide-react";
+import { Blocks, Check, CloudOff, Loader2, Lock, RotateCcw, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { areaKeys } from "@/features/areas/hooks/use-areas";
@@ -14,10 +14,13 @@ import TableSkeleton from "@/shared/components/table-skeleton";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
-import { Dropdown } from "@/shared/components/ui/dropdown";
+import { ScrollCue } from "@/shared/components/ui/scroll-cue";
+import { SearchInput } from "@/shared/components/ui/search-input";
+import { useScrollHints } from "@/shared/hooks/use-scroll-hints";
 import { Switch } from "@/shared/components/ui/switch";
+import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
+import { cn, foldText } from "@/shared/lib/utils";
 
 import { adminKeys, useModuleMatrix } from "../hooks/use-admin-data";
 import { resetAreaModule, setAreaModule } from "../services/admin.service";
@@ -41,6 +44,31 @@ const OFF: AreaModuleStateDto = { enabled: false, config: {}, is_default: true }
 
 const stateOf = (area: MatrixArea, key: string) => area.modules[key] ?? OFF;
 
+/** A locked module never leaves its own areas: elsewhere it is off and stays off. */
+const isLockedOut = (module: PlatformModuleDto, area: MatrixArea) =>
+  module.locked === true && !(module.area_slugs ?? []).includes(area.slug);
+
+type StateFilter = "all" | "on" | "off" | "changed";
+
+const STATE_FILTERS: { key: StateFilter; label: string }[] = [
+  { key: "all", label: "Todos" },
+  { key: "on", label: "Encendidos" },
+  { key: "off", label: "Apagados" },
+  { key: "changed", label: "Cambiados" },
+];
+
+const matchesState = (filter: StateFilter, state: AreaModuleStateDto) =>
+  filter === "all" ||
+  (filter === "on" && state.enabled) ||
+  (filter === "off" && !state.enabled) ||
+  (filter === "changed" && !state.is_default);
+
+/** The modules an area can have, and how many of them it has on. */
+function areaCount(area: MatrixArea, modules: PlatformModuleDto[]) {
+  const open = modules.filter((module) => !isLockedOut(module, area));
+  return { on: open.filter((module) => stateOf(area, module.key).enabled).length, total: open.length };
+}
+
 /** The stored masters list, or null for "every master". */
 const mastersOf = (config: AreaModuleConfig) => (config.masters && config.masters.length > 0 ? config.masters : null);
 
@@ -61,7 +89,10 @@ export default function AreaModulesAdmin() {
   const { data: user } = useSession();
   const canEdit = isPlatformAdmin(user?.role);
   const matrix = useModuleMatrix();
-  const [mobileSlug, setMobileSlug] = useState<string>();
+  const [selectedSlug, setSelectedSlug] = useState<string>();
+  // Kept across areas: «maestros», then area after area, compares one module everywhere.
+  const [moduleQuery, setModuleQuery] = useState("");
+  const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [turningOff, setTurningOff] = useState<Toggle | null>(null);
   const [configuring, setConfiguring] = useState<Toggle | null>(null);
@@ -133,7 +164,14 @@ export default function AreaModulesAdmin() {
   }
 
   const { modules, areas } = matrix.data;
-  const mobileArea = areas.find((area) => area.slug === mobileSlug) ?? areas[0];
+  if (areas.length === 0) {
+    return (
+      <StatePanel icon={Blocks} title="Todavía no hay áreas">
+        Crea un área en Áreas y equipos y aquí podrás elegir sus módulos.
+      </StatePanel>
+    );
+  }
+  const selectedArea = areas.find((area) => area.slug === selectedSlug) ?? areas[0];
 
   const cell = (area: MatrixArea, module: PlatformModuleDto) => {
     const state = stateOf(area, module.key);
@@ -167,61 +205,24 @@ export default function AreaModulesAdmin() {
         {!canEdit && " Solo un administrador puede cambiarlos."}
       </p>
 
-      {/* Phones: one area at a time. */}
-      <div className="space-y-3 md:hidden">
-        <Dropdown
-          aria-label="Área"
-          options={areas.map((area) => ({ value: area.slug, label: area.name }))}
-          value={mobileArea?.slug ?? ""}
-          onValueChange={setMobileSlug}
-          className="w-full"
+      {/* One area at a time: the area on the left, its modules on the right. A matrix of
+          every area by every module put dozens of switches on screen for one decision. */}
+      <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+        <AreaPicker
+          areas={areas}
+          modules={modules}
+          selectedSlug={selectedArea.slug}
+          onSelect={setSelectedSlug}
         />
-        {mobileArea && (
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
-            {modules.map((module) => (
-              <li key={module.key} className="flex items-start justify-between gap-4 px-3 py-3">
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{module.label}</span>
-                  <span className="block text-[13px] text-text-secondary">{module.description}</span>
-                </span>
-                {cell(mobileArea, module)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
-        <table className="w-full min-w-max text-left text-sm">
-          <caption className="sr-only">Módulos encendidos en cada área</caption>
-          <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
-            <tr>
-              <th scope="col" className="sticky left-0 z-10 w-72 border-r border-border bg-canvas-subtle px-3 py-2">
-                Módulo
-              </th>
-              {areas.map((area) => (
-                <th key={area.slug} scope="col" className="px-3 py-2 text-center normal-case tracking-normal text-[13px]">
-                  {area.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {modules.map((module) => (
-              <tr key={module.key}>
-                <th scope="row" className="sticky left-0 z-10 w-72 max-w-72 border-r border-border bg-surface px-3 py-2 font-normal">
-                  <span className="block font-medium">{module.label}</span>
-                  <span className="block whitespace-normal text-[13px] text-text-secondary">{module.description}</span>
-                </th>
-                {areas.map((area) => (
-                  <td key={area.slug} className="px-3 py-2 text-center align-middle">
-                    <div className="flex justify-center">{cell(area, module)}</div>
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <AreaModuleList
+          area={selectedArea}
+          modules={modules}
+          query={moduleQuery}
+          onQueryChange={setModuleQuery}
+          filter={stateFilter}
+          onFilterChange={setStateFilter}
+          renderCell={(module) => cell(selectedArea, module)}
+        />
       </div>
 
       <Dialog
@@ -291,6 +292,193 @@ export default function AreaModulesAdmin() {
   );
 }
 
+/** The areas, searchable, each with how many modules it has on. */
+function AreaPicker({
+  areas,
+  modules,
+  selectedSlug,
+  onSelect,
+}: {
+  areas: MatrixArea[];
+  modules: PlatformModuleDto[];
+  selectedSlug: string;
+  onSelect: (slug: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = foldText(query);
+  const shown = needle ? areas.filter((area) => foldText(area.name).includes(needle)) : areas;
+  // The list hides its scrollbar; the faded edge and chevron say there is more, as in Áreas y equipos.
+  const { attach, hints, style, scrollPage } = useScrollHints<HTMLUListElement>();
+
+  return (
+    // Sticky on wide screens: the areas stay beside a long module list as it scrolls.
+    <section aria-labelledby="module-areas-heading" className="rounded-lg border border-border bg-surface lg:sticky lg:top-4">
+      <div className="space-y-2 border-b border-border p-3">
+        <h2 id="module-areas-heading" className="text-sm font-semibold">
+          Áreas ({areas.length})
+        </h2>
+        <SearchInput
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Buscar área"
+          aria-label="Buscar área"
+        />
+      </div>
+      {shown.length === 0 ? (
+        <p className="px-3 py-4 text-sm text-text-secondary">Ningún área tiene «{query.trim()}» en el nombre.</p>
+      ) : (
+        // Scrolls on its own past about eight areas, so the module list stays beside it.
+        <div className="relative">
+        <ul ref={attach} style={style} className="max-h-72 overflow-y-auto overscroll-contain no-scrollbar lg:max-h-[30rem]">
+          {shown.map((area) => {
+            const { on, total } = areaCount(area, modules);
+            const isSelected = area.slug === selectedSlug;
+            return (
+              <li key={area.slug} className="border-t border-border first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => onSelect(area.slug)}
+                  aria-current={isSelected ? "true" : undefined}
+                  className={cn(
+                    "flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150",
+                    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    isSelected ? "bg-canvas-subtle" : "hover:bg-canvas-subtle"
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate", isSelected ? "font-semibold" : "font-medium")}>{area.name}</span>
+                    <span className="block text-xs text-text-secondary tabular-nums">
+                      {on} de {total} encendidos
+                    </span>
+                  </span>
+                  {isSelected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <ScrollCue hints={hints} onScroll={scrollPage} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The selected area's modules, one row each with its switch. The search and the
+ * state chips narrow the list; modules locked to other areas go last, apart,
+ * since nothing can be done with them here.
+ */
+function AreaModuleList({
+  area,
+  modules,
+  query,
+  onQueryChange,
+  filter,
+  onFilterChange,
+  renderCell,
+}: {
+  area: MatrixArea;
+  modules: PlatformModuleDto[];
+  query: string;
+  onQueryChange: (query: string) => void;
+  filter: StateFilter;
+  onFilterChange: (filter: StateFilter) => void;
+  renderCell: (module: PlatformModuleDto) => React.ReactNode;
+}) {
+  const needle = foldText(query);
+  const searched = needle
+    ? modules.filter((module) => foldText(`${module.label} ${module.description}`).includes(needle))
+    : modules;
+  const open = searched.filter((module) => !isLockedOut(module, area));
+  const locked = searched.filter((module) => isLockedOut(module, area));
+  const shown = open.filter((module) => matchesState(filter, stateOf(area, module.key)));
+  const showLocked = filter === "all" || filter === "off";
+  const { on, total } = areaCount(area, modules);
+  const isNarrowed = needle !== "" || filter !== "all";
+
+  const row = (module: PlatformModuleDto) => (
+    <li key={module.key} className="flex items-start justify-between gap-4 px-4 py-3">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{module.label}</span>
+        <span className="block text-[13px] text-text-secondary">{module.description}</span>
+      </span>
+      {renderCell(module)}
+    </li>
+  );
+
+  return (
+    <section aria-labelledby="module-list-heading" className="min-w-0 rounded-lg border border-border bg-surface">
+      <div className="space-y-3 border-b border-border p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="module-list-heading" className="text-base font-semibold">
+            {area.name}
+          </h2>
+          <p className="text-sm text-text-secondary tabular-nums">
+            {on} de {total} módulos encendidos
+          </p>
+        </div>
+        {/* The chips drop under the search when the row is too narrow for both. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Buscar módulo"
+            aria-label={`Buscar módulo en ${area.name}`}
+            wrapperClassName="min-w-0 flex-[1_1_14rem] xl:max-w-xs"
+          />
+          <div role="group" aria-label="Estado" className="flex flex-wrap gap-2">
+            {STATE_FILTERS.map(({ key, label }) => (
+              <ToggleChip
+                key={key}
+                active={filter === key}
+                onClick={() => onFilterChange(key)}
+                count={open.filter((module) => matchesState(key, stateOf(area, module.key))).length}
+              >
+                {label}
+              </ToggleChip>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {shown.length === 0 && !(showLocked && locked.length > 0) ? (
+        <div className="space-y-2 px-4 py-6 text-sm text-text-secondary">
+          <p>
+            {isNarrowed
+              ? `Ningún módulo de ${area.name} coincide con la búsqueda y el estado elegidos.`
+              : `${area.name} no tiene módulos disponibles.`}
+          </p>
+          {isNarrowed && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onQueryChange("");
+                onFilterChange("all");
+              }}
+            >
+              Quitar filtros
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          {shown.length > 0 && <ul className="divide-y divide-border">{shown.map(row)}</ul>}
+          {showLocked && locked.length > 0 && (
+            <div className={cn(shown.length > 0 && "border-t border-border")}>
+              <h3 className="px-4 pt-3 text-[13px] font-medium text-text-secondary">
+                Bloqueados para {area.name} ({locked.length})
+              </h3>
+              <ul className="divide-y divide-border">{locked.map(row)}</ul>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 const cellLink = cn(
   "inline-flex min-h-6 items-center gap-1 rounded-sm text-[13px] text-text-secondary underline-offset-2 hover:text-text-primary hover:underline",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
@@ -314,11 +502,10 @@ function ModuleCell({
   const { area, module, state } = toggle;
   const masters = mastersOf(state.config);
   const scope = masters ? `${masters.length} ${masters.length === 1 ? "maestro" : "maestros"}` : "Todos los maestros";
-  // A locked module never leaves its own areas: elsewhere it is off and stays off.
-  const lockedOut = module.locked === true && !(module.area_slugs ?? []).includes(area.slug);
+  const lockedOut = isLockedOut(module, area);
 
   return (
-    <span className="flex flex-col items-end gap-1.5 md:items-center">
+    <span className="flex shrink-0 flex-col items-end gap-1.5">
       {lockedOut ? (
         <Badge tone="neutral" title={`Bloqueado: solo se activa en ${(module.area_slugs ?? []).join(", ")}`}>
           <Lock aria-hidden="true" /> Bloqueado
