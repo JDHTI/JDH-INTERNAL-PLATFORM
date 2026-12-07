@@ -452,9 +452,10 @@ puede despachar y quitar de una vez lo que no se va a vender.
 - **De dónde sale el dato:** la misma cifra que muestra la fila, así filtro y fila coinciden.
   - Cotización: `stock_on_hand` y `stock_available` de cada línea.
   - Actualización de listas: `GET /stock` (`useStockTotals`). Sin conteo mientras carga.
-- **«Quitar seleccionadas (N)»** en la fila de la selección de la asignación masiva, solo donde la
-  cotización es editable. Pide confirmación y manda `POST /{id}/lines/remove` con `{version, skus}`
-  (hasta 10.000).
+- **«Quitar seleccionadas (N)»** al lado de «Agregar productos» (`remove-selected.tsx`), solo donde la
+  cotización es editable y solo mientras hay referencias seleccionadas. Daniel lo sacó de la
+  asignación masiva el 2026-12-07 porque ahí era difícil de encontrar. Pide confirmación y manda
+  `POST /{id}/lines/remove` con `{version, skus}` (hasta 10.000).
   - Quita cualquier referencia: histórico, de la lista, agregada, inactiva o local. Con «Filtradas
     (N)» se pueden quitar todas las del filtro.
   - La respuesta es la cotización completa y reemplaza la caché. La selección se limpia.
