@@ -1,4 +1,5 @@
 import { Logo } from "@/intranet/components/common/logo"
+import { PipolLogo } from "@/intranet/components/common/pipol-logo"
 import { footerConfig } from "@/intranet/config/footer.config"
 import { siteConfig } from "@/intranet/config/site"
 
@@ -17,7 +18,24 @@ export function AppFooter() {
     <footer className="bg-[var(--color-ink)] text-[var(--color-on-ink)] dark:border-t dark:border-[var(--color-paper-border)] dark:bg-[var(--color-paper)] dark:text-[var(--color-on-paper)]">
       <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-12 px-6 pt-16 pb-8 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="space-y-3">
-          <Logo variant="text" tone="auto-inverse" height={28} />
+          {/* «PIPOL × Juan D. Hoyos»: el nombre de la intranet firmado por la
+              compañía, para que se lea como un producto interno de JDH. Una
+              sola etiqueta para lectores de pantalla; las dos marcas y la ×
+              son decorativas dentro de ella. */}
+          <p
+            role="img"
+            aria-label="PIPOL por Juan D. Hoyos Distribuciones"
+            className="flex items-center gap-3"
+          >
+            <PipolLogo tone="auto-inverse" height={30} alt="" />
+            <span
+              aria-hidden
+              className="text-lg text-[var(--color-on-ink-muted)] dark:text-[var(--color-on-paper-muted)]"
+            >
+              ×
+            </span>
+            <Logo variant="text" tone="auto-inverse" height={24} alt="" />
+          </p>
           <p className="max-w-[40ch] text-sm text-[var(--color-on-ink-muted)] dark:text-[var(--color-on-paper-muted)]">
             {siteConfig.description}
           </p>
@@ -59,7 +77,9 @@ export function AppFooter() {
         <p>
           © {year} {siteConfig.companyLegal}. Todos los derechos reservados.
         </p>
-        <p className="font-mono">Intranet {siteConfig.version}</p>
+        <p className="font-mono">
+          {siteConfig.name} {siteConfig.version}
+        </p>
       </div>
     </footer>
   )

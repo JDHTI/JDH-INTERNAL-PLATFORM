@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 
-import { Logo } from "@/intranet/components/common/logo"
+import { PipolLogo } from "@/intranet/components/common/pipol-logo"
 import { ThemeSwitcher } from "@/intranet/components/common/theme-switcher"
 import { notificacionesModule } from "@/intranet/modules/notificaciones/notificaciones.module"
 
@@ -23,17 +23,16 @@ import { UserMenu } from "./user-menu"
  * No hamburger/drawer here — the mega menu is the *only* navigation surface
  * below `md` (it already lists every registered module, so nothing is lost).
  *
- * The mark is `full` at every breakpoint (same asset, same size, no
- * responsive swap) — `height={48}` is close to the ceiling the 68px bar
- * allows (a few px of breathing room above/below so it doesn't touch the
- * bottom border), same on mobile and desktop.
+ * The mark is PIPOL, the intranet's name (2026-12-09), not the JDH logo: the
+ * company signs in the footer («PIPOL × Juan D. Hoyos»). White version on the
+ * ink bar, 34px tall (~83px wide), same on mobile and desktop.
  */
 export function AppHeader() {
   return (
     <header className="relative border-b border-[var(--color-ink-border)] bg-[var(--color-ink)] text-[var(--color-on-ink)]">
       <div className="mx-auto flex h-[68px] w-full max-w-[var(--container-wide)] items-center gap-4 px-6">
-        <Link href="/" aria-label="Inicio" className="flex shrink-0 items-center">
-          <Logo variant="full" tone="white" height={48} priority />
+        <Link href="/" aria-label="PIPOL, inicio" className="flex shrink-0 items-center">
+          <PipolLogo tone="white" height={34} />
         </Link>
 
         <div className="hidden flex-1 justify-center md:flex">

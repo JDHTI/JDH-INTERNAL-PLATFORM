@@ -14,8 +14,8 @@ import { HomeDate } from "./home-date"
  * `FadeIn` reemplaza la animación de entrada que daba `SectionHeader` (vía
  * `Stagger`/`StaggerItem`) para no perderla al dejar de usarlo.
  *
- * La frase motivacional ya no vive aquí dentro: es su propia tarjeta
- * (`NotaMotivacional`), a la derecha de este bloque dentro del hero.
+ * La frase motivacional ya no vive aquí dentro: va en el pie del hero, a la
+ * derecha de este bloque (`NotaMotivacional`).
  */
 export function HomeGreeting({
   nombreUsuario,

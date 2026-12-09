@@ -1,22 +1,17 @@
-import { Quote } from "lucide-react"
-
 import type { FraseMotivacional } from "../types"
 
 /**
- * La frase motivacional del pool (`getFraseMotivacional`), flotando sobre la
- * foto del hero, abajo a la derecha (`HomeHero`).
+ * La frase motivacional del pool (`getFraseMotivacional`), abajo a la derecha
+ * del hero (`HomeHero`), frente al saludo.
  *
- * Tarjeta de papel (blanca en los dos temas, tokens `paper` fijos) sobre la
- * foto oscura: es lo único claro del hero, así que es lo primero que se lee
- * después del saludo, sin depender de cómo caiga el degradado. Antes era una
- * nota gris en cursiva de 14px al lado del saludo y pasaba de largo; ahora va
- * en 18px, peso medio, tinta sobre blanco (16:1).
- *
- * `--shadow-lg`: la sombra marca que la tarjeta está por encima de la foto,
- * no pegada a ella. Es el único elemento elevado del hero.
+ * Solo texto: las comillas tipográficas dicen que es una cita, así que no
+ * lleva ícono ni tarjeta (la versión con tarjeta blanca e ícono de comillas
+ * pesaba más que el saludo). La destacan el tamaño (hasta 20px), el blanco
+ * pleno sobre el degradado ink del pie del hero (≥ 7:1) y que es lo único
+ * alineado a la derecha.
  *
  * Se omite por completo si no hay frase (CMS sin sembrar o caído), igual que
- * el resto de bloques de la home: el saludo queda solo sobre la foto.
+ * el resto de bloques de la home: el saludo queda solo en el pie del hero.
  */
 export function NotaMotivacional({
   frase,
@@ -26,10 +21,9 @@ export function NotaMotivacional({
   if (!frase) return null
 
   return (
-    <figure className="flex w-full shrink-0 items-start gap-3 rounded-[var(--jdh-radius-md)] bg-[var(--color-paper)] p-5 text-[var(--color-on-paper)] shadow-[var(--shadow-lg)] sm:max-w-sm">
-      <Quote aria-hidden className="mt-0.5 size-6 shrink-0" />
-      <blockquote className="text-base leading-snug font-medium text-balance sm:text-lg">
-        {frase.texto}
+    <figure className="max-w-sm lg:text-right">
+      <blockquote className="text-lg leading-snug font-medium text-balance text-[var(--color-on-ink)] sm:text-xl">
+        “{frase.texto}”
       </blockquote>
     </figure>
   )

@@ -85,7 +85,7 @@ export function HomeView({
           las dos manchas, sin dejar un vacío que empuje el comunicado fuera
           de la primera pantalla. Es la única pieza de la página con espacio
           "de más" a propósito: para subir o bajar el comunicado, este `pb-*`
-          y el `300px` del alto de `HomeHero` (que desde `lg:` se deriva del
+          y el `340px` del alto de `HomeHero` (que desde `lg:` se deriva del
           viewport) son los números a tocar.
 
           Va como padding de un envoltorio, no como `mb-*` del hero: los
@@ -103,12 +103,28 @@ export function HomeView({
 
       <ComunicadoDestacado noticia={comunicadoDestacado} />
 
-      <HomeSlider
-        noticias={noticias}
-        cumpleanos={cumpleanos}
-        mes={mes}
-        dias={dias}
-      />
+      {/* El titular de la intranet abre el bloque del video, las noticias y
+          los cumpleaños: es lo que ese bloque resume. Vivía sobre la foto del
+          hero hasta 2026-12-09. */}
+      <section aria-labelledby="home-titular" className="space-y-4">
+        <div className="space-y-1">
+          <h2
+            id="home-titular"
+            className="text-2xl font-bold tracking-tight text-balance sm:text-3xl"
+          >
+            Todo lo que pasa en JDH, en un solo lugar
+          </h2>
+          <p className="text-sm text-[var(--color-text-secondary)] sm:text-base">
+            Noticias, comunicados y el directorio de la compañía.
+          </p>
+        </div>
+        <HomeSlider
+          noticias={noticias}
+          cumpleanos={cumpleanos}
+          mes={mes}
+          dias={dias}
+        />
+      </section>
 
       {/* Contenido semanal (2 de 3 columnas) + próximos eventos (1 de 3).
           `items-start` a propósito: sin comunicado/cumpleaños compartiendo
