@@ -1,6 +1,6 @@
 import { NuevosIngresos } from "@/intranet/modules/directorio"
 import type { Empleado, EmpleadoDetalle } from "@/intranet/modules/directorio"
-import { ComunicadoDestacado } from "@/intranet/modules/noticias"
+import { ComunicadoDestacado, ComunicadosRecientes } from "@/intranet/modules/noticias"
 import type { Noticia } from "@/intranet/modules/noticias"
 
 import type {
@@ -9,6 +9,7 @@ import type {
   Quinquenio,
 } from "../types"
 import { hoy as hoyEnColombia } from "../inicio.config"
+import { AccesosRapidos } from "./accesos-rapidos"
 import { ContenidoSemanal } from "./contenido-semanal"
 import { HomeHero } from "./home-hero"
 import { HomeSlider } from "./home-slider"
@@ -26,6 +27,8 @@ interface HomeViewProps {
   noticias: Noticia[]
   nuevosIngresos: EmpleadoDetalle[]
   quinquenios: Quinquenio[]
+  /** Últimos comunicados, para «Comunicados recientes» en la columna derecha. */
+  comunicados: Noticia[]
 }
 
 /**
@@ -69,6 +72,7 @@ export function HomeView({
   noticias,
   nuevosIngresos,
   quinquenios,
+  comunicados,
 }: HomeViewProps) {
   // Fecha de Colombia del mismo instante que el saludo (`nowIso`).
   const hoy = hoyEnColombia(new Date(nowIso))
@@ -142,10 +146,15 @@ export function HomeView({
           derecha sigue en su tercio gracias a `lg:col-start-3`. */}
       <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-x-4">
         <div className="empty:hidden lg:col-span-2">
-          <ContenidoSemanal contenido={contenidoSemanal} />
+          <ContenidoSemanal contenido={contenidoSemanal} variante="resumen" />
         </div>
+        {/* Columna derecha: quinquenios, comunicados recientes y accesos
+            rápidos. Antes solo tenía quinquenios y quedaba un hueco de más de
+            1.000px mientras la izquierda seguía. */}
         <div className="flex flex-col gap-6 lg:col-start-3">
           <QuinqueniosCarousel quinquenios={quinquenios} />
+          <ComunicadosRecientes comunicados={comunicados} />
+          <AccesosRapidos />
         </div>
       </div>
 

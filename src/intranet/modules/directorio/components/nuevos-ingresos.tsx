@@ -32,11 +32,14 @@ import type { EmpleadoDetalle } from "../types"
  * `NoticiasCarousel` — con `loop`, ninguno de los dos botones queda
  * deshabilitado nunca (siempre hay a dónde seguir).
  *
- * Cada tarjeta es una `JdhCard` enlazada al perfil del directorio, sin media:
- * la foto va como avatar circular de 96px (la versión grande cuando existe,
- * `photoUrlGrande`), no como imagen full-bleed — es un retrato de persona, no
- * una portada editorial, y recortarlo a un rectángulo se ve mal cuando la
- * mayoría son fotos de perfil de Outlook.
+ * Cada tarjeta es una `JdhCard` enlazada al perfil del directorio, horizontal
+ * y compacta (2026-12-09): avatar de 48px a la izquierda y, al lado, el
+ * nombre, el cargo y la sede (lo que dice quién llegó y a dónde), con la
+ * fecha de ingreso como dato secundario. Antes eran tarjetas altas con un
+ * avatar de 96px que, sin foto en Microsoft 365 (la mayoría de los nuevos),
+ * era un círculo gris oscuro con iniciales y hacía ver la sección vacía.
+ * Ahora, sin foto, las iniciales van sobre un tinte suave que cambia con la
+ * inicial (`InitialsAvatar tone="tint"`).
  *
  * No renderiza nada si no hay ingresos con fecha conocida (directorio recién
  * sembrado, o el backend caído — `queries.ts` degrada a lista vacía).
@@ -89,32 +92,33 @@ export function NuevosIngresos({
             >
               <JdhCard
                 href={empleadoHref(empleado.id)}
-                size="md"
+                size="sm"
                 className="h-full focus-within:ring-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <JdhCard.Body className="items-center text-center">
+                <JdhCard.Body className="flex-row items-center gap-4">
                   <InitialsAvatar
                     name={empleado.nombre}
-                    src={empleado.photoUrlGrande ?? empleado.photoUrl ?? undefined}
-                    size="xl"
+                    src={empleado.photoUrl ?? undefined}
+                    size="lg"
+                    tone="tint"
+                    className="shrink-0"
                   />
-                  <JdhCard.Title className="mt-2">
-                    {empleado.nombre}
-                  </JdhCard.Title>
-                  <JdhCard.Description>{empleado.cargo}</JdhCard.Description>
-                  <JdhCard.Meta>
-                    {[empleado.area, empleado.sede].filter(Boolean).join(" · ")}
-                  </JdhCard.Meta>
-                  {/* `w-full` porque el body centra sus hijos (`items-center`):
-                      sin esto el divisor de `separated` mediría lo que mide el
-                      texto, no el ancho de la tarjeta. */}
-                  {empleado.fechaIngreso ? (
-                    <JdhCard.Footer separated className="w-full justify-center">
-                      <JdhCard.Meta>
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block truncate text-base font-semibold">
+                      {empleado.nombre}
+                    </span>
+                    <span className="block truncate text-sm font-medium">
+                      {empleado.cargo}
+                    </span>
+                    <span className="block truncate text-sm text-[var(--color-text-secondary)]">
+                      {[empleado.sede, empleado.area].filter(Boolean).join(" · ")}
+                    </span>
+                    {empleado.fechaIngreso ? (
+                      <span className="block truncate text-xs text-muted-foreground">
                         Ingresó el {formatFechaIngreso(empleado.fechaIngreso)}
-                      </JdhCard.Meta>
-                    </JdhCard.Footer>
-                  ) : null}
+                      </span>
+                    ) : null}
+                  </span>
                 </JdhCard.Body>
               </JdhCard>
             </CarouselItem>

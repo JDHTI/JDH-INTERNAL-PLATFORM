@@ -114,6 +114,17 @@ export async function getUltimasNoticias(limit = 6): Promise<Noticia[]> {
 }
 
 /**
+ * Los últimos `limit` COMUNICADOS por fecha de publicación, para la lista
+ * «Comunicados recientes» de la columna derecha de la home.
+ */
+export async function getUltimosComunicados(limit = 3): Promise<Noticia[]> {
+  return safe("getUltimosComunicados", [], async () => {
+    const res = await findUltimasPorTipo("comunicado", limit)
+    return res.data.map(mapNoticia)
+  })
+}
+
+/**
  * Comunicado a destacar en la home. PROVISIONAL: hoy toma uno al azar de los
  * más recientes (mismo criterio "pool reciente + muestreo" de
  * `getNoticiasDestacadas`), porque todavía no hay forma de marcar cuál

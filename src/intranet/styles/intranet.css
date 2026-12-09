@@ -82,6 +82,32 @@
   --z-popover: 1400;
   --z-toast: 1500;
 
+  /* Grises de texto secundario (2026-12-09). El neutral-500 (#919189) del
+     manual servía de texto terciario y se leía mal: 3.17:1 sobre blanco (no
+     llega a AA) y apagado sobre negro. Solo la intranet los usa, para texto;
+     neutral-500 sigue para bordes e íconos.
+     - 600 (#5c5c56), en claro: 6.73:1 sobre blanco, 6.01:1 sobre neutral-100.
+     - 400 (#b0b0ab), en oscuro: 7.75:1 sobre neutral-900, 5.74:1 sobre
+       neutral-700. */
+  --neutral-400: #b0b0ab;
+  --neutral-600: #5c5c56;
+
+  /* Tintes de avatar sin foto (`InitialsAvatar tone="tint"`): cinco tonos
+     apagados, el primero el azul de PIPOL, elegidos por la inicial para que
+     una fila de personas sin foto no sea una fila de círculos grises iguales.
+     Solo fondo de avatar + su inicial; no son colores de interfaz.
+     Contraste inicial/fondo en claro: 6.19, 5.87, 5.24, 5.75, 6.19:1. */
+  --avatar-tint-1-bg: #e3eaf3;
+  --avatar-tint-1-fg: #28568c;
+  --avatar-tint-2-bg: #e3ece4;
+  --avatar-tint-2-fg: #3d6047;
+  --avatar-tint-3-bg: #f1e9dc;
+  --avatar-tint-3-fg: #7a5a2c;
+  --avatar-tint-4-bg: #f3e3df;
+  --avatar-tint-4-fg: #8a4334;
+  --avatar-tint-5-bg: #ebe3ee;
+  --avatar-tint-5-fg: #614a6d;
+
   --color-bg: var(--neutral-0);
   --color-bg-subtle: var(--neutral-100);
   --color-surface: var(--neutral-0);
@@ -92,7 +118,7 @@
 
   --color-text: var(--neutral-900);
   --color-text-secondary: var(--neutral-700);
-  --color-text-tertiary: var(--neutral-500);
+  --color-text-tertiary: var(--neutral-600);
   --color-text-disabled: var(--neutral-300);
 
   /* Ink chrome: fixed, does not change with the theme */
@@ -112,7 +138,9 @@
   --color-paper: var(--neutral-0);
   --color-paper-hover: var(--neutral-100);
   --color-on-paper: var(--neutral-900);
-  --color-on-paper-muted: var(--neutral-500);
+  /* neutral-600: el footer en tema oscuro es papel, y con neutral-500 sus
+     fechas y sedes quedaban en 3.17:1. */
+  --color-on-paper-muted: var(--neutral-600);
   --color-on-paper-disabled: var(--neutral-300);
   --color-paper-border: var(--neutral-200);
 
@@ -196,8 +224,19 @@
   --color-border-strong: var(--overlay-on-dark-08);
   --color-text: var(--neutral-0);
   --color-text-secondary: var(--neutral-300);
-  --color-text-tertiary: var(--neutral-500);
+  --color-text-tertiary: var(--neutral-400);
   --color-text-disabled: var(--neutral-700);
+  /* Tintes de avatar en oscuro. Contraste: 7.79, 8.23, 7.81, 7.72, 7.98:1. */
+  --avatar-tint-1-bg: #23344a;
+  --avatar-tint-1-fg: #b9cde6;
+  --avatar-tint-2-bg: #26362b;
+  --avatar-tint-2-fg: #bcd6c2;
+  --avatar-tint-3-bg: #3d3324;
+  --avatar-tint-3-fg: #e0cba6;
+  --avatar-tint-4-bg: #42292a;
+  --avatar-tint-4-fg: #e6bcb3;
+  --avatar-tint-5-bg: #352b3a;
+  --avatar-tint-5-fg: #d3c1dc;
   --color-focus: var(--neutral-0);
   --color-selection: var(--overlay-on-dark-08);
   --color-ink-border: var(--overlay-on-dark-16);

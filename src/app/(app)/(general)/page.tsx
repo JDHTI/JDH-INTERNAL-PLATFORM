@@ -21,13 +21,14 @@ import {
 import {
   getComunicadoDestacado,
   getUltimasNoticias,
+  getUltimosComunicados,
 } from "@/intranet/modules/noticias/server/queries"
 
 /**
  * Home de la intranet (`/`). Ruta delgada: resuelve sesión + datos y delega el
  * render en `HomeView`.
  *
- * Las ocho consultas van en un solo `Promise.all` porque son independientes
+ * Las consultas van en un solo `Promise.all` porque son independientes
  * entre sí y pegan a backends distintos (Strapi para noticias/contenido
  * semanal/frase motivacional/quinquenios, el API de la plataforma para el
  * directorio) — en serie la home tardaría la suma de las ocho. Cada query ya
@@ -49,6 +50,7 @@ export default async function HomePage() {
     noticias,
     nuevosIngresos,
     quinquenios,
+    comunicados,
   ] = await Promise.all([
     getComunicadoDestacado(),
     getContenidoSemanal(),
@@ -57,6 +59,7 @@ export default async function HomePage() {
     getUltimasNoticias(NOTICIAS_LIMIT),
     getNuevosIngresos(NUEVOS_INGRESOS_LIMIT),
     getQuinquenios(QUINQUENIOS_LIMIT),
+    getUltimosComunicados(3),
   ])
 
   return (
@@ -70,6 +73,7 @@ export default async function HomePage() {
       noticias={noticias}
       nuevosIngresos={nuevosIngresos}
       quinquenios={quinquenios}
+      comunicados={comunicados}
     />
   )
 }

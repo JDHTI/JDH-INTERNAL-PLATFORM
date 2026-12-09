@@ -15,6 +15,7 @@ export { NoticiaDetail } from "./components/noticia-detail"
 export { NoticiasDestacadas } from "./components/noticias-destacadas"
 export { NoticiasDestacadasScroll } from "./components/noticias-destacadas-scroll"
 export { ComunicadoDestacado } from "./components/comunicado-destacado"
+export { ComunicadosRecientes } from "./components/comunicados-recientes"
 export { NoticiasMiniSlider } from "./components/noticias-mini-slider"
 export type {
   Noticia,

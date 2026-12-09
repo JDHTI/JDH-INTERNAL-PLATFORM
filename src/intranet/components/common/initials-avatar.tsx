@@ -18,13 +18,24 @@ function initialsFrom(name: string): string {
   return (first + last).toUpperCase()
 }
 
+/** 1–5, stable per initials: the same person always gets the same tint. */
+function tintFor(initials: string): number {
+  let sum = 0
+  for (const char of initials) sum += char.charCodeAt(0)
+  return (sum % 5) + 1
+}
+
 export interface InitialsAvatarProps {
   name: string
   size?: keyof typeof sizeClasses
   /** Optional photo; falls back to initials while loading or if absent. */
   src?: string
-  /** `muted` = subtle surface (lists); `ink` = black chrome (header/profile). */
-  tone?: "muted" | "ink"
+  /**
+   * `muted` = subtle surface (lists); `ink` = black chrome (header/profile);
+   * `tint` = one of five soft tints picked from the initials, so a row of
+   * people without a photo is not a row of identical grey circles.
+   */
+  tone?: "muted" | "ink" | "tint"
   /** Hoy cumple años: envuelve el avatar en `BirthdayFrame` (aro + globos). */
   birthday?: boolean
   /** Superficie sobre la que va el avatar, para el color del marco: `ink` en el header. */
@@ -46,18 +57,28 @@ export function InitialsAvatar({
   surface = "surface",
   className,
 }: InitialsAvatarProps) {
+  const initials = initialsFrom(name)
+  const tint = tone === "tint" ? tintFor(initials) : null
+
   const avatar = (
     <Avatar className={cn(sizeClasses[size], className)}>
       {src ? <AvatarImage src={src} alt={name} /> : null}
       <AvatarFallback
         className={cn(
           "font-medium",
-          tone === "ink"
-            ? "bg-primary text-primary-foreground"
-            : "bg-muted text-muted-foreground"
+          tone === "ink" && "bg-primary text-primary-foreground",
+          tone === "muted" && "bg-muted text-muted-foreground"
         )}
+        style={
+          tint
+            ? {
+                backgroundColor: `var(--avatar-tint-${tint}-bg)`,
+                color: `var(--avatar-tint-${tint}-fg)`,
+              }
+            : undefined
+        }
       >
-        {initialsFrom(name)}
+        {initials}
       </AvatarFallback>
     </Avatar>
   )

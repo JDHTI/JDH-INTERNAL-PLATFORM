@@ -1,3 +1,7 @@
+import type { Route } from "next"
+import Link from "next/link"
+
+import { jdhButtonVariants } from "@/intranet/components/common/jdh-button"
 import { ArticleBody } from "@/intranet/components/content/article-body"
 
 import type { ContenidoSemanal as ContenidoSemanalData } from "../types"
@@ -20,10 +24,12 @@ import type { ContenidoSemanal as ContenidoSemanalData } from "../types"
  * bloque, para que el espaciado entre secciones sea consistente aunque una
  * sección traiga una lista y otra solo párrafos.
  *
- * Orden: primero el texto (título y secciones) y después la imagen
- * (2026-12-09). Este bloque viene justo debajo del video y la noticia, dos
- * casillas de imagen; abrir con otra imagen hacía que al bajar se vieran tres
- * imágenes seguidas antes de llegar a algo que leer.
+ * En la home va en `variante="resumen"` (2026-12-09): título, la primera
+ * sección y «Leer el texto completo», que lleva a `/contenido-semanal`. El
+ * texto completo (todas las secciones y la imagen) ocupaba más de media
+ * pantalla y dejaba un hueco de ~1.000px bajo la columna derecha; el día del
+ * lanzamiento se lee, pero al tercer día era un muro que había que pasar para
+ * llegar al resto. En `completo`, primero el texto y después la imagen.
  *
  * `<img>` plano (no `next/image`): `next.config.ts` no declara
  * `images.remotePatterns`, mismo criterio que `OverlayCard`/`JdhCard.Media`
@@ -34,10 +40,21 @@ import type { ContenidoSemanal as ContenidoSemanalData } from "../types"
  */
 export function ContenidoSemanal({
   contenido,
+  variante = "completo",
 }: {
   contenido: ContenidoSemanalData | null
+  /**
+   * `resumen` (la home): título y la primera sección, con un enlace al texto
+   * completo. `completo` (`/contenido-semanal`): todas las secciones y la
+   * imagen.
+   */
+  variante?: "resumen" | "completo"
 }) {
   if (!contenido) return null
+
+  const resumen = variante === "resumen"
+  const Titulo = resumen ? "h2" : "h1"
+  const secciones = resumen ? contenido.secciones.slice(0, 1) : contenido.secciones
 
   return (
     <section className="space-y-6">
@@ -47,18 +64,27 @@ export function ContenidoSemanal({
             {contenido.eyebrow}
           </p>
         ) : null}
-        <h2 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+        <Titulo className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">
           {contenido.title}
-        </h2>
+        </Titulo>
       </div>
 
       <div className="space-y-6">
-        {contenido.secciones.map((bloques, index) => (
+        {secciones.map((bloques, index) => (
           <ArticleBody key={index} blocks={bloques} size="compact" />
         ))}
       </div>
 
-      {contenido.image ? (
+      {resumen ? (
+        contenido.secciones.length > 1 || contenido.image ? (
+          <Link
+            href={"/contenido-semanal" as Route}
+            className={jdhButtonVariants({ variant: "secondary" })}
+          >
+            Leer el texto completo
+          </Link>
+        ) : null
+      ) : contenido.image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={contenido.image}
