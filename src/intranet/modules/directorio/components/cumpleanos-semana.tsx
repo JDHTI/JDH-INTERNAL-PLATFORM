@@ -77,7 +77,7 @@ export function CumpleanosSemana({
       )}
     >
       <div className="flex items-center justify-between gap-3 px-2">
-        <h2 id="cumpleanos-semana" className="text-sm font-bold">
+        <h2 id="cumpleanos-semana" className="text-base font-bold">
           Cumpleaños
         </h2>
         <div className="flex items-center gap-3">
@@ -111,7 +111,8 @@ export function CumpleanosSemana({
       </div>
 
       {visibles.length > 0 ? (
-        <ul aria-live="polite" className="mt-3 space-y-2">
+        // Centradas en el alto que sobra bajo el encabezado, no pegadas arriba.
+        <ul aria-live="polite" className="mt-3 flex flex-1 flex-col justify-center gap-2">
           {visibles.map(({ iso, empleados }) => (
             <li key={iso}>
               <CumpleanosDiaItem
