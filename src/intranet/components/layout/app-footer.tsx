@@ -1,5 +1,3 @@
-import { Logo } from "@/intranet/components/common/logo"
-import { PipolLogo } from "@/intranet/components/common/pipol-logo"
 import { footerConfig } from "@/intranet/config/footer.config"
 import { siteConfig } from "@/intranet/config/site"
 
@@ -18,24 +16,29 @@ export function AppFooter() {
     <footer className="bg-[var(--color-ink)] text-[var(--color-on-ink)] dark:border-t dark:border-[var(--color-paper-border)] dark:bg-[var(--color-paper)] dark:text-[var(--color-on-paper)]">
       <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-12 px-6 pt-16 pb-8 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="space-y-3">
-          {/* «PIPOL × Juan D. Hoyos»: el nombre de la intranet firmado por la
-              compañía, para que se lea como un producto interno de JDH. Una
-              sola etiqueta para lectores de pantalla; las dos marcas y la ×
-              son decorativas dentro de ella. */}
-          <p
-            role="img"
-            aria-label="PIPOL por Juan D. Hoyos Distribuciones"
-            className="flex items-center gap-3"
-          >
-            <PipolLogo tone="auto-inverse" height={30} alt="" />
-            <span
-              aria-hidden
-              className="text-lg text-[var(--color-on-ink-muted)] dark:text-[var(--color-on-paper-muted)]"
-            >
-              ×
-            </span>
-            <Logo variant="text" tone="auto-inverse" height={24} alt="" />
-          </p>
+          {/* El lockup de diseño «pipol | JDH» (`public/logos/pipol-jdh-
+              footer*.svg`, 2026-12-09): el nombre de la intranet firmado por
+              la compañía, para que se lea como un producto interno de JDH.
+              Reemplaza al «PIPOL × Juan D. Hoyos» armado con dos logos. Como
+              el footer se invierte con el tema, va la versión blanca sobre
+              ink (tema claro) y la original sobre papel (oscuro); la blanca
+              es la misma pieza con el ink cambiado por blanco. 3,33:1. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logos/pipol-jdh-footer-white.svg"
+            alt="PIPOL, de Juan D. Hoyos Distribuciones"
+            width={147}
+            height={44}
+            className="dark:hidden"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logos/pipol-jdh-footer.svg"
+            alt="PIPOL, de Juan D. Hoyos Distribuciones"
+            width={147}
+            height={44}
+            className="hidden dark:block"
+          />
           <p className="max-w-[40ch] text-sm text-[var(--color-on-ink-muted)] dark:text-[var(--color-on-paper-muted)]">
             {siteConfig.description}
           </p>
