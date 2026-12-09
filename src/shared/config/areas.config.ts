@@ -484,9 +484,10 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     permission: "listas-principales",
   },
   {
-    // On by default in BI, not locked: the factors and branch rules the quoter costs with.
+    // On by default in BI, not locked: the factors and branch rules the quoter costs with. Named
+    // «Ajuste de criterios» since 2026-12-09, as it will hold more rules; key and route stay.
     key: COST_SETTINGS_SEGMENT,
-    name: "Ajuste de costos",
+    name: "Ajuste de criterios",
     category: "Solicitudes y costos",
     icon: SlidersHorizontal,
     available: true,
@@ -579,6 +580,8 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     available: true,
     permission: "acumulado-alzas",
   },
+  // Abastecimiento's own criteria for Costos (2026-12-09): the entries' novelty threshold, for now.
+  { key: "configuracion-costos", name: "Ajuste de criterios", category: "Costos", icon: SlidersHorizontal, available: true, permission: "configuracion-costos" },
   // The fulfilled orders' lines with something undispatched, each with its reason.
   { key: "pendientes-pedidos", name: "Pendientes de pedidos", category: "Nivel de servicio", icon: ClipboardList, available: true, permission: "pendientes-pedidos" },
   { key: "nivel-servicio", name: "Nivel de servicio", category: "Nivel de servicio", icon: Gauge, available: true, permission: "nivel-servicio" },

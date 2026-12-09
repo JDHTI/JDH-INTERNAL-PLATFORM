@@ -86,7 +86,7 @@ export function downloadRequestFile(id: string, fallbackName: string): Promise<v
  */
 export async function generateNotice(
   selection: NoticeSelection
-): Promise<{ blob: Blob; filename: string | null; rows: number; pending: number; novelties: number }> {
+): Promise<{ blob: Blob; filename: string | null; rows: number; pending: number; novelties: number; increment: string | null }> {
   const { blob, filename, headers } = await apiBlob(`${REQUESTS}/notice`, undefined, { body: selection });
   return {
     blob,
@@ -94,6 +94,8 @@ export async function generateNotice(
     rows: Number(headers.get("X-Notice-Rows") ?? 0),
     pending: Number(headers.get("X-Notice-Pending") ?? 0),
     novelties: Number(headers.get("X-Notice-Novelties") ?? 0),
+    // The increment the prices took, only when it was asked for.
+    increment: headers.get("X-Notice-Increment"),
   };
 }
 

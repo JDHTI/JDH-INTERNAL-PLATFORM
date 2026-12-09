@@ -1,7 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, CloudOff, FileX2, RefreshCw, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CloudOff, FileDown, FileSpreadsheet, FileX2, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { toast } from "sonner";
+
+import CostIncrementCheck from "@/features/costs/components/cost-increment-check";
+import { incrementNote } from "@/features/costs/lib/format";
 
 import FilterPanel from "@/shared/components/filter-panel";
 import Pager from "@/shared/components/pager";
@@ -18,14 +22,28 @@ import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
-import { usePriceIncreaseAnalysis, usePriceIncreaseOptions } from "../hooks/use-commercial-masters";
-import type { AnalysisPeriod, AnalysisSort, AnalysisWindow, IncreaseScope, IncreaseStatus, ReferenceAnalysis } from "../types/price-increases.types";
+import { useCanManageIncreases, useGenerateAnalysisNotice, usePriceIncreaseAnalysis, usePriceIncreaseOptions } from "../hooks/use-commercial-masters";
+import { monthDays } from "../services/commercial-masters.service";
+import type {
+  AnalysisFilters,
+  AnalysisPeriod,
+  AnalysisSelection,
+  AnalysisSort,
+  AnalysisWindow,
+  IncreaseScope,
+  IncreaseStatus,
+  ReferenceAnalysis,
+  SiesaLoadSource,
+} from "../types/price-increases.types";
 import { INCREASE_STATUS, describePeriod, formatChange, formatIncreaseDay, formatMonth } from "./increase-format";
 import { IncreaseScopeFilters, ScopeNote, useIncreaseScope } from "./increase-scope-filters";
 import IncreaseSupplierFilter from "./increase-supplier-filter";
 import ReferenceIncreasesDialog from "./reference-increases-dialog";
+import SiesaLoadDialog from "./siesa-load-dialog";
 
 const PAGE_SIZE = 50;
+/** The API takes up to 2.000 references at once, picked or of the filter. */
+const MAX_PICKS = 2000;
 const numberFormat = new Intl.NumberFormat("es-CO");
 const PERIODS: { value: AnalysisPeriod; label: string }[] = [
   { value: "1m", label: "Último mes" },
@@ -80,6 +98,55 @@ export default function PriceIncreaseAnalysisView() {
     setPeriod(next);
     setPage(1);
   };
+
+  // The analysis' filters as the actions send them: the same ones the list was asked with.
+  const filters: AnalysisFilters = {
+    ...(period.kind === "preset" ? { period: period.period } : period.kind === "month" ? monthDays(period.month) : { since: period.from, until: period.to }),
+    ...(q ? { q } : {}),
+    ...(supplier ? { supplier } : {}),
+    ...(movement ? { movement } : {}),
+    ...(scope.co ? { co: scope.co } : {}),
+    ...(scope.installation ? { installation: scope.installation } : {}),
+  };
+  // The picks belong to the filter they were made under: another filter starts empty.
+  const filterKey = JSON.stringify(filters);
+  const [picked, setPicked] = useState<{ key: string; skus: Set<string>; all: boolean }>({ key: "", skus: new Set(), all: false });
+  const selection = picked.key === filterKey ? picked : { key: filterKey, skus: new Set<string>(), all: false };
+  const pick = (skus: Set<string>, all = false) => setPicked({ key: filterKey, skus, all });
+  const pageSkus = rows.map((item) => item.sku);
+  const togglePage = (on: boolean) => {
+    const next = new Set(selection.skus);
+    for (const sku of pageSkus) {
+      if (on) next.add(sku);
+      else next.delete(sku);
+    }
+    pick(next);
+  };
+  const toggleSku = (sku: string) => {
+    const next = new Set(selection.skus);
+    if (next.has(sku)) next.delete(sku);
+    else next.add(sku);
+    pick(next);
+  };
+  const chosen: AnalysisSelection | null = selection.all ? { all: true, filters } : selection.skus.size > 0 ? { skus: [...selection.skus] } : null;
+  const canManage = useCanManageIncreases();
+  const notice = useGenerateAnalysisNotice();
+  const [addIncrement, setAddIncrement] = useState(false);
+  const [loading, setLoading] = useState<SiesaLoadSource | null>(null);
+  const generateNotice = () =>
+    chosen &&
+    notice.mutate(
+      { selection: chosen, addIncrement },
+      {
+        onSuccess: ({ rows: count, pending, increment }) =>
+          toast.success(
+            `Comunicado con ${numberFormat.format(count)} ${count === 1 ? "fila" : "filas"}${
+              pending > 0 ? `: ${numberFormat.format(pending)} ${pending === 1 ? "pendiente" : "pendientes"} de SIESA` : ""
+            }.${incrementNote(increment)}`
+          ),
+        onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
+      }
+    );
 
   const sortBy = (next: AnalysisSort) => {
     if (next === sort) setOrder((current) => (current === "desc" ? "asc" : "desc"));
@@ -254,11 +321,72 @@ export default function PriceIncreaseAnalysisView() {
         )
       ) : (
         <div className={cn("space-y-3", query.isPlaceholderData && "opacity-60")}>
+          {/* The references for the notice and the SIESA load: picked by row, or every one of the filter. */}
+          <div role="region" aria-label="Comunicado y cargue de las referencias" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2">
+            <span className="text-sm tabular-nums" aria-live="polite">
+              {selection.all ? (
+                <span className="font-medium">Todas las del filtro ({numberFormat.format(result?.total ?? 0)})</span>
+              ) : selection.skus.size > 0 ? (
+                <span className="font-medium">
+                  {numberFormat.format(selection.skus.size)} {selection.skus.size === 1 ? "referencia seleccionada" : "referencias seleccionadas"}
+                </span>
+              ) : (
+                <span className="text-text-secondary">Marca las referencias para el comunicado{canManage ? " o el plano de cargue" : ""}, o toma todas las del filtro.</span>
+              )}
+            </span>
+            {!selection.all && result && (
+              <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => pick(new Set(), true)} disabled={result.total > MAX_PICKS}>
+                {result.total > MAX_PICKS
+                  ? `El filtro trae más de ${numberFormat.format(MAX_PICKS)}: acótalo`
+                  : `Seleccionar las ${numberFormat.format(result.total)} del filtro`}
+              </Button>
+            )}
+            {chosen && (
+              <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => pick(new Set())}>
+                <X aria-hidden="true" /> Quitar selección
+              </Button>
+            )}
+            <div className="ml-auto flex flex-wrap items-center gap-3">
+              <CostIncrementCheck checked={addIncrement} onChange={setAddIncrement} disabled={notice.isPending} />
+              <Button
+                variant="outline"
+                className="max-md:h-11"
+                onClick={generateNotice}
+                disabled={!chosen || notice.isPending}
+                title="Su alza más reciente del periodo, una fila por regional, estén o no en SIESA"
+              >
+                {notice.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileDown aria-hidden="true" />} Comunicado de alzas
+              </Button>
+              {canManage && (
+                <Button
+                  className="max-md:h-11"
+                  onClick={() => chosen && setLoading({ analysis: chosen })}
+                  disabled={!chosen}
+                  title="Las alzas pendientes de SIESA de esas referencias, como lote de cargue"
+                >
+                  <FileSpreadsheet aria-hidden="true" /> Generar plano de cargue
+                </Button>
+              )}
+            </div>
+          </div>
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full min-w-max text-left text-sm">
               <caption className="sr-only">Análisis de alzas por referencia</caption>
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                 <tr>
+                  <th scope="col" className="w-10 py-2 pl-3 pr-0 align-middle">
+                    <input
+                      type="checkbox"
+                      checked={selection.all || (pageSkus.length > 0 && pageSkus.every((sku) => selection.skus.has(sku)))}
+                      ref={(element) => {
+                        if (element) element.indeterminate = !selection.all && pageSkus.some((sku) => selection.skus.has(sku)) && !pageSkus.every((sku) => selection.skus.has(sku));
+                      }}
+                      onChange={(event) => togglePage(event.target.checked)}
+                      disabled={selection.all}
+                      aria-label="Seleccionar las referencias de esta página"
+                      className="size-4 accent-[var(--primary)]"
+                    />
+                  </th>
                   <SortHeader label="Producto" column="sku" sort={sort} order={order} onSort={sortBy} />
                   <SortHeader label="Cambio en el periodo" column="accumulated" sort={sort} order={order} onSort={sortBy} numeric />
                   <SortHeader label="Alzas" column="increases" sort={sort} order={order} onSort={sortBy} numeric />
@@ -269,7 +397,14 @@ export default function PriceIncreaseAnalysisView() {
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((item) => (
-                  <AnalysisRow key={item.sku} item={item} onOpen={() => setOpen(item)} />
+                  <AnalysisRow
+                    key={item.sku}
+                    item={item}
+                    onOpen={() => setOpen(item)}
+                    checked={selection.all || selection.skus.has(item.sku)}
+                    pickable={!selection.all}
+                    onToggle={() => toggleSku(item.sku)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -292,6 +427,7 @@ export default function PriceIncreaseAnalysisView() {
       )}
 
       <ReferenceIncreasesDialog item={open} scope={scope} onClose={() => setOpen(null)} />
+      {canManage && <SiesaLoadDialog selection={loading} onClose={() => setLoading(null)} onGenerated={() => pick(new Set())} />}
     </div>
   );
 }
@@ -343,12 +479,35 @@ function SortHeader({
   );
 }
 
-function AnalysisRow({ item, onOpen }: { item: ReferenceAnalysis; onOpen: () => void }) {
+function AnalysisRow({
+  item,
+  onOpen,
+  checked,
+  pickable,
+  onToggle,
+}: {
+  item: ReferenceAnalysis;
+  onOpen: () => void;
+  checked: boolean;
+  /** False while «todas las del filtro» holds: every row goes. */
+  pickable: boolean;
+  onToggle: () => void;
+}) {
   const last = item.last_status ? INCREASE_STATUS[item.last_status] : null;
   const start = toNumber(item.start_cost);
   const end = toNumber(item.end_cost);
   return (
     <tr className="h-10 cursor-pointer align-top hover:bg-primary-subtle" onClick={onOpen}>
+      <td className="py-2 pl-3 pr-0" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={!pickable}
+          onChange={onToggle}
+          aria-label={`Seleccionar la referencia ${item.sku}`}
+          className="size-4 accent-[var(--primary)]"
+        />
+      </td>
       <td className="max-w-80 px-3 py-2">
         <button
           type="button"

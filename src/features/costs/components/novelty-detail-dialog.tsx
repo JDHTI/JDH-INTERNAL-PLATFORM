@@ -21,7 +21,7 @@ import CreditNotePreview from "./credit-note-preview";
 const KIND_LABELS: Record<NoveltyKind, string> = {
   diferencia: "diferencia con la cotización",
   sin_cotizacion: "sin cotización",
-  sin_novedad: "ya no es novedad",
+  sin_novedad: "correcta (dentro del umbral)",
 };
 
 const kindText = (value: unknown) => (typeof value === "string" && value in KIND_LABELS ? KIND_LABELS[value as NoveltyKind] : null);
@@ -45,6 +45,9 @@ function describeEvent(event: NoveltyEvent): string {
       return "Volvió: la línea reapareció en el DWH";
     case "releida":
       return kindText(data.kind) ? `Releída del DWH: ${kindText(data.kind)}` : "Releída del DWH";
+    // A change of the threshold in «Ajuste de criterios» moved it to the other side.
+    case "reclasificada":
+      return kindText(data.kind) ? `Reclasificada por el umbral: ${kindText(data.kind)}` : "Reclasificada por el umbral";
     default:
       return event.event_type;
   }

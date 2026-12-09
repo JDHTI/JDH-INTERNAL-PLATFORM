@@ -102,8 +102,11 @@ export interface IncreaseRequest {
   loaded_count: number;
 }
 
-/** Approved requests picked one by one, or every approved one (of a supplier). */
-export type NoticeSelection = { request_ids: string[] } | { all: true; supplier: string | null };
+/**
+ * Approved requests picked one by one, or every approved one (of a supplier). With
+ * `add_cost_increment`, the prices add the Generales lists' cost increment (0,4 % today).
+ */
+export type NoticeSelection = ({ request_ids: string[] } | { all: true; supplier: string | null }) & { add_cost_increment?: boolean };
 
 export interface IncreaseRequestDetail extends IncreaseRequest {
   lines: RequestLine[];

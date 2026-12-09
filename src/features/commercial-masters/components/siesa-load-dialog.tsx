@@ -11,7 +11,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 
 import { useGenerateSiesaLoad } from "../hooks/use-commercial-masters";
 import { generateSiesaLoad } from "../services/commercial-masters.service";
-import type { SiesaLoadSelection } from "../types/price-increases.types";
+import type { SiesaLoadSource } from "../types/price-increases.types";
 import { LoadFiles, LoadRowsTable, LoadSteps } from "./siesa-load-parts";
 
 const numberFormat = new Intl.NumberFormat("es-CO");
@@ -26,8 +26,8 @@ export default function SiesaLoadDialog({
   onClose,
   onGenerated,
 }: {
-  /** Null keeps the dialog closed. */
-  selection: SiesaLoadSelection | null;
+  /** The history's increases or the analysis' references; null keeps the dialog closed. */
+  selection: SiesaLoadSource | null;
   onClose: () => void;
   /** The selection is in a load now: the history drops it. */
   onGenerated: () => void;
@@ -45,7 +45,7 @@ export default function SiesaLoadDialog({
   );
 }
 
-function Review({ selection, onClose, onGenerated }: { selection: SiesaLoadSelection; onClose: () => void; onGenerated: () => void }) {
+function Review({ selection, onClose, onGenerated }: { selection: SiesaLoadSource; onClose: () => void; onGenerated: () => void }) {
   const pathname = usePathname();
   // The review writes nothing: a query, read again only when the selection changes.
   const preview = useQuery({

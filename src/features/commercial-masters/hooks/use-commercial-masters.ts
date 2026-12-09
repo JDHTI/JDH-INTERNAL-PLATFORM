@@ -2,13 +2,14 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError } from "@/shared/lib/api-client";
+import { ApiError, saveBlob } from "@/shared/lib/api-client";
 
 import {
   confirmSiesaLoad,
   downloadMarginTemplate,
   downloadSiesaLoadFile,
   exportPriceIncreases,
+  generateAnalysisNotice,
   generateSiesaLoad,
   getPriceIncreaseAnalysis,
   getPriceIncreaseOptions,
@@ -30,11 +31,13 @@ import {
 import type { CommercialMasterParams, ProductMarginsInput, ProductPatch } from "../types/commercial-master.types";
 import type {
   AnalysisParams,
+  AnalysisSelection,
   IncreaseScope,
   PriceIncreaseFilters,
   PriceIncreaseParams,
   SiesaLoadDetail,
   SiesaLoadSelection,
+  SiesaLoadSource,
   SiesaLoadStatus,
 } from "../types/price-increases.types";
 
@@ -214,9 +217,30 @@ const loadKeys = {
 export function useGenerateSiesaLoad() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ selection, apply }: { selection: SiesaLoadSelection; apply: boolean }) => generateSiesaLoad(selection, apply),
+    mutationFn: ({ selection, apply }: { selection: SiesaLoadSource; apply: boolean }) => generateSiesaLoad(selection, apply),
     onSuccess: (result) => {
       if (result.applied) return client.invalidateQueries({ queryKey: increaseKeys.all });
+    },
+  });
+}
+
+/**
+ * Whether the person manages the increase ledger: the history answers it (`can_manage`, for
+ * acumulado-alzas or the masters' key). One small page, kept a while: the analysis only needs the flag.
+ */
+export function useCanManageIncreases() {
+  const params = { q: "", supplier: "", status: "", pending: false, sku: "", co: "", installation: "", page: 1, size: 1 } as const;
+  const query = useQuery({ queryKey: increaseKeys.list(params), queryFn: () => listPriceIncreases(params), retry: retryTransient, staleTime: 5 * 60_000 });
+  return query.data?.can_manage === true;
+}
+
+/** Builds the analysis' notice and hands it to the browser; answers the rows, the pending ones and the increment applied. */
+export function useGenerateAnalysisNotice() {
+  return useMutation({
+    mutationFn: async ({ selection, addIncrement }: { selection: AnalysisSelection; addIncrement: boolean }) => {
+      const notice = await generateAnalysisNotice(selection, addIncrement);
+      saveBlob(notice.blob, notice.filename ?? "Comunicado Alza de precios proveedor.xlsx");
+      return { rows: notice.rows, pending: notice.pending, increment: notice.increment };
     },
   });
 }

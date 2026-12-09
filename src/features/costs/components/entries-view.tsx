@@ -21,7 +21,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useCostReasons, useEntries, useEntryOptions, useLatestEntryDate, useSetEntryReason } from "../hooks/use-costs";
-import { ENTRY_STATUS, MAX_RANGE_DAYS, NOVELTY_STATUS, SUPPLIER_FILTER, addDays, rangeDays, today } from "../lib/format";
+import { ENTRY_STATUS, MAX_RANGE_DAYS, NOVELTY_STATUS, SUPPLIER_FILTER, addDays, formatThreshold, rangeDays, today } from "../lib/format";
 import type { CostPermissions, CostReason, Entry, EntrySort, EntryStatus, SortOrder } from "../types/costs.types";
 import {
   DifferenceCell,
@@ -247,10 +247,22 @@ export default function EntriesView({ permissions }: { permissions: CostPermissi
               Novedades sin motivo
             </ToggleChip>
             {(Object.keys(ENTRY_STATUS) as EntryStatus[]).map((key) => (
-              <ToggleChip key={key} active={status === key} onClick={() => chooseStatus(key)} count={counts?.[key]}>
+              <ToggleChip
+                key={key}
+                active={status === key}
+                onClick={() => chooseStatus(key)}
+                count={counts?.[key]}
+                title={key === "ok" && result ? `Precio dentro de ${formatThreshold(result.threshold)} de su cotización` : undefined}
+              >
                 {ENTRY_STATUS[key].label}
               </ToggleChip>
             ))}
+            {/* The threshold the statuses were computed with: Abastecimiento sets it in «Ajuste de criterios». */}
+            {result && (
+              <span className="self-center text-xs text-text-secondary">
+                Correcta: precio dentro de {formatThreshold(result.threshold)} de su cotización
+              </span>
+            )}
           </div>
         }
         end={

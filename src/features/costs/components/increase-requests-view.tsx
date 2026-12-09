@@ -17,9 +17,10 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useDownloadTemplate, useGenerateNotice, useIncreaseRequests } from "../hooks/use-increase-requests";
-import { REQUEST_STATUS } from "../lib/format";
+import { REQUEST_STATUS, incrementNote } from "../lib/format";
 import type { CostPermissions } from "../types/costs.types";
 import type { RequestStatus } from "../types/increase-requests.types";
+import CostIncrementCheck from "./cost-increment-check";
 import IncreaseUploadDialog from "./increase-upload-dialog";
 import ManualRequestDialog from "./manual-request-dialog";
 
@@ -67,17 +68,23 @@ export default function IncreaseRequestsView({ permissions, basePath }: { permis
     pick(ids);
   };
   const notice = useGenerateNotice();
+  const [addIncrement, setAddIncrement] = useState(false);
   const generate = () =>
-    notice.mutate(selection.all ? { all: true, supplier: supplier?.value ?? null } : { request_ids: [...selection.ids] }, {
-      onSuccess: ({ rows: count, pending, novelties }) => {
-        const parts = [
-          pending > 0 ? `${numberFormat.format(pending)} ${pending === 1 ? "pendiente" : "pendientes"} de SIESA` : null,
-          novelties > 0 ? `${numberFormat.format(novelties)} ${novelties === 1 ? "novedad" : "novedades"}` : null,
-        ].filter(Boolean);
-        toast.success(`Comunicado con ${numberFormat.format(count)} ${count === 1 ? "fila" : "filas"}${parts.length > 0 ? `: ${parts.join(" y ")}` : ""}.`);
-      },
-      onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
-    });
+    notice.mutate(
+      { ...(selection.all ? { all: true as const, supplier: supplier?.value ?? null } : { request_ids: [...selection.ids] }), add_cost_increment: addIncrement },
+      {
+        onSuccess: ({ rows: count, pending, novelties, increment }) => {
+          const parts = [
+            pending > 0 ? `${numberFormat.format(pending)} ${pending === 1 ? "pendiente" : "pendientes"} de SIESA` : null,
+            novelties > 0 ? `${numberFormat.format(novelties)} ${novelties === 1 ? "novedad" : "novedades"}` : null,
+          ].filter(Boolean);
+          toast.success(
+            `Comunicado con ${numberFormat.format(count)} ${count === 1 ? "fila" : "filas"}${parts.length > 0 ? `: ${parts.join(" y ")}` : ""}.${incrementNote(increment)}`
+          );
+        },
+        onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
+      }
+    );
 
   const download = () =>
     supplier &&
@@ -166,14 +173,17 @@ export default function IncreaseRequestsView({ permissions, basePath }: { permis
               <X aria-hidden="true" /> Quitar selección
             </Button>
           )}
-          <Button
-            className="ml-auto max-md:h-11"
-            onClick={generate}
-            disabled={notice.isPending || (!selection.all && selection.ids.size === 0)}
-            title="Van las alzas aprobadas, estén o no en SIESA, y al final las novedades del proveedor"
-          >
-            {notice.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileDown aria-hidden="true" />} Generar comunicado
-          </Button>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <CostIncrementCheck checked={addIncrement} onChange={setAddIncrement} disabled={notice.isPending} />
+            <Button
+              className="max-md:h-11"
+              onClick={generate}
+              disabled={notice.isPending || (!selection.all && selection.ids.size === 0)}
+              title="Van las alzas aprobadas, estén o no en SIESA, y al final las novedades del proveedor"
+            >
+              {notice.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileDown aria-hidden="true" />} Generar comunicado
+            </Button>
+          </div>
         </div>
       )}
 

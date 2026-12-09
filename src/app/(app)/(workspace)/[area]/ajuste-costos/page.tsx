@@ -10,7 +10,7 @@ export default async function AjusteCostosPage({ params }: { params: Promise<{ a
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Ajuste de costos"
+        title="Ajuste de criterios"
         description="Las reglas con las que el cotizador calcula el costo: los factores y márgenes, y de qué sucursal del proveedor se toma la cotización en cada C.O."
       />
       <CostSettingsScreen />
