@@ -2,14 +2,17 @@ import { FadeIn } from "@/intranet/components/motion/fade-in"
 
 import { primerNombre, saludoPara } from "../inicio.config"
 import type { FraseMotivacional } from "../types"
+import { HomeDate } from "./home-date"
 import { NotaMotivacional } from "./nota-motivacional"
 
 /**
- * Saludo de apertura de la home, sobre la foto del hero (`HomeHero`), en
- * blanco sobre el degradado ink: el saludo y, justo debajo, la frase
- * motivacional, que se lee como su continuación («Buenos días, Ana» / «Cada
- * gran logro…»). La fecha va aparte, al otro lado del hero (`HomeDate`):
- * es un dato, no parte del mensaje.
+ * Bloque de texto del hero (`HomeHero`): la fecha arriba, como un dato chico;
+ * el saludo, el `h1` de la página; y justo debajo la frase motivacional, que
+ * se lee como su continuación («Buenos días, Ana» / «Cada gran logro…»).
+ *
+ * El color lo pone el hero (`currentColor`): ink sobre la pared clara del
+ * banner desde `lg:`, blanco sobre el fondo ink en mobile. La fecha y la
+ * frase van en ese mismo color con menos opacidad.
  *
  * Grande y alineado a la izquierda de la columna de la página (no un
  * `SectionHeader`, que solo llega a `text-3xl sm:text-4xl` incluso en
@@ -31,7 +34,8 @@ export function HomeGreeting({
   const saludo = saludoPara(new Date(nowIso))
 
   return (
-    <FadeIn className="min-w-0 flex-1 space-y-2 text-[var(--color-on-ink)]">
+    <FadeIn className="min-w-0 max-w-xl space-y-2">
+      <HomeDate nowIso={nowIso} />
       <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         {nombre ? `${saludo}, ${nombre}` : saludo}
       </h1>
