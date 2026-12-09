@@ -29,7 +29,7 @@ export function HomeGreeting({
 
   return (
     <FadeIn className="min-w-0 flex-1 space-y-2 text-[var(--color-on-ink)]">
-      <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl lg:text-5xl">
+      <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         {nombre ? `${saludo}, ${nombre}` : saludo}
       </h1>
       <HomeDate nowIso={nowIso} />

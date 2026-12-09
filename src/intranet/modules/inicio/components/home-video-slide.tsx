@@ -1,3 +1,5 @@
+import { cn } from "@/intranet/lib/utils"
+
 import { HOME_VIDEO_POSTER, HOME_VIDEO_SRC, resolveHomeVideo } from "../inicio.config"
 
 /**
@@ -9,20 +11,29 @@ import { HOME_VIDEO_POSTER, HOME_VIDEO_SRC, resolveHomeVideo } from "../inicio.c
  * no hay manera de evitarlo — y el usuario reactiva el audio desde los
  * controles.
  *
- * Alto fijo en 440px — el mismo tamaño `xl` que ya usaba `OverlayCard` para
- * las noticias (tomado como referencia), para que las 3 casillas del slider
- * midan exactamente igual.
+ * El alto lo pone `HomeSlider` (`className`, el 16:9 del ancho de la
+ * casilla): el video va dentro de un marco 16:9 centrado, así que llena la
+ * casilla sin franjas negras. Antes la casilla medía 440px fijos y un video
+ * de YouTube de 16:9 en una columna de ~450px dejaba ~90px de negro arriba y
+ * abajo, que se leían como una imagen mal recortada. Si la casilla queda más
+ * alta que 16:9 (el piso de 240px en pantallas angostas), el sobrante es el
+ * fondo ink de la tarjeta, repartido arriba y abajo.
  */
-export function HomeVideoSlide() {
+export function HomeVideoSlide({ className }: { className?: string }) {
   const video = resolveHomeVideo(HOME_VIDEO_SRC)
 
   return (
-    <div className="h-[440px] overflow-hidden rounded-[var(--jdh-radius-md)] bg-[var(--color-ink)]">
+    <div
+      className={cn(
+        "flex items-center overflow-hidden rounded-[var(--jdh-radius-md)] bg-[var(--color-ink)]",
+        className
+      )}
+    >
       {video.kind === "iframe" ? (
         <iframe
           src={video.embedUrl}
           title={video.title}
-          className="h-full w-full"
+          className="aspect-video w-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
         />
@@ -33,7 +44,7 @@ export function HomeVideoSlide() {
           controls
           playsInline
           poster={HOME_VIDEO_POSTER}
-          className="h-full w-full object-cover"
+          className="aspect-video w-full object-cover"
         >
           <source src={video.src} />
         </video>

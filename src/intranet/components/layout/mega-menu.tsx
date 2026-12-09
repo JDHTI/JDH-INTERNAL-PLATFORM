@@ -3,38 +3,47 @@
 import * as React from "react"
 import type { Route } from "next"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { LayoutGrid } from "lucide-react"
 
 import { jdhButtonVariants } from "@/intranet/components/common/jdh-button"
-import { megaMenuConfig } from "@/intranet/config/mega-menu.config"
+import { megaMenuGroups } from "@/intranet/config/mega-menu.config"
 import { modules } from "@/intranet/config/modules"
+import { nombreDe, subpaginasDe } from "@/intranet/config/site-map"
 import { useCurrentUser } from "@/intranet/hooks/use-current-user"
+import type { ModuleDefinition } from "@/intranet/lib/modules"
 import { cn } from "@/intranet/lib/utils"
 
+import { inkPanel } from "./ink-panel"
+
 /**
- * "Explorar todo" mega menu. A controlled disclosure panel (not a Popover):
- * the panel is `absolute top-full inset-x-0` inside the (relative) header, so it
- * spans the FULL header width and overlays the horizontal nav below — which a
- * floating Popover can't do cleanly. Closes on Escape (returns focus), on
- * outside pointer-down, and on navigation (each link closes it).
+ * «Explorar todo»: the full map of the intranet (see `mega-menu.config.ts`
+ * for why it exists next to the main nav). Five groups; each module the
+ * person can see, with its sub-pages indented under it. The page you are on
+ * is marked like in the nav (white text, aria-current).
  *
- * Positioning is robust to the announcement bar because `top-full` is measured
- * from the header's own bottom, not a hardcoded offset.
+ * A controlled disclosure panel (not a Popover): it is `absolute top-full
+ * inset-x-0` inside the (relative) header, so it spans the full header width
+ * and covers the nav below, in the same ink as the chrome (`ink-panel.ts`).
+ * Closes on Escape (focus back to the button), on outside pointer-down and on
+ * navigation. No entrance animation (MOTION 1).
  *
- * Below `md` this is the *only* way to browse modules (there's no drawer —
- * see `AppHeader`), so its groups cover every registered module 1:1 with
- * `src/config/modules.ts`. `max-h-[80vh] overflow-y-auto` keeps the panel
- * from running off the bottom of short mobile viewports; harmless at wider
- * sizes since the grid content is well under that height there.
+ * Below `md` this is the only full menu (the header has no drawer), so it
+ * scrolls inside `max-h-[80vh]` on short screens.
  */
 export function MegaMenu() {
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
+  const pathname = usePathname()
   const { permissions } = useCurrentUser()
-  const visibleIds = new Set(
-    modules.visibleTo(permissions).map((mod) => mod.id)
-  )
+  const visibleIds = new Set(modules.visibleTo(permissions).map((mod) => mod.id))
+
+  const [lastPathname, setLastPathname] = React.useState(pathname)
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname)
+    setOpen(false)
+  }
 
   React.useEffect(() => {
     if (!open) return
@@ -47,10 +56,7 @@ export function MegaMenu() {
     }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node
-      if (
-        panelRef.current?.contains(target) ||
-        triggerRef.current?.contains(target)
-      ) {
+      if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) {
         return
       }
       setOpen(false)
@@ -64,7 +70,27 @@ export function MegaMenu() {
     }
   }, [open])
 
-  const close = () => setOpen(false)
+  const groups = megaMenuGroups
+    .map((group) => ({
+      ...group,
+      mods: group.moduleIds
+        .map((id) => modules.byId(id))
+        .filter(
+          (mod): mod is ModuleDefinition => mod !== undefined && visibleIds.has(mod.id)
+        ),
+    }))
+    .filter((group) => group.mods.length > 0)
+
+  const linkClass = (href: string, sub: boolean) =>
+    cn(
+      "block rounded-md px-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-focus-on-ink)]",
+      sub ? "py-1 text-sm" : "py-1.5 text-[0.9375rem] font-medium",
+      pathname === href
+        ? "bg-[var(--overlay-on-dark-12)] text-[var(--color-on-ink)]"
+        : sub
+          ? "text-[var(--color-on-ink-muted)] hover:bg-[var(--overlay-on-dark-08)] hover:text-[var(--color-on-ink)]"
+          : "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]"
+    )
 
   return (
     <>
@@ -72,107 +98,73 @@ export function MegaMenu() {
         ref={triggerRef}
         type="button"
         aria-label="Explorar todo"
-        aria-haspopup="true"
         aria-expanded={open}
         aria-controls="mega-menu-panel"
         onClick={() => setOpen((value) => !value)}
         className={cn(
           jdhButtonVariants({ variant: "ghost", size: "icon" }),
           "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]",
-          open && "bg-[var(--overlay-on-dark-08)]"
+          open && "bg-[var(--overlay-on-dark-12)]"
         )}
       >
         <LayoutGrid />
       </button>
 
-      {open ? (
-        <div
-          id="mega-menu-panel"
-          ref={panelRef}
-          role="region"
-          aria-label="Explorar todo"
-          className="absolute inset-x-0 top-full z-30 max-h-[80vh] overflow-y-auto overscroll-contain border-b border-border bg-popover text-popover-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-2"
-        >
-          <div
-            className={cn(
-              "mx-auto grid max-w-[var(--container-wide)] gap-6 px-6 py-6 sm:grid-cols-3",
-              megaMenuConfig.featured && "lg:grid-cols-[1fr_1fr_1fr_0.9fr]"
-            )}
-          >
-            {megaMenuConfig.groups.map((group) => (
-              <div key={group.id} className="space-y-3">
-                <p className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">
-                  {group.title}
-                </p>
-                <ul className="space-y-1">
-                  {(group.moduleIds ?? []).map((id) => {
-                    const mod = modules.byId(id)
-                    if (!mod || !visibleIds.has(id)) return null
-                    const Icon = mod.icon
-
-                    return (
-                      <li key={id}>
-                        <Link
-                          href={mod.href as Route}
-                          onClick={close}
-                          className="flex items-start gap-3 rounded-md p-2 transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
-                        >
-                          <Icon className="mt-0.5 size-5 shrink-0" />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium">
-                              {mod.nav?.label ?? mod.title}
-                            </span>
-                            {mod.description ? (
-                              <span className="line-clamp-2 block text-xs text-muted-foreground">
-                                {mod.description}
-                              </span>
-                            ) : null}
-                          </span>
-                        </Link>
-                      </li>
-                    )
-                  })}
-                  {(group.links ?? []).map((link) => (
-                    <li key={link.href}>
+      <div
+        id="mega-menu-panel"
+        ref={panelRef}
+        role="region"
+        aria-label="Explorar todo"
+        hidden={!open}
+        className={cn(
+          "absolute inset-x-0 top-full z-[var(--z-dropdown)] max-h-[80vh] overflow-y-auto overscroll-contain border-x-0 border-t-0",
+          inkPanel
+        )}
+      >
+        <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6">
+          {groups.map((group) => (
+            <section key={group.id} aria-labelledby={`mega-${group.id}`}>
+              <h2
+                id={`mega-${group.id}`}
+                className="mb-3 border-b border-[var(--color-ink-border)] px-2 pb-2 text-sm font-medium text-[var(--color-on-ink-muted)]"
+              >
+                {group.title}
+              </h2>
+              <ul className="space-y-3">
+                {group.mods.map((mod) => {
+                  const subpaginas = subpaginasDe(mod)
+                  return (
+                    <li key={mod.id}>
                       <Link
-                        href={link.href as Route}
-                        onClick={close}
-                        className="block rounded-md p-2 text-sm transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
+                        href={mod.href as Route}
+                        aria-current={pathname === mod.href ? "page" : undefined}
+                        className={linkClass(mod.href, false)}
                       >
-                        {link.label}
+                        {nombreDe(mod)}
                       </Link>
+                      {subpaginas.length > 0 ? (
+                        <ul className="mt-0.5 ml-2 border-l border-[var(--color-ink-border)] pl-1">
+                          {subpaginas.map((pagina) => (
+                            <li key={pagina.href}>
+                              <Link
+                                href={pagina.href as Route}
+                                aria-current={pathname === pagina.href ? "page" : undefined}
+                                className={linkClass(pagina.href, true)}
+                              >
+                                {pagina.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-
-            {megaMenuConfig.featured ? (
-              <div className="flex flex-col rounded-[var(--jdh-radius-md)] border border-transparent bg-primary p-5 text-primary-foreground dark:border-[var(--color-ink-border)]">
-                <p className="text-sm font-medium">
-                  {megaMenuConfig.featured.title}
-                </p>
-                <p className="mt-1 text-xs text-[var(--color-on-ink-muted)]">
-                  {megaMenuConfig.featured.description}
-                </p>
-                <Link
-                  href={megaMenuConfig.featured.href as Route}
-                  onClick={close}
-                  className={cn(
-                    jdhButtonVariants({
-                      variant: "primary-on-ink",
-                      size: "sm",
-                    }),
-                    "mt-4 self-start"
-                  )}
-                >
-                  {megaMenuConfig.featured.cta}
-                </Link>
-              </div>
-            ) : null}
-          </div>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
-      ) : null}
+      </div>
     </>
   )
 }

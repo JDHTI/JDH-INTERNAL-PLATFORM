@@ -29,7 +29,7 @@ import { NotaMotivacional } from "./nota-motivacional"
  * Encuadre `50% 12%`: la cabeza más alta del grupo (el hombre del centro)
  * está a ~14% del alto de la foto, así que el recorte vertical tiene que
  * quedar por debajo de eso o la corta contra el menú. Con 12% le quedan
- * ~65px de aire en 1440 y ~85px en 1920. No subir de ~15%.
+ * ~55px de aire en 1440×900 y ~65px en 1920×1080. No subir de ~15%.
  *
  * La técnica full-bleed (`relative left-1/2 w-screen -translate-x-1/2`) no
  * depende del padding/max-width del ancestro: `left-1/2` lleva el borde
@@ -37,12 +37,16 @@ import { NotaMotivacional } from "./nota-motivacional"
  * mitad del ancho propio (`100vw`). Requiere que no haya scroll horizontal
  * visible (`overflow-x: hidden` en `body`).
  *
- * Alto: desde `lg:` se deriva del viewport,
- * `clamp(300px, min(calc(100svh - 340px), 26vw), 480px)`: 374px en 1440×900
- * y el techo de 480px en 1920×1080. Por debajo de `lg:` es un mínimo
- * (`min-h`), no un alto fijo: el saludo y la frase apilados deciden cuánto
- * crece, así nunca se cortan. Si cambia el alto del chrome, el `340px` es el
- * número a revisar, junto con el `pb-*` de `HomeView`.
+ * Alto: lo que sobra de la primera pantalla después del chrome, el rótulo
+ * «Todo lo que pasa en JDH» y las tres casillas de `HomeSlider`, así la
+ * primera pantalla termina justo bajo las casillas: se ven enteras y no asoma
+ * la imagen del bloque siguiente (contenido semanal), que cortada se leía
+ * como un error. `100svh − 226px − --home-card-h`, donde 226px es el chrome
+ * (118: header 69 + menú 49), el respiro bajo el hero (48), el rótulo (28),
+ * el espacio rótulo-casillas (16) y un margen al pie (16). Mínimo 240px. Es
+ * un `min-height`: si el saludo y la frase apilados (mobile) necesitan más,
+ * el hero crece y nunca los corta. Con la barra de avisos visible o un
+ * comunicado destacado, la cuenta se corre esos píxeles.
  *
  * `next/image` con `priority`: es el LCP de la página.
  */
@@ -56,7 +60,7 @@ export function HomeHero({
   frase: FraseMotivacional | null
 }) {
   return (
-    <section className="relative left-1/2 flex min-h-[320px] w-screen -translate-x-1/2 items-end overflow-hidden sm:min-h-[340px] lg:h-[clamp(300px,min(calc(100svh_-_340px),26vw),480px)]">
+    <section className="relative left-1/2 flex min-h-[max(240px,calc(100svh_-_226px_-_var(--home-card-h)))] w-screen -translate-x-1/2 items-end overflow-hidden">
       <Image
         src="/photos/equipo.webp"
         alt=""
@@ -74,7 +78,7 @@ export function HomeHero({
         className="absolute inset-0 bg-linear-to-r from-[var(--color-ink)]/60 via-[var(--color-ink)]/15 to-transparent"
       />
 
-      <div className="relative mx-auto flex w-full max-w-[var(--container-wide)] flex-col gap-6 px-6 pt-24 pb-8 lg:flex-row lg:items-end lg:justify-between lg:pb-10">
+      <div className="relative mx-auto flex w-full max-w-[var(--container-wide)] flex-col gap-4 px-6 pt-20 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:pb-8">
         <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} />
         <NotaMotivacional frase={frase} />
       </div>

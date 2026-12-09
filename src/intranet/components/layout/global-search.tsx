@@ -6,10 +6,10 @@ import { usePathname, useRouter } from "next/navigation"
 
 import { SearchInput } from "@/intranet/components/forms/search-input"
 import { modules } from "@/intranet/config/modules"
+import { nombreDe, subpaginasDe } from "@/intranet/config/site-map"
 import { useCurrentUser } from "@/intranet/hooks/use-current-user"
 import type { ModuleDefinition } from "@/intranet/lib/modules"
 import { cn } from "@/intranet/lib/utils"
-import { SIG_MODULOS, sigModuloHref } from "@/intranet/modules/sig"
 import { foldText } from "@/shared/lib/utils"
 
 import { inkPanel, inkPanelRow, inkPanelRowActive } from "./ink-panel"
@@ -23,35 +23,18 @@ interface Seccion {
 }
 
 /**
- * Páginas internas que no salen del registro de módulos pero que la gente
- * busca por nombre. Cuelgan del módulo dueño: si la persona no lo ve, tampoco
- * las ve a ellas.
+ * Inicio + los módulos que la persona ve y sus subpáginas (`site-map.ts`, las
+ * mismas que lista «Explorar todo»). Una subpágina cuelga de su módulo: si la
+ * persona no lo ve, tampoco la ve a ella.
  */
-const PAGINAS_INTERNAS: Record<string, Seccion[]> = {
-  directorio: [
-    { href: "/directorio/cumpleanos", label: "Cumpleaños", parent: "Directorio" },
-  ],
-  sig: [
-    ...SIG_MODULOS.map((modulo) => ({
-      href: sigModuloHref(modulo.slug),
-      label: modulo.title,
-      parent: "SIG",
-    })),
-    { href: "/sig/control-documental", label: "Control documental", parent: "SIG" },
-  ],
-}
-
-/** Inicio + los módulos que la persona ve, sus desplegables y sus páginas internas. */
 function seccionesPara(visibles: ModuleDefinition[]): Seccion[] {
   const secciones: Seccion[] = [{ href: "/", label: "Inicio" }]
   for (const mod of visibles) {
-    const label = mod.nav?.label ?? mod.title
+    const label = nombreDe(mod)
     secciones.push({ href: mod.href, label, description: mod.description })
-    for (const child of mod.nav?.children ?? []) {
-      if (child.href === mod.href) continue
-      secciones.push({ href: child.href, label: child.label, parent: label })
+    for (const pagina of subpaginasDe(mod)) {
+      secciones.push({ href: pagina.href, label: pagina.label, parent: label })
     }
-    secciones.push(...(PAGINAS_INTERNAS[mod.id] ?? []))
   }
   return secciones
 }
