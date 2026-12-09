@@ -144,12 +144,14 @@ export function HomeView({
         <div className="empty:hidden lg:col-span-2">
           <ContenidoSemanal contenido={contenidoSemanal} />
         </div>
-        <div className="flex flex-col gap-6 lg:col-start-3">
+        {/* Columna derecha: quinquenios y, debajo, los nuevos integrantes
+            (antes un carrusel a todo el ancho al pie de la página). Llenan el
+            alto que deja el contenido semanal a la izquierda. */}
+        <div className="flex flex-col gap-8 lg:col-start-3">
           <QuinqueniosCarousel quinquenios={quinquenios} />
+          <NuevosIngresos empleados={nuevosIngresos} />
         </div>
       </div>
-
-      <NuevosIngresos empleados={nuevosIngresos} />
     </div>
   )
 }
