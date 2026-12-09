@@ -26,9 +26,10 @@ import { NotaMotivacional } from "./nota-motivacional"
  * limpia (las caras) y llega al 90% en el pie, donde está el texto; el
  * horizontal refuerza el lado izquierdo, el del saludo.
  *
- * Encuadre `50% 25%`: más centrado que el `50% 10%` de antes, para que el
- * equipo quede en el medio del banner. Más de ~30% corta las cabezas contra
- * el menú.
+ * Encuadre `50% 12%`: la cabeza más alta del grupo (el hombre del centro)
+ * está a ~14% del alto de la foto, así que el recorte vertical tiene que
+ * quedar por debajo de eso o la corta contra el menú. Con 12% le quedan
+ * ~65px de aire en 1440 y ~85px en 1920. No subir de ~15%.
  *
  * La técnica full-bleed (`relative left-1/2 w-screen -translate-x-1/2`) no
  * depende del padding/max-width del ancestro: `left-1/2` lleva el borde
@@ -62,7 +63,7 @@ export function HomeHero({
         fill
         priority
         sizes="100vw"
-        className="object-cover object-[50%_25%]"
+        className="object-cover object-[50%_12%]"
       />
       <div
         aria-hidden

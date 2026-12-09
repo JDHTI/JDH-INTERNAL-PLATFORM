@@ -80,20 +80,21 @@ export function HomeView({
           El hero cierra en ink (su degradado) y el comunicado destacado ES
           ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
           contenedor, los dos bloques oscuros se leen como una sola mancha
-          full-bleed. Este respiro suma al `space-y-8` del contenedor hasta
-          64px en mobile y 96px desde `lg:` — la franja de papel que separa
-          las dos manchas, sin dejar un vacío que empuje el comunicado fuera
-          de la primera pantalla. Es la única pieza de la página con espacio
-          "de más" a propósito: para subir o bajar el comunicado, este `pb-*`
-          y el `340px` del alto de `HomeHero` (que desde `lg:` se deriva del
-          viewport) son los números a tocar.
+          full-bleed. Este respiro suma al `space-y-8` del contenedor 40px en
+          mobile y 48px desde `lg:`: la franja de papel que separa las dos
+          manchas. Era 64/96px hasta 2026-12-09, pero sin comunicado lo que
+          sigue al hero es el titular de la sección de abajo, y con tanto aire
+          el titular quedaba suelto, más lejos del hero que de lo que titula.
+          Para subir o bajar lo que sigue al hero, este `pb-*` y el `340px` del
+          alto de `HomeHero` (que desde `lg:` se deriva del viewport) son los
+          números a tocar.
 
           Va como padding de un envoltorio, no como `mb-*` del hero: los
           márgenes verticales de hermanos en flujo colapsan, así que un margen
           se comería contra el `margin-top` que pone `space-y-8` y no
           cambiaría nada. Tampoco como padding del propio `<section>`, que
           estiraría la imagen (`fill` + `overflow-hidden`). */}
-      <div className="-mt-8 pb-8 lg:pb-16">
+      <div className="-mt-8 pb-2 lg:pb-4">
         <HomeHero
           nombreUsuario={nombreUsuario}
           nowIso={nowIso}
@@ -106,16 +107,17 @@ export function HomeView({
       {/* El titular de la intranet abre el bloque del video, las noticias y
           los cumpleaños: es lo que ese bloque resume. Vivía sobre la foto del
           hero hasta 2026-12-09. */}
-      <section aria-labelledby="home-titular" className="space-y-4">
-        <div className="space-y-1">
+      <section aria-labelledby="home-titular" className="space-y-6">
+        <div className="space-y-2">
           <h2
             id="home-titular"
             className="text-2xl font-bold tracking-tight text-balance sm:text-3xl"
           >
             Todo lo que pasa en JDH, en un solo lugar
           </h2>
-          <p className="text-sm text-[var(--color-text-secondary)] sm:text-base">
-            Noticias, comunicados y el directorio de la compañía.
+          <p className="max-w-3xl text-sm text-pretty text-[var(--color-text-secondary)] sm:text-base">
+            Noticias y comunicados de las siete sedes, reunidos en una sola
+            plataforma.
           </p>
         </div>
         <HomeSlider
