@@ -5,9 +5,8 @@ import { HomeDate } from "./home-date"
 import { HomeGreeting } from "./home-greeting"
 
 /**
- * Apertura de la home: la foto de tres personas del equipo en la oficina
- * (`public/photos/hero-oficina.jpg`, 2560×1440, desde 2026-12-09; antes la
- * del equipo en bodega, `equipo.webp`) a todo el ancho de la PANTALLA, con dos
+ * Apertura de la home: la foto corporativa del equipo en bodega
+ * (`public/photos/equipo.webp`) a todo el ancho de la PANTALLA, con dos
  * textos flotando en su pie (2026-12-09):
  *
  * - A la izquierda, el saludo (el `h1` de la página) con la frase
@@ -25,14 +24,12 @@ import { HomeGreeting } from "./home-greeting"
  *
  * Legibilidad: dos degradados ink. El vertical deja la parte de arriba casi
  * limpia (las caras) y llega al 90% en el pie, donde está el texto; el
- * horizontal refuerza el lado izquierdo, el del saludo, que en esta foto es
- * vidrio y pared blanca: por eso el horizontal arranca en 80%, no en 60%.
+ * horizontal refuerza el lado izquierdo, el del saludo.
  *
- * Encuadre `50% 4%`: las cabezas están entre el 6% y el 12% del alto de la
- * foto. Con el hero bajo (~250px en un portátil) el recorte vertical tiene
- * que quedar bien por debajo de eso o las pega al menú; con 4% la cabeza más
- * alta queda a ~30px del borde en 1530×786 y a ~50px en 1920×1080. No subir
- * de ~6%.
+ * Encuadre `50% 12%`: la cabeza más alta del grupo (el hombre del centro)
+ * está a ~14% del alto de la foto, así que el recorte vertical tiene que
+ * quedar por debajo de eso o la corta contra el menú. Con 12% le quedan
+ * ~55px de aire en 1440×900 y ~65px en 1920×1080. No subir de ~15%.
  *
  * La técnica full-bleed (`relative left-1/2 w-screen -translate-x-1/2`) no
  * depende del padding/max-width del ancestro: `left-1/2` lleva el borde
@@ -67,12 +64,12 @@ export function HomeHero({
   return (
     <section className="relative left-1/2 flex min-h-[max(240px,calc(100svh_-_258px_-_var(--home-card-h)))] w-screen -translate-x-1/2 items-end overflow-hidden">
       <Image
-        src="/photos/hero-oficina.jpg"
+        src="/photos/equipo.webp"
         alt=""
         fill
         priority
         sizes="100vw"
-        className="object-cover object-[50%_4%]"
+        className="object-cover object-[50%_12%]"
       />
       <div
         aria-hidden
@@ -80,7 +77,7 @@ export function HomeHero({
       />
       <div
         aria-hidden
-        className="absolute inset-0 bg-linear-to-r from-[var(--color-ink)]/80 via-[var(--color-ink)]/25 to-transparent"
+        className="absolute inset-0 bg-linear-to-r from-[var(--color-ink)]/60 via-[var(--color-ink)]/15 to-transparent"
       />
 
       <div className="relative mx-auto flex w-full max-w-[var(--container-wide)] flex-col gap-4 px-6 pt-20 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:pb-8">
