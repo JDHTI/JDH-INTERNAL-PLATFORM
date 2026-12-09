@@ -23,7 +23,7 @@ import {
   useProfile,
 } from "../hooks/use-supports";
 import { formatDay, formatPublishFrom, formatSupplierValue } from "../lib/format";
-import { downloadBulkExport, downloadBulkTemplate } from "../services/supports.service";
+import { downloadBulkErrors, downloadBulkExport, downloadBulkTemplate } from "../services/supports.service";
 
 import type { BulkLoadInput, BulkReport, BulkRowAction, ColumnMap, FormFieldSpec } from "../types/support.types";
 import BasePicker, { SUPPLIER_PICKER } from "@/shared/components/pickers/base-picker";
@@ -81,6 +81,8 @@ export default function BulkLoad({ area }: { area: string }) {
   });
   const [mappingSaved, setMappingSaved] = useState(false);
   const [expireMissing, setExpireMissing] = useState(false);
+  // On by default (Daniel, 2026-12-09): the right rows load and the wrong ones come back to fix.
+  const [skipInvalid, setSkipInvalid] = useState(true);
 
   const labelOf = (field: string | null) =>
     field ? (schema?.fields.find((spec) => spec.name === field)?.label ?? field) : "Fila completa";
@@ -97,7 +99,7 @@ export default function BulkLoad({ area }: { area: string }) {
   // error) and the per-customer upload are left to the API's defaults: the only choice is closing
   // the missing ones.
   const inputKey = file
-    ? JSON.stringify([file.name, file.size, file.lastModified, supplier?.value ?? null, loadDefaults, columnMap, expireMissing])
+    ? JSON.stringify([file.name, file.size, file.lastModified, supplier?.value ?? null, loadDefaults, columnMap, expireMissing, skipInvalid])
     : null;
   const fresh = report !== null && inputKey === reportKey;
   const changes = report ? changesOf(report) : 0;
@@ -113,6 +115,7 @@ export default function BulkLoad({ area }: { area: string }) {
     expireMissing,
     onOverlap: null,
     groups: false,
+    skipInvalid,
   });
 
   const run = (apply: boolean) => {
@@ -142,6 +145,7 @@ export default function BulkLoad({ area }: { area: string }) {
     setApplied(null);
     setExtra({});
     setExpireMissing(false);
+    setSkipInvalid(true);
     setRequestError(null);
   };
 
@@ -159,10 +163,11 @@ export default function BulkLoad({ area }: { area: string }) {
   };
 
   if (applied) {
+    const left = applied.excluded_rows ?? 0;
     return (
       <StatePanel
-        icon={applied.with_conflicts > 0 ? TriangleAlert : CircleCheck}
-        title="Carga aplicada"
+        icon={applied.with_conflicts > 0 || left > 0 ? TriangleAlert : CircleCheck}
+        title={left > 0 ? "Carga aplicada, con filas por fuera" : "Carga aplicada"}
         action={
           <div className="flex flex-wrap gap-2">
             <Link href={`/${area}/apoyos`} className={buttonVariants({ variant: "primary", className: "max-sm:h-11" })}>
@@ -175,6 +180,21 @@ export default function BulkLoad({ area }: { area: string }) {
         }
       >
         <p>{appliedSummary(applied)} Hoja {applied.sheet} del archivo {file?.name}.</p>
+        {left > 0 && (
+          <div className="mt-2 space-y-2">
+            <p>
+              Se {(applied.rows_to_apply ?? 0) === 1 ? "cargó" : "cargaron"} {count(applied.rows_to_apply ?? 0, "fila", "filas")} y{" "}
+              {count(left, "fila con error quedó", "filas con error quedaron")} por fuera, sin tocar el maestro.
+              {applied.expire_missing_skipped && " Por eso no se venció ningún ausente."}
+              {applied.has_errors_file && " Descarga las filas con error, corrígelas y súbelas de nuevo aquí."}
+            </p>
+            {applied.has_errors_file && applied.job_id && (
+              <div className="flex justify-center">
+                <ErrorsDownload jobId={applied.job_id} />
+              </div>
+            )}
+          </div>
+        )}
         {applied.load_id && (
           <p className="mt-1">
             Id de la carga: <span className="break-all font-mono text-[13px]">{applied.load_id}</span>. Cada apoyo que tocó la
@@ -306,6 +326,26 @@ export default function BulkLoad({ area }: { area: string }) {
 
           <div className="flex items-start gap-3">
             <Switch
+              checked={skipInvalid}
+              onCheckedChange={setSkipInvalid}
+              aria-labelledby={`${id}-skip-label`}
+              aria-describedby={`${id}-skip-help`}
+              className="mt-0.5"
+            />
+            <div className="space-y-0.5">
+              <span id={`${id}-skip-label`} onClick={() => setSkipInvalid((value) => !value)} className="block cursor-pointer text-sm font-medium">
+                Subir solo las filas correctas
+              </span>
+              <p id={`${id}-skip-help`} className="max-w-prose text-[13px] text-text-secondary">
+                {skipInvalid
+                  ? "Las filas con error quedan por fuera, con su motivo, y el resto se carga. Después puedes descargar solo las filas con error para corregirlas y subirlas de nuevo."
+                  : "Apagado, la carga es todo o nada: con una sola fila con error no se guarda ninguna."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <Switch
               checked={expireMissing}
               onCheckedChange={setExpireMissing}
               aria-labelledby={`${id}-expire-label`}
@@ -323,6 +363,7 @@ export default function BulkLoad({ area }: { area: string }) {
               <p id={`${id}-expire-help`} className="max-w-prose text-[13px] text-text-secondary">
                 Los apoyos vigentes del mismo proveedor y clase que el archivo no trae se cierran el día anterior a la
                 carga. Nada se borra. Los que aún no empiezan solo se reportan.
+                {skipInvalid && " Si alguna fila queda por fuera por error, no se vence ninguno: esa fila parecería ausente."}
               </p>
             </div>
           </div>
@@ -418,6 +459,7 @@ function Report({
   const calcMethodLabel = useCalcMethodLabel();
   const kindLabel = useKindLabel();
   const changes = changesOf(report);
+  const excluded = report.excluded_rows ?? 0;
   const v2 = report.to_retire !== undefined;
   const mapped = Object.entries(report.mapped_columns);
   const chosen = Object.values(extra).filter(Boolean).length;
@@ -441,14 +483,15 @@ function Report({
 
       {!fresh ? (
         <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-sm">
-          Cambiaste el archivo, el proveedor, el mapeo, las bodegas promocionales o lo que se hace con los ausentes.
-          Vuelve a simular antes de aplicar.
+          Cambiaste el archivo, el proveedor, el mapeo, las bodegas promocionales, lo que se hace con los ausentes o
+          la opción de subir solo las filas correctas. Vuelve a simular antes de aplicar.
         </p>
       ) : report.blocked ? (
         <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-surface px-3 py-2 text-sm text-danger">
           <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          No se guardará ninguna fila mientras haya errores: la carga es todo o nada. Corrige el archivo y vuelve a
-          simular.
+          {report.skip_invalid
+            ? "Ninguna fila se puede cargar: todas tienen errores. Corrige el archivo y vuelve a simular."
+            : "No se guardará ninguna fila mientras haya errores: la carga es todo o nada. Corrige el archivo y vuelve a simular, o activa «Subir solo las filas correctas»."}
         </p>
       ) : report.valid === 0 ? (
         <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-sm">
@@ -456,17 +499,37 @@ function Report({
         </p>
       ) : changes === 0 ? (
         <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-sm">
-          Sin errores, pero no hay nada que guardar: el archivo dice lo mismo que el maestro
-          {report.missing > 0 && !expireMissing ? " y los ausentes no se vencen" : ""}.
+          {excluded > 0
+            ? `No hay nada que guardar: las filas correctas dicen lo mismo que el maestro y ${count(excluded, "fila con error queda", "filas con error quedan")} por fuera.`
+            : `Sin errores, pero no hay nada que guardar: el archivo dice lo mismo que el maestro${report.missing > 0 && !expireMissing ? " y los ausentes no se vencen" : ""}.`}
         </p>
       ) : (
-        <div className="flex flex-col gap-3 rounded-md bg-success-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-          <p role="status" className="flex items-start gap-2 text-sm text-success">
-            <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Sin errores. {appliedSummary(report, true)}
+        <div
+          className={cn(
+            "flex flex-col gap-3 rounded-md px-3 py-2 sm:flex-row sm:items-center sm:justify-between",
+            excluded > 0 ? "bg-warning-surface" : "bg-success-surface"
+          )}
+        >
+          <p role="status" className={cn("flex items-start gap-2 text-sm", excluded > 0 ? "text-warning" : "text-success")}>
+            {excluded > 0 ? (
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {excluded > 0
+                ? `Se cargan ${count(report.rows_to_apply ?? report.valid, "fila", "filas")}; ${count(excluded, "fila con error queda", "filas con error quedan")} por fuera.`
+                : "Sin errores."}{" "}
+              {appliedSummary(report, true)}
+            </span>
           </p>
           {apply}
         </div>
+      )}
+      {fresh && report.expire_missing_skipped && (
+        <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-sm">
+          Como hay filas por fuera, esta carga no vence ningún ausente: una fila con error parecería ausente.
+        </p>
       )}
 
       {(report.valid > 0 || (report.to_retire ?? 0) > 0) && (
@@ -493,7 +556,10 @@ function Report({
 
       {report.errors.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Errores</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{excluded > 0 ? "Filas que quedan por fuera" : "Errores"}</h3>
+            {report.has_errors_file && report.job_id && <ErrorsDownload jobId={report.job_id} />}
+          </div>
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
@@ -516,7 +582,10 @@ function Report({
           </div>
           {report.errors_truncated && (
             <p className="text-[13px] text-text-secondary">
-              Se muestran los primeros {report.errors.length} errores. Corrígelos y vuelve a simular para ver el resto.
+              Se muestran los primeros {report.errors.length} errores.{" "}
+              {report.has_errors_file
+                ? "El archivo de filas con error las trae todas."
+                : "Corrígelos y vuelve a simular para ver el resto."}
             </p>
           )}
         </div>
@@ -644,6 +713,34 @@ function Report({
 
       {report.missing > 0 && <Missing report={report} expireMissing={expireMissing} />}
     </section>
+  );
+}
+
+/**
+ * «Descargar filas con error»: the rows of the load that had an error, as they came, with an
+ * «Errores» column (API #181). Fixed, the file goes back through this same load.
+ */
+function ErrorsDownload({ jobId }: { jobId: string }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      await downloadBulkErrors(jobId);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button variant="outline" size="sm" onClick={() => void run()} disabled={pending} className="max-sm:h-11">
+        <DownloadIcon aria-hidden="true" /> {pending ? "Descargando" : "Descargar filas con error"}
+      </Button>
+      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+    </div>
   );
 }
 

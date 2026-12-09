@@ -270,3 +270,24 @@ El arreglo es de la API (API #170). No cambian ni el schema ni los nombres de ca
 - **UI:** repite la regla bajo los botones de plantilla en Carga masiva: «Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %», y pide revisar que el % que se ve en la plantilla sea el margen.
 
 El formulario «Nuevo apoyo» no cambia: ya lee todo porcentaje como puntos (`toDecimal`), acepta 0 y negativos en el margen mínimo del proveedor y valida que quede bajo el garantizado (`guaranteedMinError`).
+
+## Carga masiva parcial y archivo de filas con error (API #181, 2026-12-09)
+
+Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, dé un informe y permita descargar solo las filas con error para corregirlas.
+
+- **Antes:** todo o nada. Con una fila con error no se guardaba ninguna (`blocked`).
+- **«Subir solo las filas correctas»** (`bulk-load.tsx`): interruptor encendido por defecto. Manda `skip_invalid=true` a `POST /supplier-supports/bulk/jobs`. Apagado, la carga vuelve a ser todo o nada.
+  - Las filas con error quedan por fuera con su motivo en `errors`.
+  - Una fila de Grupo Empresarial con un cliente que falla queda por fuera entera.
+  - Una fila excluida no vence ni anula nada.
+- **Simulación:** con filas por fuera, el aviso pasa a ámbar: «Se cargan N filas; M filas con error quedan por fuera», con lo que se crea, actualiza o retira. Se puede aplicar mientras al menos una fila cargue: el API devuelve `blocked=false`.
+  - La tabla de errores se titula «Filas que quedan por fuera».
+  - Si no carga ninguna fila, sigue bloqueada.
+- **Ausentes:** con filas por fuera, `expire_missing` no cierra nada, porque una fila ilegible parecería ausente. Lo avisa la ayuda del interruptor y el reporte (`expire_missing_skipped`).
+- **Informe al aplicar:** «Carga aplicada, con filas por fuera», con las filas cargadas (`rows_to_apply`) y las excluidas (`excluded_rows`).
+- **«Descargar filas con error»:**
+  - Va en la simulación y en el informe final. Pide `GET /supplier-supports/bulk/jobs/{job_id}/errors`.
+  - Trae solo las filas que fallaron, con sus celdas originales y la columna «Errores». Se corrigen y se suben por la misma carga, que ignora «Errores».
+  - Sale solo si el reporte trae `has_errors_file`. El archivo dura un día.
+  - `runBulkLoad` agrega `job_id` al reporte para poder pedirlo.
+  - La tabla de la pantalla se corta en 500 errores; el archivo los trae todos.
