@@ -88,20 +88,12 @@ export function HomeView({
           El hero cierra en ink (su degradado) y el comunicado destacado ES
           ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
           contenedor, los dos bloques oscuros se leen como una sola mancha
-          full-bleed. Este respiro suma al `space-y-8` del contenedor 40px en
-          mobile y 48px desde `lg:`: la franja de papel que separa las dos
-          manchas. Era 64/96px hasta 2026-12-09, pero sin comunicado lo que
-          sigue al hero es el titular de la sección de abajo, y con tanto aire
-          el titular quedaba suelto, más lejos del hero que de lo que titula.
-          El alto de `HomeHero` cuenta con este `pb-*` (ver los 258px que resta
-          allí): si cambia, hay que cambiar ese número.
-
-          Va como padding de un envoltorio, no como `mb-*` del hero: los
-          márgenes verticales de hermanos en flujo colapsan, así que un margen
-          se comería contra el `margin-top` que pone `space-y-8` y no
-          cambiaría nada. Tampoco como padding del propio `<section>`, que
-          estiraría la imagen (`fill` + `overflow-hidden`). */}
-      <div className="-mt-8 pb-2 lg:pb-4">
+          full-bleed. Los separa el `space-y-8` del contenedor (32px), la
+          franja de papel entre las dos manchas. Sin comunicado lo que sigue
+          al hero es el titular, con los mismos 32px arriba y abajo. El alto de
+          `HomeHero` cuenta con esos espacios (ver los 258px que resta allí):
+          si cambian, hay que cambiar ese número. */}
+      <div className="-mt-8">
         <HomeHero
           nombreUsuario={nombreUsuario}
           nowIso={nowIso}
@@ -115,7 +107,9 @@ export function HomeView({
           los cumpleaños: título de sección con su bajada debajo, un escalón
           por debajo del saludo del hero (text-2xl contra text-4xl), que sigue
           siendo el título de la página. */}
-      <section aria-labelledby="home-titular" className="space-y-4">
+      {/* `space-y-8`, el mismo aire que lo separa del hero arriba: el
+          titular queda centrado entre la foto y las casillas. */}
+      <section aria-labelledby="home-titular" className="space-y-8">
         <div className="space-y-1">
           <h2 id="home-titular" className="text-2xl font-bold tracking-tight text-balance">
             Todo lo que pasa en JDH, en un solo lugar

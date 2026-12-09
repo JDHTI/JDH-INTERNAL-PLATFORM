@@ -1,24 +1,37 @@
-import type { Route } from "next"
-import Link from "next/link"
+import { Calendar } from "lucide-react"
 
-import { InitialsAvatar } from "@/intranet/components/common/initials-avatar"
 import { EmptyState } from "@/intranet/components/common/empty-state"
 import { PageHeader } from "@/intranet/components/common/page-header"
 import { Breadcrumbs } from "@/intranet/components/navigation/breadcrumbs"
-import { esCumpleanosHoy } from "@/intranet/lib/date"
-import { Calendar } from "lucide-react"
+import { buildCalendarGrid, currentMesId } from "@/intranet/lib/date"
 
-import { empleadoHref, formatCumpleanos } from "../directorio.config"
 import type { Empleado } from "../types"
+import { CumpleanosMiniCalendario } from "./cumpleanos-mini-calendario"
+import { CumpleanosProximos } from "./cumpleanos-proximos"
 import { DirectorioTabs } from "./directorio-tabs"
 
+/** "YYYY-MM-DD" de hoy en Colombia, sin importar el huso del servidor. */
+function hoyEnColombia(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(now)
+}
+
 /**
- * Route-facing view de "Directorio de cumpleaños" (`/directorio/cumpleanos`).
- * Server Component: recibe la lista ya ordenada cronológicamente desde
- * `page.tsx` (`getProximosCumpleanos`). Sin buscador ni filtro de sede —
- * alcance simple, no se pidió.
+ * Route-facing view de "Directorio de cumpleaños" (`/directorio/cumpleanos`),
+ * a donde lleva «Ver todos» de la casilla de cumpleaños de la home. Server
+ * Component: recibe los empleados con fecha desde `page.tsx`
+ * (`getProximosCumpleanos`).
+ *
+ * Desde `lg:` en dos columnas: el calendario del mes a la izquierda
+ * (`CumpleanosMiniCalendario`, con su cambio de mes, hoy relleno y el modal
+ * por día) y los próximos días con cumpleaños a la derecha, de a cinco por
+ * página (`CumpleanosProximos`), así la página no se desplaza. En mobile, el
+ * calendario arriba. Sin buscador ni filtro de sede: alcance simple, no se
+ * pidió.
  */
 export function CumpleanosView({ empleados }: { empleados: Empleado[] }) {
+  const mes = currentMesId()
+  const dias = buildCalendarGrid(mes)
+
   return (
     <div className="space-y-6">
       <Breadcrumbs
@@ -26,7 +39,7 @@ export function CumpleanosView({ empleados }: { empleados: Empleado[] }) {
       />
       <PageHeader
         title="Directorio de cumpleaños"
-        description="Próximos cumpleaños del equipo, en orden cronológico."
+        description="El calendario del mes y los próximos cumpleaños del equipo, en orden cronológico."
       />
 
       <DirectorioTabs />
@@ -38,34 +51,10 @@ export function CumpleanosView({ empleados }: { empleados: Empleado[] }) {
           description="Todavía no hay fechas de nacimiento cargadas en el directorio."
         />
       ) : (
-        <ul className="divide-y divide-border">
-          {empleados.map((empleado) => (
-            <li key={empleado.id}>
-              <Link
-                href={empleadoHref(empleado.id) as Route}
-                className="flex items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <InitialsAvatar
-                  name={empleado.nombre}
-                  src={empleado.photoUrl ?? undefined}
-                  size="lg"
-                  birthday={esCumpleanosHoy(empleado.fechaNacimiento)}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">
-                    {empleado.nombre}
-                  </span>
-                  <span className="block truncate text-sm text-muted-foreground">
-                    {empleado.cargo}
-                  </span>
-                </span>
-                <span className="shrink-0 font-mono text-sm text-muted-foreground">
-                  {formatCumpleanos(empleado.fechaNacimiento)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <CumpleanosMiniCalendario mes={mes} dias={dias} cumpleanos={empleados} />
+          <CumpleanosProximos hoy={hoyEnColombia()} cumpleanos={empleados} />
+        </div>
       )}
     </div>
   )

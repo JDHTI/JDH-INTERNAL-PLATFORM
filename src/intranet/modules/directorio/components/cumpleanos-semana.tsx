@@ -5,65 +5,50 @@ import type { Route } from "next"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
-import { JdhButton } from "@/intranet/components/common/jdh-button"
 import { cn } from "@/intranet/lib/utils"
 
-import { empleadoHref } from "../directorio.config"
 import type { Empleado } from "../types"
+import {
+  agruparPorDia,
+  aIso,
+  aMs,
+  ALTO_FILA,
+  CumpleanosDiaItem,
+  DIA_MS,
+  diaSemana,
+  flechaClass,
+  MESES_LARGOS,
+  partes,
+} from "./cumpleanos-dia-item"
+import { CumpleanosDiaModal } from "./cumpleanos-dia-modal"
 
-const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-const MESES_LARGOS = [
-  "enero", "febrero", "marzo", "abril", "mayo", "junio",
-  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-]
-const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
-const DIA_MS = 86_400_000
+/** Días por página: lo que cabe en la casilla sin desplazar. */
+const POR_PAGINA = 3
 
-// Fechas como "YYYY-MM-DD" y aritmética en UTC: sin zona horaria de por
-// medio, el día no se corre ni en el servidor ni en el navegador.
-function aMs(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number)
-  return Date.UTC(y, m - 1, d)
-}
-function aIso(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10)
-}
-/** 0 = lunes … 6 = domingo. */
-function diaSemana(iso: string): number {
-  return (new Date(aMs(iso)).getUTCDay() + 6) % 7
-}
 function lunesDe(iso: string): string {
   return aIso(aMs(iso) - diaSemana(iso) * DIA_MS)
 }
-function partes(iso: string) {
-  const [, m, d] = iso.split("-").map(Number)
-  return { mes: m - 1, dia: d }
-}
 
-/** «Del 8 al 14 de diciembre» / «Del 29 de diciembre al 4 de enero». */
-function rango(lunes: string, domingo: string): string {
+/** «Semana del 7 al 13 de diciembre» / «Semana del 29 de diciembre al 4 de enero». */
+function rotuloSemana(lunes: string, domingo: string): string {
   const a = partes(lunes)
   const b = partes(domingo)
   const inicio = a.mes === b.mes ? `${a.dia}` : `${a.dia} de ${MESES_LARGOS[a.mes]}`
-  return `Del ${inicio} al ${b.dia} de ${MESES_LARGOS[b.mes]}`
+  return `Semana del ${inicio} al ${b.dia} de ${MESES_LARGOS[b.mes]}`
 }
 
 /**
- * Casilla de cumpleaños de la home, como lista y no como grilla de mes: cada
- * fila es una persona con una ficha de fecha (mes y día), su nombre, el día y
- * su cargo, y su sede. Arranca en la semana actual (lunes a domingo) y las
- * flechas avanzan o retroceden de a una semana; el calendario completo del
- * mes sigue en `/directorio/cumpleanos` («Ver todos»).
+ * Casilla de cumpleaños de la home: los días de una semana (lunes a domingo)
+ * en que alguien cumple años, uno por fila (`CumpleanosDiaItem`); cada fila
+ * abre el detalle del día en `CumpleanosDiaModal`. Las flechas cambian de
+ * semana; «Ver todos» lleva al calendario en `/directorio/cumpleanos`.
  *
- * Una semana puede traer más personas de las que caben en la casilla (que
- * mide lo mismo que el video y la noticia, ver `HomeSlider`): la lista se
- * desplaza por dentro, con una barra fina en el color de los bordes, la misma
- * en claro y en oscuro.
+ * Sin desplazamiento: tres días por página y, si la semana trae más, puntos
+ * para pasar de página. Abre en la semana de hoy y en la página donde está
+ * hoy, con hoy destacado.
  *
  * `hoy` llega del servidor (fecha de Colombia, `hoy()` de inicio): así la
  * semana inicial es la misma en el render del servidor y en el navegador.
- * Se agrupa por «MM-DD»: el año de nacimiento no importa para saber qué día
- * se celebra.
  */
 export function CumpleanosSemana({
   hoy,
@@ -76,121 +61,114 @@ export function CumpleanosSemana({
   cumpleanos: Empleado[]
   className?: string
 }) {
+  const porDia = React.useMemo(() => agruparPorDia(cumpleanos), [cumpleanos])
   const semanaActual = lunesDe(hoy)
-  const [lunes, setLunes] = React.useState(semanaActual)
 
-  const porDia = React.useMemo(() => {
-    const map = new Map<string, Empleado[]>()
-    for (const empleado of cumpleanos) {
-      if (!empleado.fechaNacimiento) continue
-      const key = empleado.fechaNacimiento.slice(5)
-      const lista = map.get(key)
-      if (lista) lista.push(empleado)
-      else map.set(key, [empleado])
-    }
-    return map
-  }, [cumpleanos])
+  const diasConCumpleanos = (lunes: string) =>
+    Array.from({ length: 7 }, (_, i) => aIso(aMs(lunes) + i * DIA_MS))
+      .map((iso) => ({ iso, empleados: porDia.get(iso.slice(5)) ?? [] }))
+      .filter((dia) => dia.empleados.length > 0)
 
-  const dias = Array.from({ length: 7 }, (_, i) => aIso(aMs(lunes) + i * DIA_MS))
-  const filas = dias.flatMap((iso) =>
-    (porDia.get(iso.slice(5)) ?? []).map((empleado) => ({ iso, empleado }))
-  )
-  const esEstaSemana = lunes === semanaActual
+  // Página inicial: la que contiene hoy (o la primera, si hoy nadie cumple).
+  const [vista, setVista] = React.useState(() => {
+    const indiceHoy = diasConCumpleanos(semanaActual).findIndex((d) => d.iso >= hoy)
+    return { lunes: semanaActual, pagina: Math.max(0, Math.floor(indiceHoy / POR_PAGINA)) }
+  })
+  const [diaAbierto, setDiaAbierto] = React.useState<string | null>(null)
+
+  const dias = diasConCumpleanos(vista.lunes)
+  const paginas = Math.ceil(dias.length / POR_PAGINA)
+  const visibles = dias.slice(vista.pagina * POR_PAGINA, (vista.pagina + 1) * POR_PAGINA)
+  const domingo = aIso(aMs(vista.lunes) + 6 * DIA_MS)
+  const cambiarSemana = (delta: number) =>
+    setVista((v) => ({ lunes: aIso(aMs(v.lunes) + delta * 7 * DIA_MS), pagina: 0 }))
 
   return (
     <section
       aria-labelledby="cumpleanos-semana"
       className={cn(
-        "flex flex-col rounded-[var(--jdh-radius-md)] border border-border bg-card p-5",
+        "flex flex-col rounded-[var(--jdh-radius-md)] border border-border bg-card p-4",
         className
       )}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="cumpleanos-semana" className="text-base font-bold">
+      <div className="flex items-baseline justify-between gap-3 px-2">
+        <h2 id="cumpleanos-semana" className="text-sm font-bold">
           Cumpleaños
         </h2>
         <Link
           href={"/directorio/cumpleanos" as Route}
-          className="text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+          className="text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
         >
           Ver todos
         </Link>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <p aria-live="polite" className="text-sm text-[var(--color-text-secondary)]">
-          {esEstaSemana ? "Esta semana · " : ""}
-          {rango(dias[0], dias[6])}
+      <div className="mt-1 flex items-center justify-between gap-2 px-2">
+        <p aria-live="polite" className="text-xs text-[var(--color-text-secondary)]">
+          {rotuloSemana(vista.lunes, domingo)}
         </p>
         <div className="flex shrink-0 items-center gap-1">
-          <JdhButton
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Semana anterior"
-            onClick={() => setLunes((l) => aIso(aMs(l) - 7 * DIA_MS))}
-          >
+          <button type="button" aria-label="Semana anterior" className={flechaClass} onClick={() => cambiarSemana(-1)}>
             <ChevronLeft />
-          </JdhButton>
-          <JdhButton
-            variant="secondary"
-            size="icon-sm"
-            aria-label="Semana siguiente"
-            onClick={() => setLunes((l) => aIso(aMs(l) + 7 * DIA_MS))}
-          >
+          </button>
+          <button type="button" aria-label="Semana siguiente" className={flechaClass} onClick={() => cambiarSemana(1)}>
             <ChevronRight />
-          </JdhButton>
+          </button>
         </div>
       </div>
 
-      {filas.length > 0 ? (
-        <ul className="-mx-2 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin]">
-          {filas.map(({ iso, empleado }) => {
-            const { mes, dia } = partes(iso)
-            const esHoy = iso === hoy
-            return (
-              <li key={`${iso}-${empleado.id}`}>
-                <Link
-                  href={empleadoHref(empleado.id) as Route}
-                  className="flex items-center gap-4 rounded-md py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "flex size-12 shrink-0 flex-col items-center justify-center rounded-[var(--jdh-radius-sm)] border leading-none",
-                      esHoy
-                        ? "border-transparent bg-foreground text-background"
-                        : "border-border bg-card"
-                    )}
-                  >
-                    <span className="text-[0.6875rem] font-medium uppercase">
-                      {MESES_CORTOS[mes]}
-                    </span>
-                    <span className="mt-1 text-lg font-bold">{dia}</span>
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
-                      {empleado.nombre}
-                    </span>
-                    <span className="block truncate text-xs text-[var(--color-text-secondary)]">
-                      {esHoy ? "Hoy" : `${DIAS[diaSemana(iso)]} ${dia}`}
-                      {empleado.cargo ? ` · ${empleado.cargo}` : ""}
-                    </span>
-                    {empleado.sede ? (
-                      <span className="block truncate text-xs text-[var(--color-text-secondary)]">
-                        {empleado.sede}
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
+      {visibles.length > 0 ? (
+        <ul
+          className="mt-2 space-y-1"
+          style={{ minHeight: POR_PAGINA * ALTO_FILA + (POR_PAGINA - 1) * 4 }}
+        >
+          {visibles.map(({ iso, empleados }) => (
+            <li key={iso}>
+              <CumpleanosDiaItem
+                iso={iso}
+                empleados={empleados}
+                esHoy={iso === hoy}
+                onOpen={() => setDiaAbierto(iso)}
+              />
+            </li>
+          ))}
         </ul>
       ) : (
-        <p className="mt-4 flex-1 text-sm text-[var(--color-text-secondary)]">
-          Nadie cumple años {esEstaSemana ? "esta" : "esa"} semana.
+        <p className="mt-3 px-2 text-sm text-[var(--color-text-secondary)]">
+          Nadie cumple años {vista.lunes === semanaActual ? "esta" : "esa"} semana.
         </p>
       )}
+
+      {paginas > 1 ? (
+        <div className="mt-auto flex justify-center gap-0.5 pt-1">
+          {Array.from({ length: paginas }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Página ${i + 1} de ${paginas}`}
+              aria-current={i === vista.pagina ? "page" : undefined}
+              onClick={() => setVista((v) => ({ ...v, pagina: i }))}
+              className="group flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full transition-colors",
+                  i === vista.pagina ? "bg-foreground" : "bg-[var(--color-border-strong)] group-hover:bg-foreground/60"
+                )}
+              />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <CumpleanosDiaModal
+        open={diaAbierto !== null}
+        onOpenChange={(open) => {
+          if (!open) setDiaAbierto(null)
+        }}
+        fecha={diaAbierto}
+        empleados={diaAbierto ? (porDia.get(diaAbierto.slice(5)) ?? []) : []}
+      />
     </section>
   )
 }

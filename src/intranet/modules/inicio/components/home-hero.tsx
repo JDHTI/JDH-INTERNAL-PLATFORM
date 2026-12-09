@@ -42,8 +42,9 @@ import { NotaMotivacional } from "./nota-motivacional"
  * primera pantalla termina justo bajo las casillas: se ven enteras y no asoma
  * la imagen del bloque siguiente (contenido semanal), que cortada se leía
  * como un error. `100svh − 258px − --home-card-h`, donde 258px es el chrome
- * (118: header 69 + menú 49), el respiro bajo el hero (48), el titular con su
- * bajada (60), el espacio titular-casillas (16) y un margen al pie (16).
+ * (118: header 69 + menú 49), el aire bajo el hero (32), el titular con su
+ * bajada (60), el mismo aire entre titular y casillas (32) y un margen al
+ * pie (16).
  * Mínimo 240px. Es
  * un `min-height`: si el saludo y la frase apilados (mobile) necesitan más,
  * el hero crece y nunca los corta. Con la barra de avisos visible o un
