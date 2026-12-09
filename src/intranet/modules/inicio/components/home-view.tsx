@@ -1,4 +1,3 @@
-import { buildCalendarGrid, currentMesId } from "@/intranet/lib/date"
 import { NuevosIngresos } from "@/intranet/modules/directorio"
 import type { Empleado, EmpleadoDetalle } from "@/intranet/modules/directorio"
 import { ComunicadoDestacado } from "@/intranet/modules/noticias"
@@ -9,11 +8,10 @@ import type {
   FraseMotivacional,
   Quinquenio,
 } from "../types"
+import { hoy as hoyEnColombia } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
-import { HomeGreeting } from "./home-greeting"
 import { HomeHero } from "./home-hero"
 import { HomeSlider } from "./home-slider"
-import { NotaMotivacional } from "./nota-motivacional"
 import { QuinqueniosCarousel } from "./quinquenios-carousel"
 
 interface HomeViewProps {
@@ -43,12 +41,13 @@ interface HomeViewProps {
  * `.claude/ARCHITECTURE.md` 2026-07-30).
  *
  * Orden de la página, de arriba a abajo:
- * 1. Saludo (grande, alineado a la izquierda, sin breadcrumb) + nota
- *    motivacional (card pequeña, a la derecha en `sm:` y arriba en mobile).
- * 2. Banner (full-bleed).
+ * 1. Hero full-bleed con el saludo y la frase motivacional flotando sobre la
+ *    foto (ver `HomeHero`).
+ * 2. Respiro de papel bajo el hero (el `pb-*` de su envoltorio, más abajo).
  * 3. Comunicado destacado — fila propia, ancho completo.
- * 4. Slider de 3 casillas (video / noticia rotando sola / calendario de
- *    cumpleaños del mes) — fila propia, ancho completo.
+ * 4. Rótulo «Todo lo que pasa en JDH» + fila de 3 casillas del mismo alto
+ *    (video / noticia rotando sola / cumpleaños de la semana), ver
+ *    `HomeSlider`. Hero, rótulo y casillas llenan juntos la primera pantalla.
  * 5. Contenido semanal (2/3) + columna derecha (1/3): carrusel de
  *    quinquenios encima de próximos eventos — dos widgets propios, no un
  *    único bloque, así que la columna es un `flex` vertical en vez de un
@@ -71,44 +70,57 @@ export function HomeView({
   nuevosIngresos,
   quinquenios,
 }: HomeViewProps) {
-  const mes = currentMesId()
-  const dias = buildCalendarGrid(mes)
+  // Fecha de Colombia del mismo instante que el saludo (`nowIso`).
+  const hoy = hoyEnColombia(new Date(nowIso))
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} />
-        <NotaMotivacional frase={fraseMotivacional} />
-      </div>
+    // `--home-card-h`: el alto de las tres casillas de `HomeSlider`, el 16:9
+    // del ancho de una (así el video llena la suya sin franjas negras), con
+    // piso de 280px para que quepan tres cumpleaños sin desplazar. El ancho
+    // sale del layout: el <main> mide `min(100vw, --container-wide)` menos
+    // 48px de padding, y el carrusel deja 16px entre casillas (3 por fila
+    // desde `lg:`, 2 desde `sm:`, 1 debajo). Se define aquí y no en el
+    // slider porque el hero también lo usa para calcular su alto.
+    <div className="space-y-8 [--home-card-h:max(280px,calc((100vw_-_48px)*9/16))] sm:[--home-card-h:max(280px,calc((100vw_-_64px)/2*9/16))] lg:[--home-card-h:max(280px,calc((min(100vw,var(--container-wide))_-_80px)/3*9/16))]">
+      {/* `-mt-8` anula el `py-8` del <main>: el hero arranca pegado al menú,
+          sin una franja de papel entre el chrome negro y la foto.
 
-      {/* El hero cierra en ink (su degradado) y el comunicado destacado ES
+          El hero cierra en ink (su degradado) y el comunicado destacado ES
           ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
           contenedor, los dos bloques oscuros se leen como una sola mancha
-          full-bleed. Este respiro suma al `space-y-8` del contenedor hasta
-          64px en mobile y 96px desde `lg:` — la franja de papel que separa
-          las dos manchas, sin dejar un vacío que empuje el comunicado fuera
-          de la primera pantalla. Es la única pieza de la página con espacio
-          "de más" a propósito: para subir o bajar el comunicado, este `pb-*`
-          y el `260px` del alto de `HomeHero` (que desde `lg:` se deriva del
-          viewport) son los números a tocar.
-
-          Va como padding de un envoltorio, no como `mb-*` del hero: los
-          márgenes verticales de hermanos en flujo colapsan, así que un margen
-          se comería contra el `margin-top` que pone `space-y-8` y no
-          cambiaría nada. Tampoco como padding del propio `<section>`, que
-          estiraría la imagen (`fill` + `overflow-hidden`). */}
-      <div className="pb-8 lg:pb-16">
-        <HomeHero />
+          full-bleed. Los separa el `space-y-8` del contenedor (32px), la
+          franja de papel entre las dos manchas. Sin comunicado lo que sigue
+          al hero es el titular, con los mismos 32px arriba y abajo. El alto de
+          `HomeHero` cuenta con esos espacios (ver los 258px que resta allí):
+          si cambian, hay que cambiar ese número. */}
+      <div className="-mt-8">
+        <HomeHero
+          nombreUsuario={nombreUsuario}
+          nowIso={nowIso}
+          frase={fraseMotivacional}
+        />
       </div>
 
       <ComunicadoDestacado noticia={comunicadoDestacado} />
 
-      <HomeSlider
-        noticias={noticias}
-        cumpleanos={cumpleanos}
-        mes={mes}
-        dias={dias}
-      />
+      {/* El titular de la intranet abre el bloque del video, las noticias y
+          los cumpleaños: título de sección con su bajada debajo, un escalón
+          por debajo del saludo del hero (text-2xl contra text-4xl), que sigue
+          siendo el título de la página. */}
+      {/* `space-y-8`, el mismo aire que lo separa del hero arriba: el
+          titular queda centrado entre la foto y las casillas. */}
+      <section aria-labelledby="home-titular" className="space-y-8">
+        <div className="space-y-1">
+          <h2 id="home-titular" className="text-2xl font-bold tracking-tight text-balance">
+            Todo lo que pasa en JDH, en un solo lugar
+          </h2>
+          <p className="text-sm text-[var(--color-text-secondary)] sm:text-base">
+            Noticias y comunicados de las siete sedes, reunidos en una sola
+            plataforma.
+          </p>
+        </div>
+        <HomeSlider noticias={noticias} cumpleanos={cumpleanos} hoy={hoy} />
+      </section>
 
       {/* Contenido semanal (2 de 3 columnas) + próximos eventos (1 de 3).
           `items-start` a propósito: sin comunicado/cumpleaños compartiendo

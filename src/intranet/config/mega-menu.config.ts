@@ -1,65 +1,37 @@
-import type { NavLink } from "@/intranet/lib/navigation"
-
 /**
- * A mega-menu group. `moduleIds` pulls live modules from the registry (their
- * icon/title/description/href resolved client-side); `links` adds extra static
- * links that aren't modules. A group can use either or both.
+ * A group of the «Explorar todo» map: a title and the modules it lists, by
+ * registry id. Each module shows with its sub-pages under it
+ * (`subpaginasDe`, `site-map.ts`).
  */
 export interface MegaMenuGroup {
   id: string
   title: string
-  /** Module ids to surface in this group (resolved against the registry). */
-  moduleIds?: string[]
-  /** Extra non-module links. */
-  links?: NavLink[]
-}
-
-export interface MegaMenuConfig {
-  groups: MegaMenuGroup[]
-  /** Optional highlighted card at the side of the panel. */
-  featured?: {
-    title: string
-    description: string
-    href: `/${string}`
-    cta: string
-  }
+  moduleIds: string[]
 }
 
 /**
- * Content for the "Explorar todo" mega menu. The design only defined the
- * trigger, so the panel is composed here: grouped module shortcuts plus a
- * featured highlight. Keep `href`s pointing at existing module roots until
- * their sub-pages exist (typedRoutes would let a missing route 404).
+ * «Explorar todo» is the full map of the intranet (decided 2026-12-09): every
+ * module the person can open, each with its sub-pages, which the main nav
+ * does not show (the SIG modules, Cumpleaños, the design system pages), plus
+ * what has no place in the nav (Mi perfil, Ayuda y soporte). The nav is for
+ * going somewhere fast; this is for seeing everything there is. On mobile it
+ * is also the only full menu.
+ *
+ * Every registered module must sit in one group, or it would be missing
+ * from the map. The groups follow what each module is for.
  */
-export const megaMenuConfig: MegaMenuConfig = {
-  groups: [
-    {
-      id: "comunicacion",
-      title: "Comunicación",
-      moduleIds: ["noticias"],
-    },
-    {
-      id: "recursos",
-      title: "Recursos",
-      moduleIds: [
-        "induccion",
-        "sig",
-        "directorio",
-        "catalogo",
-        "marca",
-      ],
-    },
-    {
-      id: "servicios",
-      title: "Servicios y soporte",
-      moduleIds: ["autogestion", "ayuda"],
-    },
-  ],
-  featured: {
-    title: "Noticias y comunicados",
-    description:
-      "Mantente al día con los anuncios corporativos y novedades de la organización.",
-    href: "/noticias",
-    cta: "Ver novedades",
+export const megaMenuGroups: MegaMenuGroup[] = [
+  { id: "comunicacion", title: "Comunicación", moduleIds: ["noticias"] },
+  { id: "gestion", title: "Gestión", moduleIds: ["sig"] },
+  {
+    id: "personas",
+    title: "Personas",
+    moduleIds: ["directorio", "organigrama", "induccion"],
   },
-}
+  {
+    id: "herramientas",
+    title: "Herramientas",
+    moduleIds: ["autogestion", "catalogo", "marca"],
+  },
+  { id: "cuenta", title: "Tu cuenta", moduleIds: ["perfil", "ayuda"] },
+]

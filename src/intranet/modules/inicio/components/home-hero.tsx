@@ -1,86 +1,81 @@
 import Image from "next/image"
 
-import { siteConfig } from "@/intranet/config/site"
+import type { FraseMotivacional } from "../types"
+import { HomeGreeting } from "./home-greeting"
 
 /**
- * Banner principal de la home: la foto corporativa del equipo en bodega
- * (`public/photos/equipo.webp`) a todo el ancho de la PANTALLA, no del
- * contenedor. Encuadre `50% 10%`, no centrado: la foto es 16:9 y el banner
- * ronda 3:1, así que `object-cover` recorta casi un tercio del alto; centrado
- * ese recorte se come las cabezas del equipo, anclado arriba las conserva y
- * lo que se pierde son piernas, que de todas formas tapa el degradado. Rompe
- * deliberadamente el
- * `max-w-[var(--container-wide)]` + `px-6` de `(intranet)/layout.tsx` para que
- * abarque casi todo el viewport, mucho más que el resto del contenido.
+ * Apertura de la home: el banner de diseño (`public/photos/hero-home.jpg`,
+ * 1920×510, ~3,76:1) a todo el ancho de la PANTALLA, con un solo bloque de
+ * texto a la izquierda (`HomeGreeting`): la fecha, el saludo (el `h1` de la
+ * página) y la frase motivacional debajo.
  *
- * La técnica (`relative left-1/2 w-screen -translate-x-1/2`) no depende del
- * padding/max-width del ancestro: `left-1/2` desplaza el borde izquierdo al
- * centro del bloque contenedor (que está centrado por `mx-auto`, es decir, al
- * centro real del viewport), y `-translate-x-1/2` retrocede la mitad del
- * ANCHO PROPIO del elemento (`100vw`) — no del contenedor —, dejando el borde
- * izquierdo exactamente en `0`. Funciona sin tocar `layout.tsx` (que afectaría
- * a todas las páginas) y sin depender del valor exacto del padding del
- * `<main>`. Requiere que no haya scroll horizontal visible para que `100vw`
- * coincida con el viewport real — ya se cumple (`scrollbar-width: none` +
- * `overflow-x: hidden` en `body`, ver `.claude/ARCHITECTURE.md` 2026-07-27).
+ * El banner viene compuesto para esto: la persona a la derecha y la pared
+ * clara a la izquierda, libre para el texto. Por eso desde `lg:` el texto va
+ * en ink sobre la pared, sin sombras ni degradados (ink sobre el color de
+ * relleno de la pared, 8.9:1), y la foto se ve tal cual. Es la misma en los dos
+ * temas, así que el texto también.
  *
- * El texto vuelve a alinearse al `max-w`/`px-6` de la página (no al borde de
- * la pantalla) para que el título quede en la misma columna que el saludo de
- * arriba — solo la imagen es full-bleed, no la tipografía.
+ * Mobile parte de la misma imagen: va arriba, a todo el ancho y en su
+ * proporción, completa y sin recorte (390px → ~104px de alto); el texto va
+ * debajo, en blanco sobre el fondo ink. Ahí el alto del hero es el de la
+ * imagen más el texto.
  *
- * Usa `next/image` (y no el `<img>` plano de `OverlayCard`) a propósito: es el
- * LCP de la página, así que `fill` + `sizes` dejan que Next sirva el tamaño que
- * corresponda y `priority` evita el lazy-load que retrasaría justo el elemento
- * que define la métrica. La fuente es el derivado de
- * `scripts/generate-photo-assets.mjs` (antes era el PNG de ~1.8 MB en la raíz
- * de `public/`).
+ * El titular de la intranet («Todo lo que pasa en JDH, en un solo lugar») no
+ * va sobre la foto: abre la sección del video, las noticias y los cumpleaños
+ * (`HomeView`).
  *
- * Sin bordes redondeados: al ser edge-to-edge, un radio se vería como un
- * corte flotante en vez de una esquina real de la pantalla.
+ * La técnica full-bleed (`relative left-1/2 w-screen -translate-x-1/2`) no
+ * depende del padding/max-width del ancestro: `left-1/2` lleva el borde
+ * izquierdo al centro real del viewport y `-translate-x-1/2` retrocede la
+ * mitad del ancho propio (`100vw`). Requiere que no haya scroll horizontal
+ * visible (`overflow-x: hidden` en `body`).
  *
- * Alto: el banner busca presencia sin tragarse la primera pantalla — junto
- * con el respiro que `HomeView` deja debajo, el comunicado destacado asoma
- * apenas al cargar e invita a bajar. Un alto fijo solo cuadraba ese encuadre
- * en una resolución (460px se veía bien en 1280×720 pero quedaba como franja
- * en 1920×1080), así que desde `lg:` el alto se deriva del viewport:
+ * Alto desde `lg:`: lo que sobra de la primera pantalla después del chrome,
+ * el titular y las tres casillas de `HomeSlider`, así la primera pantalla
+ * termina justo bajo las casillas. `100svh − 258px − --home-card-h`, donde
+ * 258px es el chrome (118: header 69 + menú 49), el aire bajo el hero (32),
+ * el titular con su bajada (60), el aire entre titular y casillas (32) y un
+ * margen al pie (16). Mínimo 240px. Con la barra de avisos visible o un
+ * comunicado destacado, la cuenta se corre esos píxeles.
  *
- * - `100svh - 260px`: lo que deja libre el chrome + saludo + respiro de
- *   arriba. En 1280×720 da los mismos 460px de antes; en 1920×1080, 820px.
- * - `min(…, 48vw)`: tope por ancho, para que en pantallas altas y angostas
- *   (tablet vertical, ventana partida) no se vuelva casi cuadrado. Mantiene
- *   la proporción en ~2.3–2.8:1 en los monitores habituales.
- * - `clamp(420px, …, 960px)`: piso para ventanas muy bajas, techo para 4K.
+ * Sin zoom: el banner no se estira para llenar el ancho (en un portátil la
+ * caja ronda 6:1 contra los 3,76:1 de la imagen, y `object-cover` a todo el
+ * ancho la ampliaba hasta cortar la cabeza). Se muestra entero, a la altura
+ * del hero y contra el borde derecho; a la izquierda sigue el color de su
+ * borde (`--color-home-hero-fill`). En pantallas más altas que 3,76:1 el
+ * banner sale más ancho que la ventana y pierde un poco de pared por la
+ * izquierda.
  *
- * Por debajo de `lg:` siguen los altos fijos (320/400px): en mobile y tablet
- * el contenido de arriba se apila y su alto varía demasiado para restarlo.
- * Si cambia el alto del chrome o del saludo, el `260px` es el número a
- * revisar, junto con el `pb-*` de `HomeView`.
+ * `next/image` con `priority`: es el LCP de la página.
  */
-export function HomeHero() {
+export function HomeHero({
+  nombreUsuario,
+  nowIso,
+  frase,
+}: {
+  nombreUsuario: string
+  nowIso: string
+  frase: FraseMotivacional | null
+}) {
   return (
-    <section className="relative left-1/2 h-[320px] w-screen -translate-x-1/2 overflow-hidden sm:h-[400px] lg:h-[clamp(420px,min(calc(100svh_-_260px),48vw),960px)]">
-      <Image
-        src="/photos/equipo.webp"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover object-[50%_10%]"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-ink)]/85 via-[var(--color-ink)]/40 to-transparent" />
+    <section className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden bg-[var(--color-ink)] lg:flex lg:min-h-[max(240px,calc(100svh_-_258px_-_var(--home-card-h)))] lg:items-center lg:bg-[var(--color-home-hero-fill)]">
+      {/* El banner en su proporción (1920:510), sin zoom ni recorte: desde
+          `lg:` mide el alto del hero y va contra el borde derecho; el ancho
+          que sobra a la izquierda lo llena `--color-home-hero-fill`, el color
+          del borde del banner. En mobile, a todo el ancho. */}
+      <div className="relative aspect-[1920/510] w-full lg:absolute lg:inset-y-0 lg:right-0 lg:w-auto">
+        <Image
+          src="/photos/hero-home.jpg"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 1024px) 70vw, 100vw"
+          className="object-cover"
+        />
+      </div>
 
-      <div className="absolute inset-x-0 bottom-0">
-        <div className="mx-auto flex w-full max-w-[var(--container-wide)] flex-col gap-2 px-6 pb-6 text-[var(--color-on-ink)] sm:pb-8 2xl:gap-3 2xl:pb-12">
-          <p className="font-mono text-xs tracking-[0.08em] text-[var(--color-on-ink-muted)] uppercase 2xl:text-sm">
-            {siteConfig.company}
-          </p>
-          <h2 className="max-w-3xl text-2xl font-bold tracking-tight text-balance sm:text-3xl lg:text-4xl 2xl:max-w-4xl 2xl:text-5xl">
-            Todo lo que pasa en JDH, en un solo lugar
-          </h2>
-          <p className="max-w-2xl text-sm text-[var(--color-on-ink-muted)] sm:text-base 2xl:text-lg">
-            Noticias, comunicados y el directorio de la compañía.
-          </p>
-        </div>
+      <div className="relative mx-auto w-full max-w-[var(--container-wide)] px-6 py-5 text-[var(--color-on-ink)] lg:py-8 lg:text-[var(--color-ink)]">
+        <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} frase={frase} />
       </div>
     </section>
   )

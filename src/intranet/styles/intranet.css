@@ -102,6 +102,12 @@
   --color-on-ink-muted: var(--overlay-on-dark-64);
   --color-ink-border: var(--overlay-on-dark-12);
 
+  /* Fondo del hero de la home a la izquierda del banner: el color del borde
+     izquierdo de public/photos/hero-home.jpg (promedio muestreado), así el
+     banner sin recorte continúa sin costura. Fijo en los dos temas, como la
+     foto. Ink encima: 8.9:1. Si cambia el banner, se vuelve a muestrear. */
+  --color-home-hero-fill: #b6bebf;
+
   /* Paper chrome: fixed, white in both themes (main nav, footer in dark) */
   --color-paper: var(--neutral-0);
   --color-paper-hover: var(--neutral-100);

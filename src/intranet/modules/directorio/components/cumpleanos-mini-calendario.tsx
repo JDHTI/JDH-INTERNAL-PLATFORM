@@ -23,6 +23,8 @@ interface CumpleanosMiniCalendarioProps {
   dias: CalendarioDia[]
   /** Todos los empleados con fecha de nacimiento registrada (sin límite ni filtro de mes). */
   cumpleanos: Empleado[]
+  /** Pisa el alto (440px por defecto); la home lo iguala al de las otras casillas. */
+  className?: string
 }
 
 /** "2026-08" → "Cumpleaños del mes de agosto" — sin año, es un rótulo recurrente. */
@@ -56,6 +58,7 @@ export function CumpleanosMiniCalendario({
   mes: mesInicial,
   dias: diasInicial,
   cumpleanos,
+  className,
 }: CumpleanosMiniCalendarioProps) {
   const [mes, setMes] = React.useState(mesInicial)
   const [diaAbierto, setDiaAbierto] = React.useState<string | null>(null)
@@ -80,8 +83,16 @@ export function CumpleanosMiniCalendario({
   }, [dias])
 
   return (
-    <div className="flex h-[440px] flex-col rounded-[var(--jdh-radius-md)] border border-border bg-card p-6">
-      <div className="mb-4 flex items-center justify-between gap-2">
+    // Las filas de días son `auto-rows-fr` dentro de `flex-1`: se reparten el
+    // alto que quede, así que el calendario cabe en una casilla más baja (la
+    // home lo deja en ~280px) con celdas de ~30px en vez de cortarse.
+    <div
+      className={cn(
+        "flex h-[440px] flex-col rounded-[var(--jdh-radius-md)] border border-border bg-card p-5",
+        className
+      )}
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-base font-bold capitalize">{tituloMes(mes)}</h2>
         <div className="flex items-center gap-1">
           <JdhButton

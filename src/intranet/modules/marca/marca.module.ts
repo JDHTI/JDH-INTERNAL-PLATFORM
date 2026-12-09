@@ -15,12 +15,29 @@ export const marcaModule = defineModule({
   nav: {
     section: "main",
     order: 60,
+    panel: {
+      title: "Cómo se ve y cómo habla JDH",
+      description:
+        "La referencia para usar bien la marca en piezas, documentos y pantallas.",
+    },
+    // Las descripciones resumen las secciones que tiene cada página.
     children: [
-      { label: "Manual de marca", href: "/marca" },
-      { label: "Design system", href: "/marca/design-system" },
+      {
+        label: "Manual de marca",
+        href: "/marca",
+        description:
+          "Historia, misión, valores, logo, colores, tipografía y tono de voz.",
+      },
+      {
+        label: "Design system",
+        href: "/marca/design-system",
+        description: "Principios, tokens y anti-patrones de la interfaz web.",
+      },
       {
         label: "Catálogo de componentes",
         href: "/marca/design-system/componentes",
+        description:
+          "Botones, formularios, tarjetas, tablas y demás piezas, con sus estados.",
       },
     ],
   },

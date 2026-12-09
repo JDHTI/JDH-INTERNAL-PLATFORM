@@ -25,7 +25,14 @@ const AUTOPLAY_DELAY_MS = 5000
  * en fila. Mismo patrón de autoplay + `prefers-reduced-motion` que el
  * carrusel de noticias original.
  */
-export function NoticiasMiniSlider({ noticias }: { noticias: Noticia[] }) {
+export function NoticiasMiniSlider({
+  noticias,
+  cardClassName,
+}: {
+  noticias: Noticia[]
+  /** Pisa el alto de la tarjeta (`size="xl"`, 440px); la home lo iguala al del video. */
+  cardClassName?: string
+}) {
   const reduce = useReducedMotion()
   const puedeCiclar = noticias.length > 1
 
@@ -59,6 +66,7 @@ export function NoticiasMiniSlider({ noticias }: { noticias: Noticia[] }) {
               src={noticia.coverImage}
               alt=""
               size="xl"
+              className={cardClassName}
               eyebrow={
                 noticia.tipo === "comunicado" ? "Comunicado" : noticia.category
               }

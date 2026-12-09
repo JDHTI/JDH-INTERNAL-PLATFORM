@@ -26,6 +26,8 @@ export interface MainNavItem {
   children?: NavLink[]
   /** Trailing link after a separator in the dropdown. */
   childrenFooter?: NavLink
+  /** Heading of the panel the children open in (title + one sentence). */
+  panel?: { title: string; description: string }
   /** Rendered muted + non-interactive, with a tooltip reason. */
   disabled?: boolean
   disabledReason?: string
@@ -67,6 +69,7 @@ export function resolveMainNav(
       order: mod.nav?.order ?? 0,
       children: mod.nav?.children,
       childrenFooter: mod.nav?.childrenFooter,
+      panel: mod.nav?.panel,
     }))
 
   const alignRank = (item: MainNavItem) => (item.align === "end" ? 1 : 0)

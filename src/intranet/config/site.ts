@@ -3,11 +3,12 @@
  * (URLs, keys) belongs in env vars, not here.
  */
 export const siteConfig = {
-  name: "JDH Intranet",
-  shortName: "Intranet",
+  /** El nombre de la intranet desde 2026-12-09 (logo en `public/logos/pipol*.svg`). */
+  name: "PIPOL",
+  shortName: "PIPOL",
   company: "Juan D. Hoyos Distribuciones",
   companyLegal: "Juan D. Hoyos Distribuciones S.A.S.",
-  description: "Intranet corporativa de Juan D. Hoyos Distribuciones",
+  description: "La intranet de Juan D. Hoyos Distribuciones",
   locale: "es-CO",
   /** Shown in the footer legal bar. */
   version: "v1.0.0 · Fase 1",

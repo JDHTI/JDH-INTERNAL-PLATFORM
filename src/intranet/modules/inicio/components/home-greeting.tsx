@@ -1,38 +1,45 @@
 import { FadeIn } from "@/intranet/components/motion/fade-in"
 
 import { primerNombre, saludoPara } from "../inicio.config"
+import type { FraseMotivacional } from "../types"
 import { HomeDate } from "./home-date"
+import { NotaMotivacional } from "./nota-motivacional"
 
 /**
- * Saludo de apertura de la home — grande y alineado a la izquierda del todo
- * de la página (no un `SectionHeader`, que solo llega a `text-3xl sm:text-4xl`
- * incluso en `size="hero"`, y ese tamaño además fuerza el centrado:
- * `const centered = align === "center" || size === "hero"` en
- * `section-header.tsx`, sin forma de pedir "hero" grande + `align="start"").
+ * Bloque de texto del hero (`HomeHero`): la fecha arriba, como un dato chico;
+ * el saludo, el `h1` de la página; y justo debajo la frase motivacional, que
+ * se lee como su continuación («Buenos días, Ana» / «Cada gran logro…»).
+ *
+ * El color lo pone el hero (`currentColor`): ink sobre la pared clara del
+ * banner desde `lg:`, blanco sobre el fondo ink en mobile. La fecha y la
+ * frase van en ese mismo color con menos opacidad.
+ *
+ * Grande y alineado a la izquierda de la columna de la página (no un
+ * `SectionHeader`, que solo llega a `text-3xl sm:text-4xl` incluso en
+ * `size="hero"`, y ese tamaño además fuerza el centrado).
  *
  * `FadeIn` reemplaza la animación de entrada que daba `SectionHeader` (vía
  * `Stagger`/`StaggerItem`) para no perderla al dejar de usarlo.
- *
- * La frase motivacional ya no vive aquí dentro — es su propia card
- * (`NotaMotivacional`), al lado derecho de este bloque (ver el `flex` que los
- * envuelve en `HomeView`).
  */
 export function HomeGreeting({
   nombreUsuario,
   nowIso,
+  frase,
 }: {
   nombreUsuario: string
   nowIso: string
+  frase: FraseMotivacional | null
 }) {
   const nombre = primerNombre(nombreUsuario)
   const saludo = saludoPara(new Date(nowIso))
 
   return (
-    <FadeIn className="min-w-0 flex-1 space-y-2">
-      <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl lg:text-5xl">
+    <FadeIn className="min-w-0 max-w-xl space-y-2">
+      <HomeDate nowIso={nowIso} />
+      <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         {nombre ? `${saludo}, ${nombre}` : saludo}
       </h1>
-      <HomeDate nowIso={nowIso} />
+      <NotaMotivacional frase={frase} />
     </FadeIn>
   )
 }
