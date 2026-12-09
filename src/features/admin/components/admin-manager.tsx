@@ -95,7 +95,7 @@ const SECTION_COPY: Record<AdminSection, string> = {
     "Los maestros que la plataforma lee del DWH, cuándo se actualizan y todos sus registros. Qué maestros ve cada área se elige en Módulos por área.",
 };
 
-const MEMBERS_PER_PAGE = 10;
+const MEMBERS_PER_PAGE = 5;
 const ALL_ROLES = "all";
 
 const EMPTY_AREA: AreaDraft = {
@@ -241,7 +241,10 @@ export default function AdminManager({ section }: { section: AdminSection }) {
   };
 
   return (
-    <div className="space-y-6">
+    // From 2xl, where roles and members sit side by side, Áreas y equipos fills the content
+    // area (main > this div, no wrapper in between): its columns end at the bottom edge of
+    // the screen and scroll inside.
+    <div className={cn("space-y-6", section === "areas" && "2xl:flex 2xl:h-full 2xl:flex-col")}>
       <PageHeader
         title={sectionName}
         description={SECTION_COPY[section]}
@@ -278,7 +281,8 @@ export default function AdminManager({ section }: { section: AdminSection }) {
       </Dialog>
 
       {section === "areas" ? (
-        <div className="space-y-4">
+        // On a short screen the columns stop shrinking at 34rem and the page scrolls instead.
+        <div className="space-y-4 2xl:flex 2xl:min-h-[34rem] 2xl:flex-1 2xl:flex-col">
           {areasQuery.isPending ? (
             <LoadingBlock label="Cargando áreas" />
           ) : areasQuery.isError ? (
@@ -286,17 +290,20 @@ export default function AdminManager({ section }: { section: AdminSection }) {
           ) : areas.length === 0 ? (
             <EmptyBlock onCreate={openCreateArea} />
           ) : (
-            <div className="grid gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.6fr)]">
-              <section className="rounded-lg border border-border bg-surface">
+            <div className="grid gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.6fr)] xl:items-start 2xl:min-h-0 2xl:flex-1 2xl:grid-rows-[minmax(0,1fr)] 2xl:items-stretch">
+              {/* From xl the card stays in view while the page scrolls, and runs at most
+                  to the bottom edge: 7.5rem is the 4.5rem header plus main's 1.5rem
+                  padding above and below (app-layout-frame). */}
+              <section className="rounded-lg border border-border bg-surface xl:sticky xl:top-6 xl:flex xl:max-h-[calc(100dvh-7.5rem)] xl:min-h-0 xl:flex-col">
                 <div className="border-b border-border px-4 py-3">
                   <h2 className="font-semibold">Áreas ({areas.length})</h2>
                   <p className="text-xs text-text-secondary">Selecciona un área para administrar su equipo.</p>
                 </div>
-                {/* The list shows exactly six 64px rows. Separators go on top of
-                    each row: a bottom border on the sixth would sit against the
-                    card edge whenever the list scrolls. */}
-                <div className="relative">
-                <ul ref={attachAreas} style={areaFade} className="max-h-96 snap-y snap-mandatory overflow-y-auto overscroll-contain no-scrollbar">
+                {/* Six 64px rows below xl; from xl the list runs to the bottom of the
+                    screen. Separators go on top of each row: a bottom border on the
+                    last one would sit against the card edge whenever the list scrolls. */}
+                <div className="relative xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
+                <ul ref={attachAreas} style={areaFade} className="max-h-96 snap-y snap-mandatory overflow-y-auto overscroll-contain no-scrollbar xl:max-h-none xl:min-h-0 xl:flex-1">
                   {areas.map((area) => (
                       <li
                         key={area.id}
@@ -654,7 +661,7 @@ function AreaDetails({
   };
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4 2xl:flex 2xl:min-h-0 2xl:flex-col">
       <div className="rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
@@ -687,9 +694,9 @@ function AreaDetails({
       />
 
       {/* Side by side only on very wide screens: beside the areas list, half the width
-          truncated every member's name and role. */}
-      <div className="grid gap-4 2xl:grid-cols-2">
-        <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
+          truncated every member's name and role. There, each card scrolls its own list. */}
+      <div className="grid gap-4 2xl:min-h-0 2xl:flex-1 2xl:grid-cols-2 2xl:grid-rows-[minmax(0,1fr)]">
+        <section className="space-y-3 rounded-lg border border-border bg-surface p-4 2xl:flex 2xl:min-h-0 2xl:flex-col">
           <div>
             <h3 className="font-semibold">Roles del área</h3>
             <p className="text-sm text-text-secondary">Cada rol decide qué módulos abren sus miembros y qué pueden hacer en ellos.</p>
@@ -702,7 +709,7 @@ function AreaDetails({
             {editingRoleId && <Button variant="ghost" size="icon-sm" onClick={() => { setEditingRoleId(null); setRoleName(""); }} aria-label="Cancelar edición"><X aria-hidden="true" /></Button>}
           </form>
           {rolesPending ? <LoadingBlock label="Cargando roles" compact /> : roles.length === 0 ? <p className="text-sm text-text-secondary">Aún no hay roles definidos.</p> : (
-            <ul className="divide-y divide-border rounded-md border border-border">
+            <ul className="divide-y divide-border rounded-md border border-border 2xl:min-h-0 2xl:overflow-y-auto">
               {roles.map((role) => (
                 <li key={role.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                   <span className="min-w-0">
@@ -736,7 +743,7 @@ function AreaDetails({
           )}
         </section>
 
-        <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
+        <section className="space-y-3 rounded-lg border border-border bg-surface p-4 2xl:flex 2xl:min-h-0 2xl:flex-col">
           <div>
             <h3 className="font-semibold">Miembros{members.length > 0 && ` (${members.length})`}</h3>
             <p className="text-sm text-text-secondary">Escribe el nombre o el correo corporativo de la persona y elige su rol.</p>
@@ -764,8 +771,8 @@ function AreaDetails({
             <p className="text-sm text-text-secondary">Crea un rol antes de agregar miembros.</p>
           )}
           {membersPending ? <LoadingBlock label="Cargando miembros" compact /> : members.length === 0 ? <p className="text-sm text-text-secondary">Aún no hay miembros asignados.</p> : (
-            <div className="space-y-3">
-            {/* Under ten members there is nothing to narrow: the list is the whole team. */}
+            <div className="space-y-3 2xl:flex 2xl:min-h-0 2xl:flex-col">
+            {/* Up to one page of members there is nothing to narrow: the list is the whole team. */}
             {(members.length > MEMBERS_PER_PAGE || membersNarrowed) && (
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
                 <SearchInput
@@ -808,7 +815,7 @@ function AreaDetails({
                 </Button>
               </div>
             ) : (
-            <ul className="divide-y divide-border rounded-md border border-border" aria-label={membersNarrowed ? "Miembros que coinciden" : "Miembros"}>
+            <ul className="divide-y divide-border rounded-md border border-border 2xl:min-h-0 2xl:overflow-y-auto" aria-label={membersNarrowed ? "Miembros que coinciden" : "Miembros"}>
               {pageMembers.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0"><span className="block truncate font-medium">{member.user.display_name ?? "Sin nombre"}</span><span className="block truncate text-xs text-text-secondary">{member.user.email ?? "Sin correo"}</span></span>
