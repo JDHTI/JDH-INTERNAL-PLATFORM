@@ -13,10 +13,15 @@ import type { Quinquenio } from "../types"
 const AUTOPLAY_DELAY_MS = 5000
 
 /**
- * Carrusel puramente visual de imágenes conmemorativas de quinquenios (5/10/
- * 15/20 años en la compañía) — sin redirect ni detalle, solo imagen + título.
- * Vive en la columna derecha de la home, encima de `ProximosEventos` (ver
- * `HomeView`).
+ * Carrusel de las tarjetas conmemorativas de quinquenios (5/10/15/20 años en
+ * la compañía), sin redirect ni detalle. Vive en la columna derecha de la
+ * home, justo debajo del calendario de cumpleaños (ver `HomeView`).
+ *
+ * Cada tarjeta es una pieza gráfica con el nombre, la foto y los años ya
+ * impresos, en 8:7 (las páginas del PDF mensual, 454×397 pt). Por eso
+ * se muestra completa (`object-contain` en un marco 8:7) y sin pie de foto:
+ * recortarla cortaba el texto, y un pie repetía el nombre. `title` va como
+ * texto alternativo, que es lo único que lee un lector de pantalla.
  *
  * Mismo patrón de autoplay + `prefers-reduced-motion` que
  * `NoticiasMiniSlider`: sin controles de flecha (no hay nada más que "ver la
@@ -64,6 +69,10 @@ export function QuinqueniosCarousel({
       <Carousel
         data-lenis-prevent-horizontal
         tabIndex={0}
+        aria-label="Quinquenios del mes"
+        // El anillo global (`--ring`) es neutral-900 en tema claro: sobre el
+        // fondo ink de este bloque no se vería.
+        className="focus-visible:outline-[var(--color-focus-on-ink)]"
         opts={{ align: "start", loop: puedeCiclar }}
         plugins={plugins}
       >
@@ -73,10 +82,9 @@ export function QuinqueniosCarousel({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={quinquenio.image}
-                alt=""
-                className="aspect-[4/3] w-full rounded-[var(--jdh-radius-sm)] object-cover"
+                alt={quinquenio.title}
+                className="aspect-[8/7] w-full rounded-[var(--jdh-radius-sm)] object-contain"
               />
-              <p className="mt-3 text-sm font-medium">{quinquenio.title}</p>
             </CarouselItem>
           ))}
         </CarouselContent>
