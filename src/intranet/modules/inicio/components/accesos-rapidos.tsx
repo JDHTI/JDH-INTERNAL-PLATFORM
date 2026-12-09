@@ -1,11 +1,8 @@
-"use client"
-
 import type { Route } from "next"
 import Link from "next/link"
 
 import { modules } from "@/intranet/config/modules"
 import { nombreDe } from "@/intranet/config/site-map"
-import { useCurrentUser } from "@/intranet/hooks/use-current-user"
 import { cn } from "@/intranet/lib/utils"
 
 /**
@@ -17,12 +14,19 @@ const ACCESOS = ["directorio", "sig", "autogestion", "catalogo", "induccion", "a
 
 /**
  * «Accesos rápidos» de la columna derecha de la home, debajo de los
- * comunicados: seis módulos con su ícono, en dos columnas. Client Component
- * porque los permisos vienen de la sesión en el cliente (`useCurrentUser`),
- * igual que el menú principal.
+ * comunicados: seis módulos con su ícono, en dos columnas. Server Component:
+ * los permisos llegan de la sesión ya resuelta en `page.tsx`
+ * (`requireUser()`). Con el hook de cliente (`useCurrentUser`) el servidor
+ * no tenía permisos, no pintaba nada y el navegador sí: error de
+ * hidratación.
  */
-export function AccesosRapidos({ className }: { className?: string }) {
-  const { permissions } = useCurrentUser()
+export function AccesosRapidos({
+  permissions,
+  className,
+}: {
+  permissions: readonly string[]
+  className?: string
+}) {
   const visibles = new Set(modules.visibleTo(permissions).map((mod) => mod.id))
   const accesos = ACCESOS.map((id) => modules.byId(id)).filter(
     (mod) => mod !== undefined && visibles.has(mod.id)

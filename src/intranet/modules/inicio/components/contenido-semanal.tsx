@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { jdhButtonVariants } from "@/intranet/components/common/jdh-button"
 import { ArticleBody } from "@/intranet/components/content/article-body"
+import { cn } from "@/intranet/lib/utils"
 
 import type { ContenidoSemanal as ContenidoSemanalData } from "../types"
 
@@ -79,7 +80,13 @@ export function ContenidoSemanal({
         contenido.secciones.length > 1 || contenido.image ? (
           <Link
             href={"/contenido-semanal" as Route}
-            className={jdhButtonVariants({ variant: "secondary" })}
+            // Borde en el gris de texto secundario: el `border-strong` del
+            // variant es blanco al 8% en tema oscuro y el botón se leía como
+            // texto suelto.
+            className={cn(
+              jdhButtonVariants({ variant: "secondary" }),
+              "border-[var(--color-text-tertiary)]"
+            )}
           >
             Leer el texto completo
           </Link>

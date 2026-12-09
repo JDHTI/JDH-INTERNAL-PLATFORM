@@ -29,6 +29,8 @@ interface HomeViewProps {
   quinquenios: Quinquenio[]
   /** Últimos comunicados, para «Comunicados recientes» en la columna derecha. */
   comunicados: Noticia[]
+  /** Permisos de la persona (sesión del servidor), para filtrar los accesos rápidos. */
+  permissions: readonly string[]
 }
 
 /**
@@ -73,6 +75,7 @@ export function HomeView({
   nuevosIngresos,
   quinquenios,
   comunicados,
+  permissions,
 }: HomeViewProps) {
   // Fecha de Colombia del mismo instante que el saludo (`nowIso`).
   const hoy = hoyEnColombia(new Date(nowIso))
@@ -154,7 +157,7 @@ export function HomeView({
         <div className="flex flex-col gap-6 lg:col-start-3">
           <QuinqueniosCarousel quinquenios={quinquenios} />
           <ComunicadosRecientes comunicados={comunicados} />
-          <AccesosRapidos />
+          <AccesosRapidos permissions={permissions} />
         </div>
       </div>
 

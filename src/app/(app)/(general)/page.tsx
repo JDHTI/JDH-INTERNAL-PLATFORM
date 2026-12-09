@@ -74,6 +74,7 @@ export default async function HomePage() {
       nuevosIngresos={nuevosIngresos}
       quinquenios={quinquenios}
       comunicados={comunicados}
+      permissions={user.permissions}
     />
   )
 }
