@@ -1,4 +1,4 @@
-import { apiDownload, apiFetch } from "@/shared/lib/api-client";
+import { apiBlob, apiDownload, apiFetch } from "@/shared/lib/api-client";
 
 import { findCommercialMaster } from "../config/masters.config";
 import type {
@@ -14,6 +14,7 @@ import type {
 import type {
   AnalysisPage,
   AnalysisParams,
+  AnalysisSelection,
   IncreaseFilterOptions,
   PriceIncrease,
   PriceIncreasePage,
@@ -24,6 +25,7 @@ import type {
   SiesaLoadPage,
   SiesaLoadResult,
   SiesaLoadSelection,
+  SiesaLoadSource,
   SiesaLoadStatus,
 } from "../types/price-increases.types";
 
@@ -116,7 +118,7 @@ export async function getPriceIncreaseOptions(): Promise<IncreaseFilterOptions> 
 }
 
 /** First and last day of a "YYYY-MM" month. */
-function monthDays(month: string): { since: string; until: string } {
+export function monthDays(month: string): { since: string; until: string } {
   const [year, number] = month.split("-").map(Number);
   const last = new Date(year, number, 0).getDate();
   return { since: `${month}-01`, until: `${month}-${String(last).padStart(2, "0")}` };
@@ -207,8 +209,30 @@ const loadPath = (id: string) => `${LOADS}/${encodeURIComponent(id)}`;
  * and why. With `apply` the load is stored (managers only) and its files can
  * be downloaded.
  */
-export async function generateSiesaLoad(selection: SiesaLoadSelection, apply: boolean): Promise<SiesaLoadResult> {
-  return apiFetch<SiesaLoadResult>(LOADS, { method: "POST", query: { apply: apply ? "true" : undefined }, body: selection });
+export async function generateSiesaLoad(source: SiesaLoadSource, apply: boolean): Promise<SiesaLoadResult> {
+  const query = { apply: apply ? "true" : "false" };
+  // From the analysis: the pending increases of the references picked there, same answer as the history's.
+  if ("analysis" in source) return apiFetch<SiesaLoadResult>(`${INCREASES}/analysis/siesa-loads`, { method: "POST", query, body: source.analysis });
+  return apiFetch<SiesaLoadResult>(LOADS, { method: "POST", query: { apply: apply ? "true" : undefined }, body: source });
+}
+
+/**
+ * «Comunicado Alza de precios proveedor» for references of the analysis: the latest increase of
+ * each in the period, one row per region. With `addIncrement` the prices add the Generales lists'
+ * cost increment. 422 when none of them has an increase in the period.
+ */
+export async function generateAnalysisNotice(
+  selection: AnalysisSelection,
+  addIncrement: boolean
+): Promise<{ blob: Blob; filename: string | null; rows: number; pending: number; increment: string | null }> {
+  const { blob, filename, headers } = await apiBlob(`${INCREASES}/analysis/notice`, undefined, { body: { ...selection, add_cost_increment: addIncrement } });
+  return {
+    blob,
+    filename,
+    rows: Number(headers.get("X-Notice-Rows") ?? 0),
+    pending: Number(headers.get("X-Notice-Pending") ?? 0),
+    increment: headers.get("X-Notice-Increment"),
+  };
 }
 
 /** The loads, the latest first, with the counts by status. */

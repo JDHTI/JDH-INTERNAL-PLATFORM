@@ -6,12 +6,30 @@ import { toNumber, type Decimal } from "@/shared/lib/format";
 import type { EntryStatus, NoveltyStatus } from "../types/costs.types";
 import type { RequestStatus } from "../types/increase-requests.types";
 
-/** A price above or below its quotation is the warning; no quotation at all is a gap to fill. */
+/**
+ * A price above or below its quotation, past the threshold of «Ajuste de criterios», is the
+ * warning; within it, the entry is correct; no quotation at all is a gap to fill.
+ */
 export const ENTRY_STATUS: Record<EntryStatus, { label: string; tone: BadgeTone }> = {
-  ok: { label: "Sin cambio", tone: "neutral" },
+  ok: { label: "Correcta", tone: "neutral" },
   novedad: { label: "Con novedad", tone: "warning" },
   sin_cotizacion: { label: "Sin cotización", tone: "info" },
 };
+
+const thresholdFormat = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+/** The novelty threshold, both ways: 0.01 → «±1 %». */
+export function formatThreshold(value: Decimal | null | undefined): string {
+  const parsed = toNumber(value);
+  return parsed === null ? "—" : `±${thresholdFormat.format(Number((parsed * 100).toFixed(6)))} %`;
+}
+
+/** The toast's tail for a notice that added the cost increment (`X-Notice-Increment`, «0.004»); empty without it. */
+export function incrementNote(header: string | null): string {
+  const parsed = header === null ? null : Number(header);
+  if (parsed === null || !Number.isFinite(parsed)) return "";
+  return ` Precios con el ${thresholdFormat.format(Number((parsed * 100).toFixed(6)))} % de incremento.`;
+}
 
 /** Pending asks for work; waiting on the supplier is information; voided is out of the way. */
 export const NOVELTY_STATUS: Record<NoveltyStatus, { label: string; tone: BadgeTone; help: string }> = {

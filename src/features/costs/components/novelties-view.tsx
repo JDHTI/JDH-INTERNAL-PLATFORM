@@ -44,7 +44,7 @@ const KIND_OPTIONS: { value: NoveltyKind | typeof ALL; label: string }[] = [
   { value: ALL, label: "Todos los tipos" },
   { value: "diferencia", label: "Diferencia con la cotización" },
   { value: "sin_cotizacion", label: "Sin cotización" },
-  { value: "sin_novedad", label: "Ya no es novedad" },
+  { value: "sin_novedad", label: "Correcta (dentro del umbral)" },
 ];
 
 /**

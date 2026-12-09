@@ -69,7 +69,7 @@ export function useGenerateNotice() {
     mutationFn: async (selection: NoticeSelection) => {
       const notice = await generateNotice(selection);
       saveBlob(notice.blob, notice.filename ?? "Comunicado Alza de precios proveedor.xlsx");
-      return { rows: notice.rows, pending: notice.pending, novelties: notice.novelties };
+      return { rows: notice.rows, pending: notice.pending, novelties: notice.novelties, increment: notice.increment };
     },
   });
 }

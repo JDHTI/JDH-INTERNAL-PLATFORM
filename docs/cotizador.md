@@ -24,10 +24,12 @@ Las reglas de costo, bodega, redondeo e impuesto son las del área de listas de 
 en la skill `lista-precios` del repo del API y centralizadas en
 `app/modules/quotations/domain/pricing.py`.
 
-## Ajuste de costos (BI)
+## Ajuste de criterios (BI)
 
-Las reglas con las que el cotizador calcula el costo se editan en el módulo **Ajuste de costos**
-(`ajuste-costos`, `/bi/ajuste-costos`, `src/features/cost-settings`, API #132, `/cost-settings`).
+Las reglas con las que el cotizador calcula el costo se editan en el módulo **Ajuste de criterios**
+(`ajuste-costos`, `/bi/ajuste-costos`, `src/features/cost-settings`, API #132, `/cost-settings`). Se
+llamó «Ajuste de costos» hasta el 2026-12-09: cambió el nombre porque va a reunir más reglas, pero la
+clave y la ruta se quedan para no perder los permisos.
 Tiene tres bloques:
 - **Parámetros del costo:** cada uno con su valor, su rango y si sigue por defecto o quién lo ajustó.
   - **Incrementos de costo** (`incremento_costo_generales|market|mayoristas`, unidad `incremento`,
@@ -622,7 +624,7 @@ migración `0052`.
      ([alzas-precios.md](alzas-precios.md)).
 
    El mayor se redondea hacia arriba y se le suma el incremento de la familia de la lista, que se
-   edita en Ajuste de costos. Por defecto es **0,4 %** en Generales, Salsamentarias y Market, y **0 %**
+   edita en Ajuste de criterios. Por defecto es **0,4 %** en Generales, Salsamentarias y Market, y **0 %**
    (costo estándar) en Mayoristas. La cotización indica de
    dónde salió (`cost_source`: `cotizacion`, `inventario` o `alza`) y trae los valores
    (`quote_cost`, `inventory_cost`, `increase_cost`).

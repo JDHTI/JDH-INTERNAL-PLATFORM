@@ -4,7 +4,7 @@ Grupo «Costos» del menú, pensado para Abastecimiento. Reemplaza el aplicativo
 Precios JDH». El contrato del API (reglas de la cotización vigente, estados, job de novedades) está
 en `docs/costos.md` del repositorio del API; este documento cubre la UI.
 
-Son cuatro plantillas de `MODULE_TEMPLATES` (`src/shared/config/areas.config.ts`), categoría
+Son cinco plantillas de `MODULE_TEMPLATES` (`src/shared/config/areas.config.ts`), categoría
 `Costos`, cada una con su clave. Como toda plantilla, existen para cualquier área: el administrador
 las enciende donde haga falta (`/ti/administracion/modulos`) y `my_modules` decide quién las ve.
 
@@ -14,6 +14,7 @@ las enciende donde haga falta (`/ti/administracion/modulos`) y `my_modules` deci
 | `/{área}/novedades-compras` | `novedades-compras` | `NoveltiesView` |
 | `/{área}/alzas-proveedor` y `/{área}/alzas-proveedor/{id}` | `alzas-proveedor` | `IncreaseRequestsView` y `IncreaseRequestDetailView` |
 | `/{área}/acumulado-alzas` | `acumulado-alzas` | `PriceIncreasesView` y, con `?vista=analisis`, `PriceIncreaseAnalysisView` |
+| `/{área}/configuracion-costos` | `configuracion-costos` | `CostsCriteriaView` («Ajuste de criterios», 2026-12-09) |
 
 Código: `src/features/costs/`. Cada página llama a `requireModule` y monta `CostsScreen`, que
 consulta `GET /costs/permissions` (`CostsAccess`) antes de abrir la vista: quien no tiene `can_read`
@@ -28,6 +29,10 @@ de la clave ve por qué, no una pantalla de 403. Los permisos nunca se deducen d
   día. El API lee hasta 200 días a la vez; si el rango pasa de eso, la vista lo dice y no consulta.
 - **«Solo novedades»** (`novelty=true`: con novedad y sin cotización) es un chip, apagado al
   abrir. Un chip de estado lo reemplaza; los conteos salen de `counts`.
+- **Estado «Correcta»** (antes «Sin cambio», 2026-12-09): el precio quedó dentro del umbral de su
+  cotización, hacia arriba o hacia abajo. Junto a los chips, la vista dice con qué umbral se
+  calcularon los estados («Correcta: precio dentro de ±1 % de su cotización»), leído de `threshold`.
+  El umbral lo fija Abastecimiento en «Ajuste de criterios».
 - **«Novedades sin motivo»** (`without_reason=true`, desde el PR #152 del API): las líneas con novedad
   que aún no tienen motivo. Es otro chip del mismo grupo y excluye a los demás.
 - **Filtros:** búsqueda, proveedor, C.O., bodega y motivo.
@@ -70,6 +75,31 @@ de la clave ve por qué, no una pantalla de 403. Los permisos nunca se deducen d
   `1.250.000,50` o `1250000.50`.
 - **Detalle** (`GET /costs/novelties/{id}`): la línea, el motivo, la nota con su soporte (visor en la
   plataforma) y el historial. Quitar la nota pide confirmación.
+- **Tipo `sin_novedad`:** se llama «Correcta (dentro del umbral)», en el filtro de tipos y en el
+  historial.
+- **Evento `reclasificada`:** «Reclasificada por el umbral», cuando un cambio del umbral (o el job)
+  la pasó al otro lado.
+
+## Ajuste de criterios
+
+`/{área}/configuracion-costos` (`CostsCriteriaView`), clave `configuracion-costos`. API:
+`GET/PUT /costs/settings` (PR #183). La vista de BI con el mismo nombre es otra: clave
+`ajuste-costos`, ruta `/{área}/ajuste-costos`, y desde el 2026-12-09 se llama también «Ajuste de
+criterios» en el menú.
+
+- **Umbral de novedad de las entradas** (`umbral_novedad_entradas`): una tarjeta como las de BI,
+  con el valor en porcentaje («±1 %»), si es el de por defecto o quién y cuándo lo ajustó.
+- **Edición:** solo con `can_manage` de la respuesta y `manage` de la clave en `/costs/permissions`.
+  - Se escribe en porcentaje (`1`, `0,5`) y viaja como fracción.
+  - El rango sale de `minimum` y `maximum`, y el formulario lo valida antes de enviar.
+  - La nota es opcional, de hasta 500 caracteres.
+- **Al guardar** (`PUT`):
+  - El aviso dice cuántas novedades guardadas se reclasificaron (`reclassified`).
+  - Las entradas, la bandeja de novedades y su detalle se vuelven a leer.
+  - Un 422 (fuera de rango o sin cambios) se muestra bajo el formulario.
+- **Incremento de costo de listas Generales** (`general_increment`): una tarjeta solo de lectura.
+  Lo fija BI en su Ajuste de criterios, y es el que un comunicado puede sumar.
+- **Historial:** los cambios con quién, cuándo, antes → después y la nota.
 
 ## Alzas de proveedor
 
@@ -129,6 +159,11 @@ digita, corrige, aprueba y rechaza.
     esas solicitudes.
   - El aviso dice cuántas filas lleva, cuántas siguen pendientes de SIESA (`X-Notice-Pending`) y
     cuántas novedades (`X-Notice-Novelties`). El 422 solo llega si no hay nada que comunicar.
+  - **«Sumar 0,4 % al precio sugerido»** (2026-12-09, `CostIncrementCheck`): un check junto al
+    botón que manda `add_cost_increment`.
+    - El porcentaje sale de `general_increment` de `/costs/settings` si la persona puede leer
+      `configuracion-costos`. Si no, el texto dice «el incremento de costo de listas Generales».
+    - Con la opción, el aviso dice el incremento aplicado (`X-Notice-Increment`).
 
 ## Novedades de proveedor
 
@@ -175,6 +210,22 @@ histórico) lo baja en ese mismo formato.
      «Anular» (con confirmación). Confirmar o anular vuelve a leer el histórico y el análisis.
 - **Origen:** el histórico muestra de dónde vino cada alza (`source`): el libro de alzas (las
   históricas) o una solicitud de proveedor aprobada, que llega sin fecha de SIESA.
+
+- **Comunicado y plano de cargue desde el análisis** (2026-12-09, API #183). Muchas alzas no
+  llegan en una MAESTRA, así que el análisis también genera las dos cosas. Vale igual en
+  Maestros > Productos de BI, que usa la misma vista.
+  - **Selección:** casilla por referencia, encabezado para la página, o «Seleccionar las N del
+    filtro» (hasta 2.000; con más, el botón pide acotar). Se pierde al cambiar de filtro.
+  - **Qué se manda:** `{skus}`, o `{all: true, filters}` con los mismos filtros con que se pidió el
+    análisis: periodo (o `since`/`until`, también para un mes), búsqueda, proveedor, movimiento,
+    C.O. e instalación.
+  - **«Comunicado de alzas»** (`POST /price-increases/analysis/notice`), para quien ve el análisis.
+    Lleva el mismo check del 0,4 %. Descarga el xlsx con el nombre del API, y el aviso dice filas,
+    pendientes e incremento. Un 422 (sin alzas en el periodo) muestra su `detail`.
+  - **«Generar plano de cargue»** (`POST /price-increases/analysis/siesa-loads`), solo con el
+    `can_manage` del histórico (`useCanManageIncreases`, una página de un ítem de `GET
+    /price-increases`). Abre el mismo `SiesaLoadDialog` del histórico, que ahora recibe un
+    `SiesaLoadSource`: revisión sin aplicar, luego «Generar lote» y la descarga del TXT y del libro.
 
 - **C.O. e instalación** (PR #125 del API): dos desplegables filtrables en el histórico y el
   análisis (`increase-scope-filters.tsx`), con las opciones de `GET /options` (`cos`,

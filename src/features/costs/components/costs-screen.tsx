@@ -5,6 +5,7 @@ import PriceIncreasesView from "@/features/commercial-masters/components/price-i
 import SiesaLoadsView from "@/features/commercial-masters/components/siesa-loads-view";
 
 import CostsAccess from "./costs-access";
+import CostsCriteriaView from "./costs-criteria-view";
 import EntriesView from "./entries-view";
 import IncreaseRequestDetailView from "./increase-request-detail";
 import IncreaseRequestsView from "./increase-requests-view";
@@ -19,7 +20,8 @@ export type CostsView =
   | { kind: "supplier-novelties" }
   | { kind: "ledger" }
   | { kind: "ledger-analysis" }
-  | { kind: "ledger-loads" };
+  | { kind: "ledger-loads" }
+  | { kind: "criteria" };
 
 /**
  * The client side of each Costos page: the permission check of its key, then
@@ -52,5 +54,7 @@ export default function CostsScreen({ view }: { view: CostsView }) {
       return <CostsAccess module="acumulado-alzas">{() => <PriceIncreaseAnalysisView />}</CostsAccess>;
     case "ledger-loads":
       return <CostsAccess module="acumulado-alzas">{() => <SiesaLoadsView />}</CostsAccess>;
+    case "criteria":
+      return <CostsAccess module="configuracion-costos">{(permissions) => <CostsCriteriaView permissions={permissions} />}</CostsAccess>;
   }
 }

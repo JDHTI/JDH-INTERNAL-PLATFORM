@@ -4,7 +4,47 @@ import type { Decimal } from "@/shared/lib/format";
 export type { SortOrder };
 
 /** The four Costos views, by their API permission key. */
-export type CostModuleKey = "analisis-entradas" | "novedades-compras" | "alzas-proveedor" | "acumulado-alzas";
+export type CostModuleKey = "analisis-entradas" | "novedades-compras" | "alzas-proveedor" | "acumulado-alzas" | "configuracion-costos";
+
+/** A criterion of Costos; `porcentaje` values are fractions (0.01 is ±1 %). */
+export interface CostCriterion {
+  key: string;
+  label: string;
+  description: string;
+  unit: "porcentaje";
+  minimum: Decimal;
+  maximum: Decimal;
+  value: Decimal;
+  default: Decimal;
+  is_default: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+/** A change to a criterion: `before` and `after` are `{value, default?}`. */
+export interface CostCriterionChange {
+  id: string;
+  ref: string;
+  before: unknown;
+  after: unknown;
+  note: string | null;
+  actor: string | null;
+  at: string;
+}
+
+/** `GET /costs/settings`: Abastecimiento's «Ajuste de criterios». */
+export interface CostCriteria {
+  parameters: CostCriterion[];
+  changes: CostCriterionChange[];
+  can_manage: boolean;
+  /** The cost increment of the Generales lists, set by BI (0.004 is 0,4 %); read only here. */
+  general_increment: Decimal | null;
+}
+
+/** `PUT /costs/settings`: the same, and how many saved novelties moved to the other side of the threshold. */
+export interface CostCriteriaSaved extends CostCriteria {
+  reclassified: number;
+}
 
 export interface CostPermissions {
   modules: Record<CostModuleKey, { can_read: boolean; can_manage: boolean }>;

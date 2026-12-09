@@ -1,6 +1,8 @@
 import { apiBlob, apiFetch } from "@/shared/lib/api-client";
 
 import type {
+  CostCriteria,
+  CostCriteriaSaved,
   CostPermissions,
   CostReason,
   CreditNoteInput,
@@ -17,6 +19,16 @@ const COSTS = "/costs";
 /** What the person may do in each Costos view. Open: no access answers false, not 403. */
 export function getCostPermissions(): Promise<CostPermissions> {
   return apiFetch<CostPermissions>(`${COSTS}/permissions`);
+}
+
+/** Abastecimiento's criteria (`configuracion-costos`): the novelty threshold, its history and BI's cost increment. */
+export function getCostCriteria(): Promise<CostCriteria> {
+  return apiFetch<CostCriteria>(`${COSTS}/settings`);
+}
+
+/** Saves the criteria that changed; 422 out of range or when nothing changes. */
+export function saveCostCriteria(values: Record<string, number>, note: string | null): Promise<CostCriteriaSaved> {
+  return apiFetch<CostCriteriaSaved>(`${COSTS}/settings`, { method: "PUT", body: { values, note } });
 }
 
 /** The reasons a line can take, in their order; only the active ones can be given. */

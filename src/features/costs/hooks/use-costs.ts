@@ -7,6 +7,7 @@ import { ApiError } from "@/shared/lib/api-client";
 import {
   attachCreditNote,
   detachCreditNote,
+  getCostCriteria,
   getCostPermissions,
   getEntryOptions,
   getNoveltyOptions,
@@ -14,6 +15,7 @@ import {
   listCostReasons,
   listEntries,
   listNovelties,
+  saveCostCriteria,
   setEntryReason,
   setEntryReasons,
   setNoveltyReason,
@@ -28,6 +30,7 @@ export const costKeys = {
   novelties: (params?: NoveltyParams) =>
     params ? ([...costKeys.all, "novelties", params] as const) : ([...costKeys.all, "novelties"] as const),
   novelty: (id: string) => [...costKeys.all, "novelty", id] as const,
+  criteria: () => [...costKeys.all, "criteria"] as const,
 };
 
 const retryTransient = (count: number, error: Error) =>
@@ -39,6 +42,30 @@ export function useCostPermissions() {
     queryFn: getCostPermissions,
     retry: retryTransient,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Abastecimiento's criteria. `enabled` waits for the permission, so a role without the key sees why instead of a 403. */
+export function useCostCriteria(enabled = true) {
+  return useQuery({ queryKey: costKeys.criteria(), queryFn: getCostCriteria, retry: retryTransient, staleTime: 60_000, enabled });
+}
+
+/**
+ * A new threshold moves the saved novelties and the entries' statuses: the criteria, the
+ * entries and the novelties read again.
+ */
+export function useSaveCostCriteria() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ values, note }: { values: Record<string, number>; note: string | null }) => saveCostCriteria(values, note),
+    onSuccess: (saved) => {
+      client.setQueryData(costKeys.criteria(), saved);
+      return Promise.all([
+        client.invalidateQueries({ queryKey: costKeys.entries() }),
+        client.invalidateQueries({ queryKey: costKeys.novelties() }),
+        client.invalidateQueries({ queryKey: [...costKeys.all, "novelty"] }),
+      ]);
+    },
   });
 }
 

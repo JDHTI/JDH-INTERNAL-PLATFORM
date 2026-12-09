@@ -29,7 +29,7 @@ function LoadError({ error, onRetry, subject }: { error: Error; onRetry: () => v
 }
 
 /**
- * «Ajuste de costos»: the quoter's cost rules in one place. The permissions come first (open:
+ * «Ajuste de criterios» (route and key still ajuste-costos): the quoter's cost rules in one place. The permissions come first (open:
  * false, not a 403), so whoever cannot read sees why; without `can_manage` everything is read-only.
  */
 export default function CostSettingsScreen() {
@@ -38,20 +38,20 @@ export default function CostSettingsScreen() {
   const settings = useCostSettings(canRead);
 
   if (permissions.isPending || (canRead && settings.isPending)) {
-    return <div className="h-96 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando el ajuste de costos" />;
+    return <div className="h-96 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando el ajuste de criterios" />;
   }
   if (permissions.isError) {
-    return <LoadError error={permissions.error} onRetry={() => void permissions.refetch()} subject="tus permisos del ajuste de costos" />;
+    return <LoadError error={permissions.error} onRetry={() => void permissions.refetch()} subject="tus permisos del ajuste de criterios" />;
   }
   if (!canRead) {
     return (
-      <StatePanel icon={Lock} title="No tienes acceso al ajuste de costos">
+      <StatePanel icon={Lock} title="No tienes acceso al ajuste de criterios">
         Tu rol en el área no incluye este módulo. Pídelo al líder del área.
       </StatePanel>
     );
   }
   if (settings.isError && !settings.data) {
-    return <LoadError error={settings.error} onRetry={() => void settings.refetch()} subject="el ajuste de costos" />;
+    return <LoadError error={settings.error} onRetry={() => void settings.refetch()} subject="el ajuste de criterios" />;
   }
 
   const data = settings.data!;

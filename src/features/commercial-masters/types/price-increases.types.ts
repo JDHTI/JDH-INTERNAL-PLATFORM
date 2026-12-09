@@ -244,6 +244,24 @@ export type SiesaLoadSelection =
       filters: { q?: string; status?: IncreaseStatus; sku?: string; supplier?: string; co?: string; installation?: string };
     };
 
+/** The analysis' filters, as `GET /price-increases/analysis` took them: a preset `period`, or `since` and `until`. */
+export interface AnalysisFilters {
+  period?: AnalysisPeriod;
+  since?: string;
+  until?: string;
+  q?: string;
+  supplier?: string;
+  movement?: IncreaseStatus;
+  co?: string;
+  installation?: string;
+}
+
+/** References of the analysis picked one by one, or every one of its filters (2.000 at most). */
+export type AnalysisSelection = { skus: string[] } | { all: true; filters: AnalysisFilters };
+
+/** What a SIESA load is made from: the history's increases, or the analysis' references (their pending increases). */
+export type SiesaLoadSource = SiesaLoadSelection | { analysis: AnalysisSelection };
+
 /** One supplier quotation the load writes into SIESA (Impodatos 0212). */
 export interface SiesaLoadRow {
   increase_id: string;

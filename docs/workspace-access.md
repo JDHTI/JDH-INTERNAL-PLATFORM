@@ -45,7 +45,7 @@ un área fija vive en `AREA_ROWS`: «Solicitudes de soporte» y Administración 
 - **Operación**
 - **Cotización y pedidos:** Cotizador y Validador de pedidos.
 - **Listas de precios:** Actualización de listas y Listas principales.
-- **Solicitudes y costos:** Excepciones de margen y Ajuste de costos.
+- **Solicitudes y costos:** Excepciones de margen y Ajuste de criterios.
 - **Gestión comercial** (2026-11-26): Presupuesto comercial y Maestro de vendedores.
 - **Costos**, **Reportes**, **Monitoreo**, **Apoyos proveedores**, **Maestros generales**, **Administración** y **Documentación**.
 
@@ -79,7 +79,7 @@ las que creó (`docs/cotizador.md`).
 | Listas principales (bloqueado a BI) | `listas-principales`; validar ítems pide además `validacion-listas`, y cambiar el impuesto licor y generar su plano, `impuesto-licor` (los dos sin pantalla) |
 | Validador de pedidos | `validador-pedidos` |
 | Maestro de apoyos | `apoyos` |
-| Ajuste de costos (encendido por defecto en BI) | `ajuste-costos`; `read` consulta los parámetros del costo, las reglas de sucursal por C.O. y el historial, `manage` los cambia (`GET /cost-settings/permissions`) |
+| Ajuste de criterios de BI (antes Ajuste de costos; encendido por defecto en BI) | `ajuste-costos`; `read` consulta los parámetros del costo, las reglas de sucursal por C.O. y el historial, `manage` los cambia (`GET /cost-settings/permissions`) |
 | Liquidación de apoyos (bloqueado a BI) | `liquidacion-apoyos`; `read` consulta y descarga, `manage` recalcula y cierra el mes; reabrir un mes cerrado es del líder de BI o de un administrador (`GET /support-settlements/permissions`) |
 | Excepciones de margen (antes Solicitudes de apoyo; apoyo interno: pedir y revisar) | `solicitudes-apoyos`; la clave y la ruta no cambian |
 | Presupuesto comercial (encendido por defecto en BI y Comercial) | `presupuesto-comercial`; `read` consulta el mes, el historial, la plantilla y el Excel, `manage` diligencia y carga el presupuesto y sincroniza las ventas; cerrar y reabrir es de los líderes de BI y Comercial (`GET /commercial-budget/permissions`, `docs/presupuesto-comercial.md`) |
@@ -91,7 +91,8 @@ las que creó (`docs/cotizador.md`).
 | Costos · Análisis de entradas | `analisis-entradas`; `manage` (o el de `novedades-compras`) pone el motivo de una línea (`GET /costs/permissions`, `docs/costos.md`) |
 | Costos · Novedades y notas crédito | `novedades-compras`; `manage` registra y quita notas crédito |
 | Costos · Alzas de proveedor | `alzas-proveedor`; `read` consulta y descarga la MAESTRA y el libro, `manage` carga, digita, corrige, aprueba y rechaza |
-| Costos · Acumulado de alzas | `acumulado-alzas`; las mismas vistas que Maestros > Productos de BI, `can_manage` lo responde `/commercial/price-increases` |
+| Costos · Acumulado de alzas | `acumulado-alzas`; las mismas vistas que Maestros > Productos de BI, `can_manage` lo responde `/commercial/price-increases`. Desde el análisis, el comunicado lo genera quien lo lee y el plano de cargue solo quien gestiona |
+| Costos · Ajuste de criterios (Abastecimiento) | `configuracion-costos`; `read` consulta el umbral de novedad de las entradas y su historial, `manage` lo cambia (`modules["configuracion-costos"]` de `GET /costs/permissions`) |
 | Ventas e inventarios · Inventarios (encendido por defecto en BI y Abastecimiento) | `inventarios`; solo lectura, sin `GET /permissions`: quien lo lee lo ve completo, y abre el buscador de proveedores (`docs/inventarios.md`) |
 | Ventas e inventarios · ODC pendientes y Compras ingresadas (encendidos por defecto en BI y Abastecimiento) | `odc-pendientes` y `compras-ingresadas`; solo lectura, sin `GET /permissions`; cada una abre también las opciones de Inventarios y el buscador de proveedores (`docs/compras.md`) |
 | Ventas e inventarios · Ventas y márgenes (encendido por defecto en BI y Abastecimiento) | `ventas-margenes`; solo lectura, sin `GET /permissions`; abre también las opciones de Inventarios y el buscador de proveedores (`docs/ventas-margenes.md`) |
