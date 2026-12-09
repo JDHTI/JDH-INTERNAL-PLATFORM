@@ -140,8 +140,12 @@ export function resolveHomeVideo(src: string): HomeVideoEmbed {
  */
 export const EVENTOS_LIMIT = 4
 
-/** Cuántos nuevos integrantes muestra el slider del pie de la home (3 visibles a la vez en desktop). */
-export const NUEVOS_INGRESOS_LIMIT = 10
+/**
+ * Cuántos nuevos integrantes muestra la columna derecha de la home, uno
+ * debajo de otro bajo los quinquenios: cuatro tarjetas llenan el alto que
+ * deja el contenido semanal a la izquierda.
+ */
+export const NUEVOS_INGRESOS_LIMIT = 4
 
 /** Cuántas imágenes de quinquenios trae el carrusel de la home. */
 export const QUINQUENIOS_LIMIT = 8
