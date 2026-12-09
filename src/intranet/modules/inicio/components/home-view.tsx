@@ -10,10 +10,8 @@ import type {
   Quinquenio,
 } from "../types"
 import { ContenidoSemanal } from "./contenido-semanal"
-import { HomeGreeting } from "./home-greeting"
 import { HomeHero } from "./home-hero"
 import { HomeSlider } from "./home-slider"
-import { NotaMotivacional } from "./nota-motivacional"
 import { QuinqueniosCarousel } from "./quinquenios-carousel"
 
 interface HomeViewProps {
@@ -43,9 +41,9 @@ interface HomeViewProps {
  * `.claude/ARCHITECTURE.md` 2026-07-30).
  *
  * Orden de la página, de arriba a abajo:
- * 1. Saludo (grande, alineado a la izquierda, sin breadcrumb) + nota
- *    motivacional (card pequeña, a la derecha en `sm:` y arriba en mobile).
- * 2. Banner (full-bleed).
+ * 1. Hero full-bleed con el saludo y la frase motivacional flotando sobre la
+ *    foto (ver `HomeHero`).
+ * 2. Respiro de papel bajo el hero (el `pb-*` de su envoltorio, más abajo).
  * 3. Comunicado destacado — fila propia, ancho completo.
  * 4. Slider de 3 casillas (video / noticia rotando sola / calendario de
  *    cumpleaños del mes) — fila propia, ancho completo.
@@ -76,12 +74,10 @@ export function HomeView({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} />
-        <NotaMotivacional frase={fraseMotivacional} />
-      </div>
+      {/* `-mt-8` anula el `py-8` del <main>: el hero arranca pegado al menú,
+          sin una franja de papel entre el chrome negro y la foto.
 
-      {/* El hero cierra en ink (su degradado) y el comunicado destacado ES
+          El hero cierra en ink (su degradado) y el comunicado destacado ES
           ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
           contenedor, los dos bloques oscuros se leen como una sola mancha
           full-bleed. Este respiro suma al `space-y-8` del contenedor hasta
@@ -89,7 +85,7 @@ export function HomeView({
           las dos manchas, sin dejar un vacío que empuje el comunicado fuera
           de la primera pantalla. Es la única pieza de la página con espacio
           "de más" a propósito: para subir o bajar el comunicado, este `pb-*`
-          y el `380px` del alto de `HomeHero` (que desde `lg:` se deriva del
+          y el `300px` del alto de `HomeHero` (que desde `lg:` se deriva del
           viewport) son los números a tocar.
 
           Va como padding de un envoltorio, no como `mb-*` del hero: los
@@ -97,8 +93,12 @@ export function HomeView({
           se comería contra el `margin-top` que pone `space-y-8` y no
           cambiaría nada. Tampoco como padding del propio `<section>`, que
           estiraría la imagen (`fill` + `overflow-hidden`). */}
-      <div className="pb-8 lg:pb-16">
-        <HomeHero />
+      <div className="-mt-8 pb-8 lg:pb-16">
+        <HomeHero
+          nombreUsuario={nombreUsuario}
+          nowIso={nowIso}
+          frase={fraseMotivacional}
+        />
       </div>
 
       <ComunicadoDestacado noticia={comunicadoDestacado} />
