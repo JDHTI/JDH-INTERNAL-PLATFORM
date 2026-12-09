@@ -49,9 +49,9 @@ interface HomeViewProps {
  *    (video / noticia rotando sola / cumpleaños de la semana), ver
  *    `HomeSlider`. Hero, rótulo y casillas llenan juntos la primera pantalla.
  * 5. Contenido semanal (2/3) + columna derecha (1/3): carrusel de
- *    quinquenios encima de próximos eventos — dos widgets propios, no un
- *    único bloque, así que la columna es un `flex` vertical en vez de un
- *    ítem más del grid exterior.
+ *    quinquenios, que desde `lg:` cae justo debajo del calendario de
+ *    cumpleaños. La columna es un `flex` vertical para poder sumarle otro
+ *    widget sin tocar el grid exterior.
  * 6. Nuevos integrantes — slider de 3 (1 en mobile), no una grilla.
  *
  * Nota sobre el catálogo de módulos: la home ya no lo lista. La navegación de
