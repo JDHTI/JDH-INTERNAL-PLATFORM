@@ -148,6 +148,10 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
       - **Dónde:** el tablero, el precio de lista en Actualización de listas y la última venta del
         Cotizador.
       - **Vista comercial:** no se muestra, porque esa vista solo deja el chip.
+    - **Margen óptimo bajo el margen actual** (2026-12-09, pedido de Daniel): en el tablero, bajo el
+      chip del precio actual se lee «óptimo 25,0 %», el `target_margin_pct` de la fila. Es el margen al
+      que se calcula el precio óptimo, así que el actual y el óptimo se comparan sin abrir el detalle.
+      Si el precio óptimo se sostiene por costo en transición, la marca de «Precios sugeridos» lo dice.
     - **«Con existencia»:** encendido por defecto. Al apagarlo envía `in_stock=false` (API #133) y
       aparecen también las referencias que la sincronización leyó en 0.
     - **«Sin precio de lista»:** envía `without_list_price=true`, con `counts.sin_precio` en el botón.

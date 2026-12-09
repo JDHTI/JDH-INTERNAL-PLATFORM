@@ -37,7 +37,7 @@ import SupportDetail from "@/features/supports/components/support-detail";
 
 import { useBoardApply, useBoardNote, useBoardOverview, useBoardPrices, useBoardReview, useBoardRows, useSyncBoard } from "../hooks/use-board";
 import { useQuotationPermissions } from "../hooks/use-quotations";
-import { formatCount, formatDateTime, formatDay, formatMoney, formatShortDay, formatVariation } from "../lib/format";
+import { formatCount, formatDateTime, formatDay, formatMargin, formatMoney, formatShortDay, formatVariation } from "../lib/format";
 import { lastPriceStanding } from "../lib/line-status";
 import type { ListFilter } from "../lib/list-review";
 import { getBoardKeys } from "../services/board.service";
@@ -966,6 +966,10 @@ function CurrentPrice({ row, alignStart = false }: { row: BoardRow; alignStart?:
           <MarginMark value={row.current_margin_with_support_pct} standing={lastPriceStanding(row)} />
           <MinimumNote line={row} standing={lastPriceStanding(row)} />
         </>
+      )}
+      {/* The margin the optimal price is set at (the product's target), to read against the current one. */}
+      {toNumber(row.target_margin_pct) !== null && (
+        <span className="block whitespace-nowrap text-xs text-text-secondary">óptimo {formatMargin(row.target_margin_pct)}</span>
       )}
     </div>
   );
