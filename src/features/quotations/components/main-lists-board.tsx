@@ -69,17 +69,19 @@ import { QuotationLoadError } from "./quotations-gate";
 const PAGE_SIZE = 100;
 
 /**
- * The list's current price against the floor (API #142): below it, it goes up; at it or above, down,
- * unless its costs are still in transition and the optimal price is held (API #168).
+ * The list's current price against its minimum and optimal prices (Daniel, 2026-12-09): under the
+ * minimum it goes up, over the optimal it goes down, in between it is stable; a fall held while
+ * the inventory cost is over the quotation's is «En transición» (API #168).
  */
 const TRENDS: { key: BoardTrend; label: string }[] = [
   { key: "sube", label: "Sube" },
   { key: "baja", label: "Baja" },
+  { key: "estable", label: "Estable" },
   { key: "transicion", label: "En transición" },
 ];
 
 const FLOOR_HELP =
-  "Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo); por debajo sube. En transición: el costo de inventario aún no se iguala con la cotización y el último alza, y el óptimo se mantiene";
+  "Sube: el precio actual está por debajo del mínimo (costo más alto al margen mínimo, descontando el apoyo). Baja: está por encima del óptimo. Estable: entre el mínimo y el óptimo. En transición: bajaría, pero el costo de inventario sigue por encima de la cotización y el óptimo se mantiene";
 
 const ALL_TRENDS = "todas";
 

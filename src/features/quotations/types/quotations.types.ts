@@ -263,13 +263,13 @@ export interface BoardIncrease {
 export type BoardSort = "lista" | "sku" | "precio_actual" | "margen_actual" | "precio_nuevo" | "variacion" | "existencia";
 
 /**
- * The list's current price against the floor, ceil(highest cost / (1 − minimum margin)) (API #142):
- * `sube` below the floor, `baja` at it or above. There is no `estable` any more (the API answers
- * 400). An item without a current price is in neither: `without_list_price` finds those.
- * `transicion` (API #168): its costs do not match yet, so the optimal price is held at the current
- * one; those rows are no longer in `baja`.
+ * The list's current price against its minimum and optimal prices (Daniel, 2026-12-09): `sube`
+ * under the minimum; `baja` over the optimal (the margin more than half a point over the target);
+ * `estable` in between. `transicion` (API #168): it would go down, but the inventory cost is
+ * still over the quotation's (an older, dearer lot), so the optimal price is held at the current
+ * one. An item without a current price is in none: `without_list_price` finds those.
  */
-export type BoardTrend = "sube" | "baja" | "transicion";
+export type BoardTrend = "sube" | "baja" | "estable" | "transicion";
 
 export interface BoardFilters {
   lists: string[];
