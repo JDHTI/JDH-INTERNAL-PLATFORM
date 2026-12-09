@@ -44,21 +44,25 @@ import { siteConfig } from "@/intranet/config/site"
  * en una resolución (460px se veía bien en 1280×720 pero quedaba como franja
  * en 1920×1080), así que desde `lg:` el alto se deriva del viewport:
  *
- * - `100svh - 260px`: lo que deja libre el chrome + saludo + respiro de
- *   arriba. En 1280×720 da los mismos 460px de antes; en 1920×1080, 820px.
- * - `min(…, 48vw)`: tope por ancho, para que en pantallas altas y angostas
+ * - `100svh - 380px`: lo que deja libre el chrome + saludo + respiro de
+ *   arriba, con espacio para que el comunicado destacado asome. En 1440×900
+ *   da 520px; en 1920×1080, el tope de ancho (691px).
+ * - `min(…, 36vw)`: tope por ancho, para que en pantallas altas y angostas
  *   (tablet vertical, ventana partida) no se vuelva casi cuadrado. Mantiene
- *   la proporción en ~2.3–2.8:1 en los monitores habituales.
- * - `clamp(420px, …, 960px)`: piso para ventanas muy bajas, techo para 4K.
+ *   la proporción en ~2.8:1 en los monitores habituales.
+ * - `clamp(360px, …, 720px)`: piso para ventanas muy bajas, techo para 4K.
  *
- * Por debajo de `lg:` siguen los altos fijos (320/400px): en mobile y tablet
+ * Se redujo (2026-12-09) desde `100svh - 260px` / `48vw` / 420–960px: la
+ * foto se comía la primera pantalla en monitores grandes.
+ *
+ * Por debajo de `lg:` siguen los altos fijos (280/340px): en mobile y tablet
  * el contenido de arriba se apila y su alto varía demasiado para restarlo.
- * Si cambia el alto del chrome o del saludo, el `260px` es el número a
+ * Si cambia el alto del chrome o del saludo, el `380px` es el número a
  * revisar, junto con el `pb-*` de `HomeView`.
  */
 export function HomeHero() {
   return (
-    <section className="relative left-1/2 h-[320px] w-screen -translate-x-1/2 overflow-hidden sm:h-[400px] lg:h-[clamp(420px,min(calc(100svh_-_260px),48vw),960px)]">
+    <section className="relative left-1/2 h-[280px] w-screen -translate-x-1/2 overflow-hidden sm:h-[340px] lg:h-[clamp(360px,min(calc(100svh_-_380px),36vw),720px)]">
       <Image
         src="/photos/equipo.webp"
         alt=""

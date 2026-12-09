@@ -63,39 +63,36 @@ export function AnnouncementBar() {
   }
 
   return (
-    <div
-      className={cn(
-        "flex h-10 items-center gap-3 px-4 text-sm sm:px-6",
-        variantStyles[variant]
-      )}
-    >
-      <Icon className="size-4 shrink-0" aria-hidden />
-      <p className="min-w-0 flex-1 truncate">
-        {message}
-        {href && linkLabel ? (
-          <Link
-            href={href as Route}
-            className="ml-2 font-medium whitespace-nowrap underline underline-offset-2"
+    <div className={cn("text-sm", variantStyles[variant])}>
+      <div className="mx-auto flex h-10 w-full max-w-[var(--container-wide)] items-center gap-3 px-6">
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <p className="min-w-0 flex-1 truncate">
+          {message}
+          {href && linkLabel ? (
+            <Link
+              href={href as Route}
+              className="ml-2 font-medium whitespace-nowrap underline underline-offset-2"
+            >
+              {linkLabel}
+            </Link>
+          ) : null}
+        </p>
+        {dismissible ? (
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Cerrar aviso"
+            className={cn(
+              "-mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors outline-none",
+              isCritical
+                ? "hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)]"
+                : "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            )}
           >
-            {linkLabel}
-          </Link>
+            <X className="size-4" />
+          </button>
         ) : null}
-      </p>
-      {dismissible ? (
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Cerrar aviso"
-          className={cn(
-            "-mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors outline-none",
-            isCritical
-              ? "hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)]"
-              : "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-          )}
-        >
-          <X className="size-4" />
-        </button>
-      ) : null}
+      </div>
     </div>
   )
 }

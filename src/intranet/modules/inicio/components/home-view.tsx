@@ -89,7 +89,7 @@ export function HomeView({
           las dos manchas, sin dejar un vacío que empuje el comunicado fuera
           de la primera pantalla. Es la única pieza de la página con espacio
           "de más" a propósito: para subir o bajar el comunicado, este `pb-*`
-          y el `260px` del alto de `HomeHero` (que desde `lg:` se deriva del
+          y el `380px` del alto de `HomeHero` (que desde `lg:` se deriva del
           viewport) son los números a tocar.
 
           Va como padding de un envoltorio, no como `mb-*` del hero: los
