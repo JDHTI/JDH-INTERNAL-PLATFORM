@@ -576,6 +576,22 @@ export interface BulkReport {
   /** An applied load reads each support's DWH cost itself: how many got one, and how many the DWH did not have. */
   costs_assigned?: number;
   costs_missing?: number;
+  /*
+   * Partial load (API #181). With `skip_invalid` the rows with an error stay out (their reason in
+   * `errors`) and the rest load: `blocked` is false while at least one row loads. Missing on
+   * older API builds.
+   */
+  skip_invalid?: boolean;
+  /** Rows of the file that load (or loaded, once applied); 0 when blocked. */
+  rows_to_apply?: number;
+  /** Rows left out for an error; non-zero only with `skip_invalid` and a load that is not blocked. */
+  excluded_rows?: number;
+  /** With rows left out the missing ones are not closed: an unreadable row would look missing. */
+  expire_missing_skipped?: boolean;
+  /** A background load with errors keeps a file of them (`GET /bulk/jobs/{id}/errors`), for a day. */
+  has_errors_file?: boolean;
+  /** Not the API's: the background job the report came from, set by `runBulkLoad`. */
+  job_id?: string;
 }
 
 /** A document of the document manager backing a support. */
@@ -653,4 +669,6 @@ export interface BulkLoadInput {
   onOverlap: OnOverlap | null;
   /** The business-group upload: each row names a group and becomes one support per customer. */
   groups: boolean;
+  /** Load the right rows and leave out the ones with an error (API #181); false is all or nothing. */
+  skipInvalid?: boolean;
 }

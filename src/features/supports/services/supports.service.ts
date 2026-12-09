@@ -226,6 +226,7 @@ export async function runBulkLoad({
   expireMissing,
   onOverlap,
   groups,
+  skipInvalid = false,
 }: BulkLoadInput): Promise<BulkReport> {
   const form = new FormData();
   form.append("file", file);
@@ -241,6 +242,7 @@ export async function runBulkLoad({
       // The group upload has no "close the missing ones".
       expire_missing: groups ? undefined : expireMissing,
       on_overlap: onOverlap,
+      skip_invalid: skipInvalid || undefined,
     },
     body: form,
   });
@@ -255,7 +257,18 @@ export async function runBulkLoad({
   if (job.status === "fallida" || !job.report) {
     throw new ApiError(422, job.error ?? "No se pudo procesar el archivo; intenta de nuevo.");
   }
-  return job.report;
+  // The job id goes with the report: its file of rows with errors is asked by it.
+  return { ...job.report, job_id: job.id };
+}
+
+/**
+ * The rows of a background load that had an error, as the file came, with an «Errores» column
+ * (API #181): fixed, it goes back through the same load. Kept a day; 404 without errors.
+ */
+export async function downloadBulkErrors(jobId: string): Promise<void> {
+  return apiDownload(`/supplier-supports/bulk/jobs/${encodeURIComponent(jobId)}/errors`, {
+    fallbackName: "apoyos-filas-con-error.xlsx",
+  });
 }
 
 export async function listAttachments(supportId: string): Promise<SupportAttachment[]> {
