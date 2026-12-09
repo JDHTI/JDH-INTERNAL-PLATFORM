@@ -128,13 +128,17 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
         - **Antes** era `ceil(costo más alto / (1 − margen mínimo))`, sin el apoyo.
         - BI veía en «sube» referencias que en realidad bajaban: 401 filas con apoyo cuyo margen
           ya cubría el mínimo.
-      - **Sin «estable»:** ya no existe; el API responde 400 a `trend=estable` y no la cuenta.
-      - **«En transición»** (API #168, 2026-12-04): la tercera opción, `trend=transicion`, con
-        `counts.transicion`. Son las filas cuyo óptimo se mantuvo porque sus costos aún no coinciden
-        (ver «Costo en transición» abajo). «Baja» ya no las incluye.
-      - **Qué envía:** `trend`, y lee `counts.sube|baja|transicion`.
-      - **Tooltip:** «Piso = precio mínimo (costo más alto al margen mínimo, descontando el apoyo);
-        por debajo sube», más una frase sobre «En transición».
+      - **«Estable» vuelve** (Daniel, 2026-12-09): «baja» se llevaba todo lo que estaba en el mínimo o
+        por encima, así que las referencias estables salían como «baja». Ahora:
+        - **Sube:** por debajo del mínimo.
+        - **Baja:** por encima del óptimo, es decir, con el margen más de medio punto sobre el objetivo,
+          el mismo criterio del chip «Encima».
+        - **Estable:** entre el mínimo y el óptimo.
+        - **En transición:** bajaría, pero se mantiene (ver «Costo en transición» abajo).
+      - **«En transición»** (API #168, 2026-12-04): `trend=transicion`, con `counts.transicion`. «Baja»
+        no las incluye.
+      - **Qué envía:** `trend`, y lee `counts.sube|baja|estable|transicion`.
+      - **Tooltip:** explica las cuatro opciones.
       - **Detalle:** el de una lista muestra el piso (el precio mínimo) junto al precio actual.
       - **Chips de margen del tablero:** también siguen el piso. Su encabezado dice «Precio actual
         contra el piso y el objetivo», y sus textos están en `BOARD_MARGIN_FILTERS`.
@@ -343,18 +347,20 @@ Los badges siguen a la vista; solo se quita lo que sale al pasar el cursor. BI l
 (`marginHints` en `LinesTable`, `QuotationIndicators` y `BulkPricingPanel`).
 
 **Costo en transición** (API #168, 2026-12-04).
-- **La regla:** un precio baja una sola vez, cuando el costo promedio de inventario, la cotización
-  y el costo nuevo del último alza (en SIESA o no) coinciden a ±2 %.
-  - Mientras no coincidan, porque queda un lote comprado a otro costo, el API mantiene
-    `optimal_price` en el precio actual y marca `cost_transition: true`.
+- **La regla** (Daniel, 2026-12-09): la retención de una bajada aplica **solo cuando el costo de
+  inventario es mayor que el de la cotización** (más de 2 %), porque queda un lote viejo más caro.
+  Mientras tanto el API mantiene `optimal_price` en el precio actual y marca `cost_transition: true`.
+  - **Antes** se comparaban inventario, cotización y último alza a ±2 %. Salían en transición
+    referencias con cotización igual a inventario, por un último alza viejo o con impuesto
+    saludable. El factor de 0,4 % nunca entró en esa comparación.
   - Caso real: la 1642, que pasó de 5.088 a 2.700, se bajó 6 veces en 2 meses en la lista 003
     siguiendo el promedio.
 - **La marca:** bajo «Óptimo», en «Precios sugeridos», aparece «Costo en transición» con un reloj
   de arena (`CostTransitionMark`, con el mismo estilo que la marca de alza del tablero).
-  - **Al pasar el cursor, enfocarla o tocarla:** «El precio se mantiene hasta que el costo de
-    inventario se iguale con la cotización y el último alza (±2 %).»
-  - **Costos:** para quien ve costos, también «Inventario $X · Cotización $Y · Último alza $Z», los
-    que existan (`inventory_cost`, `quote_cost` y `latest_increase_cost`).
+  - **Al pasar el cursor, enfocarla o tocarla:** «El precio se mantiene mientras el costo de
+    inventario esté por encima de la cotización (más de 2 %): baja cuando se venda el lote más caro.»
+  - **Costos:** para quien ve costos, también «Inventario $X · Cotización $Y», los que existan
+    (`inventory_cost` y `quote_cost`).
 - **Dónde:** el Cotizador, Actualización de listas y el tablero de Listas principales.
   - **Detalle de la referencia:** el «Precio óptimo» dice «se mantiene en el precio actual, costo
     en transición», con la misma explicación.

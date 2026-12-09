@@ -961,15 +961,16 @@ function Bounds({ line, showCost, hints }: { line: QuotationLine; showCost: bool
   );
 }
 
+// Daniel (2026-12-09): the fall is held only while the inventory cost is over the quotation's;
+// the latest increase no longer counts.
 export const COST_TRANSITION_HELP =
-  "El precio se mantiene hasta que el costo de inventario se iguale con la cotización y el último alza (±2 %).";
+  "El precio se mantiene mientras el costo de inventario esté por encima de la cotización (más de 2 %): baja cuando se venda el lote más caro.";
 
-/** «Inventario $X · Cotización $Y · Último alza $Z», the ones the line has; "" without any. */
+/** «Inventario $X · Cotización $Y», the ones the line has; "" without any. */
 export function transitionCosts(line: QuotationLine): string {
   return [
     { label: "Inventario", value: line.inventory_cost },
     { label: "Cotización", value: line.quote_cost },
-    { label: "Último alza", value: line.latest_increase_cost ?? null },
   ]
     .filter((cost) => toNumber(cost.value) !== null)
     .map((cost) => `${cost.label} ${formatMoney(cost.value)}`)
