@@ -10,19 +10,32 @@ import {
   aMs,
   CumpleanosDiaItem,
   DIA_MS,
+  diaSemana,
   flechaClass,
+  MESES_LARGOS,
+  partes,
 } from "./cumpleanos-dia-item"
 import { CumpleanosDiaModal } from "./cumpleanos-dia-modal"
 
-/** Días por página: con cinco, la página entra en pantalla sin desplazarse. */
-const POR_PAGINA = 5
+function lunesDe(iso: string): string {
+  return aIso(aMs(iso) - diaSemana(iso) * DIA_MS)
+}
+
+/** «Semana del 7 al 13 de diciembre» / «Semana del 29 de diciembre al 4 de enero». */
+function rotuloSemana(lunes: string, domingo: string): string {
+  const a = partes(lunes)
+  const b = partes(domingo)
+  const inicio = a.mes === b.mes ? `${a.dia}` : `${a.dia} de ${MESES_LARGOS[a.mes]}`
+  return `Semana del ${inicio} al ${b.dia} de ${MESES_LARGOS[b.mes]}`
+}
 
 /**
- * «Próximos cumpleaños» de `/directorio/cumpleanos`: los días con cumpleaños
- * de los próximos doce meses, desde hoy, agrupados por día como en la casilla
- * de la home (`CumpleanosDiaItem`, cada fila abre `CumpleanosDiaModal`). Cinco
- * días por página, con flechas, en vez de una lista larga que obligaba a
- * desplazar la página. La primera página arranca en hoy, destacado.
+ * Cumpleaños de la semana en `/directorio/cumpleanos`, al lado del
+ * calendario del mes: los días de lunes a domingo en que alguien cumple
+ * años, agrupados por día como en la casilla de la home (`CumpleanosDiaItem`,
+ * cada fila abre `CumpleanosDiaModal`). Una semana trae como mucho siete días,
+ * que caben en el alto del calendario, así que no hay desplazamiento. Las
+ * flechas cambian de semana; arranca en la semana de hoy, con hoy destacado.
  */
 export function CumpleanosProximos({
   hoy,
@@ -33,64 +46,57 @@ export function CumpleanosProximos({
   cumpleanos: Empleado[]
 }) {
   const porDia = React.useMemo(() => agruparPorDia(cumpleanos), [cumpleanos])
-  const dias = React.useMemo(
-    () =>
-      Array.from({ length: 366 }, (_, i) => aIso(aMs(hoy) + i * DIA_MS))
-        .map((iso) => ({ iso, empleados: porDia.get(iso.slice(5)) ?? [] }))
-        .filter((dia) => dia.empleados.length > 0),
-    [hoy, porDia]
-  )
-  const [pagina, setPagina] = React.useState(0)
+  const semanaActual = lunesDe(hoy)
+  const [lunes, setLunes] = React.useState(semanaActual)
   const [diaAbierto, setDiaAbierto] = React.useState<string | null>(null)
 
-  const paginas = Math.max(1, Math.ceil(dias.length / POR_PAGINA))
-  const visibles = dias.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA)
+  const semana = Array.from({ length: 7 }, (_, i) => aIso(aMs(lunes) + i * DIA_MS))
+  const dias = semana
+    .map((iso) => ({ iso, empleados: porDia.get(iso.slice(5)) ?? [] }))
+    .filter((dia) => dia.empleados.length > 0)
+  const cambiarSemana = (delta: number) => setLunes((l) => aIso(aMs(l) + delta * 7 * DIA_MS))
 
   return (
     <section aria-labelledby="cumpleanos-proximos">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="cumpleanos-proximos" className="text-base font-bold">
-          Próximos cumpleaños
-        </h2>
-        {paginas > 1 ? (
-          <div className="flex items-center gap-2">
-            <span aria-live="polite" className="text-xs text-[var(--color-text-secondary)]">
-              {pagina + 1} de {paginas}
-            </span>
-            <button
-              type="button"
-              aria-label="Página anterior"
-              disabled={pagina === 0}
-              className={flechaClass}
-              onClick={() => setPagina((p) => p - 1)}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              type="button"
-              aria-label="Página siguiente"
-              disabled={pagina === paginas - 1}
-              className={flechaClass}
-              onClick={() => setPagina((p) => p + 1)}
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        ) : null}
+        <div>
+          <h2 id="cumpleanos-proximos" className="text-base font-bold">
+            Cumpleaños de la semana
+          </h2>
+          <p aria-live="polite" className="text-sm text-[var(--color-text-secondary)]">
+            {rotuloSemana(semana[0], semana[6])}
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Semana anterior" className={flechaClass} onClick={() => cambiarSemana(-1)}>
+            <ChevronLeft />
+          </button>
+          <button type="button" aria-label="Semana siguiente" className={flechaClass} onClick={() => cambiarSemana(1)}>
+            <ChevronRight />
+          </button>
+        </div>
       </div>
 
-      <ul className="mt-3 space-y-1">
-        {visibles.map(({ iso, empleados }) => (
-          <li key={iso}>
-            <CumpleanosDiaItem
-              iso={iso}
-              empleados={empleados}
-              esHoy={iso === hoy}
-              onOpen={() => setDiaAbierto(iso)}
-            />
-          </li>
-        ))}
-      </ul>
+      {dias.length > 0 ? (
+        // Filas pegadas (sin `space-y`): siete de 54px más el encabezado
+        // miden lo mismo que el calendario de al lado (440px).
+        <ul className="mt-2">
+          {dias.map(({ iso, empleados }) => (
+            <li key={iso}>
+              <CumpleanosDiaItem
+                iso={iso}
+                empleados={empleados}
+                esHoy={iso === hoy}
+                onOpen={() => setDiaAbierto(iso)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-sm text-[var(--color-text-secondary)]">
+          Nadie cumple años {lunes === semanaActual ? "esta" : "esa"} semana.
+        </p>
+      )}
 
       <CumpleanosDiaModal
         open={diaAbierto !== null}

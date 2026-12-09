@@ -1,18 +1,18 @@
 import Image from "next/image"
 
 import type { FraseMotivacional } from "../types"
+import { HomeDate } from "./home-date"
 import { HomeGreeting } from "./home-greeting"
-import { NotaMotivacional } from "./nota-motivacional"
 
 /**
  * Apertura de la home: la foto corporativa del equipo en bodega
  * (`public/photos/equipo.webp`) a todo el ancho de la PANTALLA, con dos
  * textos flotando en su pie (2026-12-09):
  *
- * - A la izquierda, el saludo y la fecha (`HomeGreeting`), el `h1` de la
- *   página.
- * - A la derecha, la frase motivacional entre comillas (`NotaMotivacional`),
- *   como texto, sin tarjeta ni ícono.
+ * - A la izquierda, el saludo (el `h1` de la página) con la frase
+ *   motivacional justo debajo, como un solo mensaje (`HomeGreeting`).
+ * - A la derecha, la fecha (`HomeDate`), aparte: es un dato, no parte del
+ *   mensaje.
  *
  * El titular de la intranet («Todo lo que pasa en JDH, en un solo lugar») ya
  * no va sobre la foto: abre la sección del video, las noticias y los
@@ -81,8 +81,10 @@ export function HomeHero({
       />
 
       <div className="relative mx-auto flex w-full max-w-[var(--container-wide)] flex-col gap-4 px-6 pt-20 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:pb-8">
-        <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} />
-        <NotaMotivacional frase={frase} />
+        <HomeGreeting nombreUsuario={nombreUsuario} nowIso={nowIso} frase={frase} />
+        <div className="shrink-0 lg:text-right">
+          <HomeDate nowIso={nowIso} />
+        </div>
       </div>
     </section>
   )

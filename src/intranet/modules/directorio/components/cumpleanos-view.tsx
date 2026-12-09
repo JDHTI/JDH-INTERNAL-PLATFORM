@@ -23,8 +23,9 @@ function hoyEnColombia(now: Date = new Date()): string {
  *
  * Desde `lg:` en dos columnas: el calendario del mes a la izquierda
  * (`CumpleanosMiniCalendario`, con su cambio de mes, hoy relleno y el modal
- * por día) y los próximos días con cumpleaños a la derecha, de a cinco por
- * página (`CumpleanosProximos`), así la página no se desplaza. En mobile, el
+ * por día) y los cumpleaños de la semana a la derecha, con flechas para
+ * cambiar de semana (`CumpleanosProximos`): siete días como mucho, que caben
+ * en el alto del calendario. En mobile, el
  * calendario arriba. Sin buscador ni filtro de sede: alcance simple, no se
  * pidió.
  */

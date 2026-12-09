@@ -98,7 +98,7 @@ export function NavPanel({
         }}
         className={cn(
           triggerClassName,
-          "aria-expanded:bg-[var(--overlay-on-dark-08)] aria-expanded:text-[var(--color-on-ink)]"
+          "aria-expanded:text-[var(--color-on-ink)]"
         )}
       >
         {item.label}

@@ -24,20 +24,19 @@ import { NavPanel } from "./nav-panel"
 const itemBase =
   "inline-flex h-12 shrink-0 items-center gap-1.5 border-b-[3px] border-transparent px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-focus-on-ink)] [&_svg]:size-4"
 
-// El activo se distingue por tres cosas a la vez (texto blanco, fondo y la
-// barra inferior de 3px), no solo por el color: se lee de un vistazo y
-// también sin distinguir tonos de gris.
-const itemActive =
-  "border-[var(--color-on-ink)] bg-[var(--overlay-on-dark-12)] text-[var(--color-on-ink)]"
+// El activo se distingue por el texto blanco y la barra inferior de 3px, no
+// solo por el color: se lee de un vistazo y también sin distinguir tonos de
+// gris. Sin fondo sombreado, ni en el activo ni en el hover (2026-12-09): el
+// hover solo aclara las letras.
+const itemActive = "border-[var(--color-on-ink)] text-[var(--color-on-ink)]"
 // on-ink-muted sobre ink: 7.6:1.
-const itemIdle =
-  "text-[var(--color-on-ink-muted)] hover:bg-[var(--overlay-on-dark-08)] hover:text-[var(--color-on-ink)]"
+const itemIdle = "text-[var(--color-on-ink-muted)] hover:text-[var(--color-on-ink)]"
 
 /**
  * Horizontal main navigation under the header. Items come from the module
  * registry merged with the non-module extras (`mainNavExtras`) via
- * `resolveMainNav`. Active item = white text, tinted background and a 3px
- * bottom bar, plus aria-current; modules with `children` open a full-width
+ * `resolveMainNav`. Active item = white text and a 3px bottom bar, plus
+ * aria-current; hover only brightens the text, no background; modules with `children` open a full-width
  * panel under the bar (`NavPanel`); disabled/locked items show a tooltip.
  *
  * The bar is ink like the header above it (fixed chrome, black in both
