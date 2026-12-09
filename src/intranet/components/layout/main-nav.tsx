@@ -1,17 +1,11 @@
 "use client"
 
+import * as React from "react"
 import type { Route } from "next"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown, Lock } from "lucide-react"
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/intranet/components/ui/dropdown-menu"
 import {
   Tooltip,
   TooltipContent,
@@ -22,6 +16,8 @@ import { modules } from "@/intranet/config/modules"
 import { useCurrentUser } from "@/intranet/hooks/use-current-user"
 import { resolveMainNav, type MainNavItem } from "@/intranet/lib/navigation"
 import { cn } from "@/intranet/lib/utils"
+
+import { NavPanel } from "./nav-panel"
 
 // El anillo global (`--ring`) es neutral-900 en tema claro y no se vería sobre
 // la barra ink: el foco usa `--color-focus-on-ink`, por dentro del ítem.
@@ -41,15 +37,16 @@ const itemIdle =
  * Horizontal main navigation under the header. Items come from the module
  * registry merged with the non-module extras (`mainNavExtras`) via
  * `resolveMainNav`. Active item = white text, tinted background and a 3px
- * bottom bar, plus aria-current; modules with `children` render a dropdown;
- * disabled/locked items show a tooltip.
+ * bottom bar, plus aria-current; modules with `children` open a full-width
+ * panel under the bar (`NavPanel`); disabled/locked items show a tooltip.
  *
  * The bar is ink like the header above it (fixed chrome, black in both
  * themes), so the two read as one block. Labels only, no module icons: the
  * row is text the eye scans, and the icons added width without telling the
  * items apart. Content sits in the same `--container-wide` column as the
- * page, so the first item lines up with the greeting. The dropdown panels it
- * opens keep the theme-reactive popover tokens, like every other overlay.
+ * page, so the first item lines up with the greeting. Its panels are ink too
+ * and hang from the bar's bottom edge, so they read as the bar extending down
+ * rather than a popover on top of it.
  *
  * This bar is a curated set of quick-access items — `mainNavExtras` and each
  * module's `nav.order` are chosen so the row fits without wrapping or
@@ -63,6 +60,13 @@ export function MainNav({ className }: { className?: string }) {
   const pathname = usePathname()
   const { permissions } = useCurrentUser()
   const items = resolveMainNav(modules, mainNavExtras, permissions)
+  // One panel open at a time; landing on another page closes it.
+  const [openId, setOpenId] = React.useState<string | null>(null)
+  const [lastPathname, setLastPathname] = React.useState(pathname)
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname)
+    setOpenId(null)
+  }
 
   const isActive = (item: MainNavItem) =>
     item.href
@@ -71,8 +75,9 @@ export function MainNav({ className }: { className?: string }) {
 
   return (
     <div
+      // `relative`: anchors the full-width `NavPanel`s to this bar.
       className={cn(
-        "border-b border-[var(--color-ink-border)] bg-[var(--color-ink)]",
+        "relative border-b border-[var(--color-ink-border)] bg-[var(--color-ink)]",
         className
       )}
     >
@@ -117,43 +122,25 @@ export function MainNav({ className }: { className?: string }) {
             )
           }
 
-          // Dropdown parent (module with children, e.g. Documentos).
+          // Item with sub-pages (e.g. Marca e identidad): a full-width panel
+          // under the bar, see `NavPanel`.
           if (item.children && item.children.length > 0) {
             return (
-              <DropdownMenu key={item.id}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(
-                      itemBase,
-                      active ? itemActive : itemIdle,
-                      alignEnd && "ml-auto"
-                    )}
-                  >
-                    {inner}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-[280px]">
-                  {item.children.map((child) => (
-                    <DropdownMenuItem key={child.href} asChild>
-                      <Link href={child.href as Route}>{child.label}</Link>
-                    </DropdownMenuItem>
-                  ))}
-                  {item.childrenFooter ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <Link
-                          href={item.childrenFooter.href as Route}
-                          className="font-medium"
-                        >
-                          {item.childrenFooter.label}
-                        </Link>
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <NavPanel
+                key={item.id}
+                item={item}
+                pathname={pathname}
+                open={openId === item.id}
+                onOpenChange={(open) =>
+                  setOpenId((current) =>
+                    open ? item.id : current === item.id ? null : current
+                  )
+                }
+                triggerClassName={cn(
+                  itemBase,
+                  active ? itemActive : itemIdle
+                )}
+              />
             )
           }
 

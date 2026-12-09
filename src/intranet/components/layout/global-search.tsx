@@ -12,6 +12,8 @@ import { cn } from "@/intranet/lib/utils"
 import { SIG_MODULOS, sigModuloHref } from "@/intranet/modules/sig"
 import { foldText } from "@/shared/lib/utils"
 
+import { inkPanel, inkPanelRow, inkPanelRowActive } from "./ink-panel"
+
 interface Seccion {
   href: `/${string}`
   label: string
@@ -94,8 +96,9 @@ const optionId = (index: number) => `global-search-option-${index}`
  * al campo desde cualquier parte; la pista dice «Ctrl K» porque los equipos de
  * la compañía son Windows.
  *
- * Con el campo vacío lista todas las secciones, así que también hace de índice
- * de la intranet.
+ * El panel solo aparece cuando hay texto: enfocar el campo (o Ctrl K) no
+ * despliega nada. Es ink como el header (`ink-panel.ts`), así que se lee como
+ * parte de la barra y no como un popover blanco encima de ella.
  */
 export function GlobalSearch({ className }: { className?: string }) {
   const router = useRouter()
@@ -111,7 +114,12 @@ export function GlobalSearch({ className }: { className?: string }) {
     () => seccionesPara(modules.visibleTo(permissions)),
     [permissions]
   )
-  const resultados = React.useMemo(() => buscar(secciones, query), [secciones, query])
+  const hayTexto = query.trim() !== ""
+  const resultados = React.useMemo(
+    () => (hayTexto ? buscar(secciones, query) : []),
+    [secciones, query, hayTexto]
+  )
+  const visible = open && hayTexto
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -119,7 +127,6 @@ export function GlobalSearch({ className }: { className?: string }) {
         event.preventDefault()
         inputRef.current?.focus()
         inputRef.current?.select()
-        setOpen(true)
       }
     }
     document.addEventListener("keydown", onKeyDown)
@@ -144,7 +151,7 @@ export function GlobalSearch({ className }: { className?: string }) {
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault()
-      if (!open) {
+      if (!visible) {
         setOpen(true)
         return
       }
@@ -153,18 +160,18 @@ export function GlobalSearch({ className }: { className?: string }) {
       setActive((index) => (index + step + resultados.length) % resultados.length)
     } else if (event.key === "Enter") {
       const seccion = resultados[active]
-      if (open && seccion) {
+      if (visible && seccion) {
         event.preventDefault()
         abrir(seccion)
       }
     } else if (event.key === "Escape") {
       event.preventDefault()
-      if (open) setOpen(false)
+      if (visible) setOpen(false)
       else setQuery("")
     }
   }
 
-  const expanded = open && resultados.length > 0
+  const expanded = visible && resultados.length > 0
   const activa = Math.min(active, Math.max(resultados.length - 1, 0))
 
   return (
@@ -196,12 +203,19 @@ export function GlobalSearch({ className }: { className?: string }) {
           setActive(0)
           setOpen(true)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (hayTexto) setOpen(true)
+        }}
         onKeyDown={onKeyDown}
       />
 
-      {open ? (
-        <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
+      {visible ? (
+        <div
+          className={cn(
+            "absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-lg",
+            inkPanel
+          )}
+        >
           {resultados.length > 0 ? (
             <ul
               id={LISTBOX_ID}
@@ -224,14 +238,12 @@ export function GlobalSearch({ className }: { className?: string }) {
                   onMouseMove={() => setActive(index)}
                   className={cn(
                     "flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-sm",
-                    index === activa && "bg-accent"
+                    index === activa ? inkPanelRowActive : inkPanelRow
                   )}
                 >
                   <span className="min-w-0 truncate font-medium">{seccion.label}</span>
                   {seccion.parent ? (
-                    // text-secondary, no muted-foreground (neutral-500, que no
-                    // llega a 4.5:1): 11.2:1 sobre el resaltado en claro, 7.5:1 en oscuro.
-                    <span className="shrink-0 text-xs text-[var(--color-text-secondary)]">
+                    <span className="shrink-0 text-xs text-[var(--color-on-ink-muted)]">
                       {seccion.parent}
                     </span>
                   ) : null}
@@ -239,7 +251,7 @@ export function GlobalSearch({ className }: { className?: string }) {
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-3 text-sm text-[var(--color-text-secondary)]">
+            <p className="px-4 py-3 text-sm text-[var(--color-on-ink-muted)]">
               Ninguna sección se llama «{query.trim()}». Por ahora la búsqueda
               encuentra secciones, no noticias ni documentos.
             </p>
@@ -248,7 +260,7 @@ export function GlobalSearch({ className }: { className?: string }) {
       ) : null}
 
       <p role="status" className="sr-only">
-        {open
+        {visible
           ? resultados.length === 1
             ? "1 sección"
             : `${resultados.length} secciones`

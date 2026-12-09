@@ -33,6 +33,11 @@ export interface ModuleNavConfig {
   children?: ModuleNavChild[]
   /** Trailing link after a separator in the dropdown (e.g. "Ver todo"). */
   childrenFooter?: ModuleNavChild
+  /**
+   * Heading of the panel that `children` open under the main nav: a short
+   * title and one sentence, shown on the left of the destinations.
+   */
+  panel?: { title: string; description: string }
 }
 
 /**
