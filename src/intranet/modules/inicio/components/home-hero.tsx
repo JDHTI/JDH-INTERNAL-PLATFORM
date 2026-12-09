@@ -41,9 +41,10 @@ import { NotaMotivacional } from "./nota-motivacional"
  * «Todo lo que pasa en JDH» y las tres casillas de `HomeSlider`, así la
  * primera pantalla termina justo bajo las casillas: se ven enteras y no asoma
  * la imagen del bloque siguiente (contenido semanal), que cortada se leía
- * como un error. `100svh − 226px − --home-card-h`, donde 226px es el chrome
- * (118: header 69 + menú 49), el respiro bajo el hero (48), el rótulo (28),
- * el espacio rótulo-casillas (16) y un margen al pie (16). Mínimo 240px. Es
+ * como un error. `100svh − 258px − --home-card-h`, donde 258px es el chrome
+ * (118: header 69 + menú 49), el respiro bajo el hero (48), el titular con su
+ * bajada (60), el espacio titular-casillas (16) y un margen al pie (16).
+ * Mínimo 240px. Es
  * un `min-height`: si el saludo y la frase apilados (mobile) necesitan más,
  * el hero crece y nunca los corta. Con la barra de avisos visible o un
  * comunicado destacado, la cuenta se corre esos píxeles.
@@ -60,7 +61,7 @@ export function HomeHero({
   frase: FraseMotivacional | null
 }) {
   return (
-    <section className="relative left-1/2 flex min-h-[max(240px,calc(100svh_-_226px_-_var(--home-card-h)))] w-screen -translate-x-1/2 items-end overflow-hidden">
+    <section className="relative left-1/2 flex min-h-[max(240px,calc(100svh_-_258px_-_var(--home-card-h)))] w-screen -translate-x-1/2 items-end overflow-hidden">
       <Image
         src="/photos/equipo.webp"
         alt=""

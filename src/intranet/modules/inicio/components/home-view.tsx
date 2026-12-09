@@ -1,4 +1,3 @@
-import { buildCalendarGrid, currentMesId } from "@/intranet/lib/date"
 import { NuevosIngresos } from "@/intranet/modules/directorio"
 import type { Empleado, EmpleadoDetalle } from "@/intranet/modules/directorio"
 import { ComunicadoDestacado } from "@/intranet/modules/noticias"
@@ -9,6 +8,7 @@ import type {
   FraseMotivacional,
   Quinquenio,
 } from "../types"
+import { hoy as hoyEnColombia } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
 import { HomeHero } from "./home-hero"
 import { HomeSlider } from "./home-slider"
@@ -46,7 +46,7 @@ interface HomeViewProps {
  * 2. Respiro de papel bajo el hero (el `pb-*` de su envoltorio, más abajo).
  * 3. Comunicado destacado — fila propia, ancho completo.
  * 4. Rótulo «Todo lo que pasa en JDH» + fila de 3 casillas del mismo alto
- *    (video / noticia rotando sola / calendario de cumpleaños del mes), ver
+ *    (video / noticia rotando sola / cumpleaños de la semana), ver
  *    `HomeSlider`. Hero, rótulo y casillas llenan juntos la primera pantalla.
  * 5. Contenido semanal (2/3) + columna derecha (1/3): carrusel de
  *    quinquenios encima de próximos eventos — dos widgets propios, no un
@@ -70,13 +70,13 @@ export function HomeView({
   nuevosIngresos,
   quinquenios,
 }: HomeViewProps) {
-  const mes = currentMesId()
-  const dias = buildCalendarGrid(mes)
+  // Fecha de Colombia del mismo instante que el saludo (`nowIso`).
+  const hoy = hoyEnColombia(new Date(nowIso))
 
   return (
     // `--home-card-h`: el alto de las tres casillas de `HomeSlider`, el 16:9
     // del ancho de una (así el video llena la suya sin franjas negras), con
-    // piso de 280px para que el calendario conserve sus seis filas. El ancho
+    // piso de 280px para que quepan tres cumpleaños sin desplazar. El ancho
     // sale del layout: el <main> mide `min(100vw, --container-wide)` menos
     // 48px de padding, y el carrusel deja 16px entre casillas (3 por fila
     // desde `lg:`, 2 desde `sm:`, 1 debajo). Se define aquí y no en el
@@ -93,7 +93,7 @@ export function HomeView({
           manchas. Era 64/96px hasta 2026-12-09, pero sin comunicado lo que
           sigue al hero es el titular de la sección de abajo, y con tanto aire
           el titular quedaba suelto, más lejos del hero que de lo que titula.
-          El alto de `HomeHero` cuenta con este `pb-*` (ver los 226px que resta
+          El alto de `HomeHero` cuenta con este `pb-*` (ver los 258px que resta
           allí): si cambia, hay que cambiar ese número.
 
           Va como padding de un envoltorio, no como `mb-*` del hero: los
@@ -112,20 +112,20 @@ export function HomeView({
       <ComunicadoDestacado noticia={comunicadoDestacado} />
 
       {/* El titular de la intranet abre el bloque del video, las noticias y
-          los cumpleaños. Es un rótulo de sección de una línea, no un segundo
-          titular grande: el saludo del hero ya es el título de la página, y
-          dos titulares seguidos se comían ~150px antes de las tarjetas. */}
+          los cumpleaños: título de sección con su bajada debajo, un escalón
+          por debajo del saludo del hero (text-2xl contra text-4xl), que sigue
+          siendo el título de la página. */}
       <section aria-labelledby="home-titular" className="space-y-4">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="home-titular" className="text-lg font-bold tracking-tight">
+        <div className="space-y-1">
+          <h2 id="home-titular" className="text-2xl font-bold tracking-tight text-balance">
             Todo lo que pasa en JDH, en un solo lugar
           </h2>
-          <p className="text-sm text-[var(--color-text-secondary)]">
+          <p className="text-sm text-[var(--color-text-secondary)] sm:text-base">
             Noticias y comunicados de las siete sedes, reunidos en una sola
             plataforma.
           </p>
         </div>
-        <HomeSlider noticias={noticias} cumpleanos={cumpleanos} mes={mes} dias={dias} />
+        <HomeSlider noticias={noticias} cumpleanos={cumpleanos} hoy={hoy} />
       </section>
 
       {/* Contenido semanal (2 de 3 columnas) + próximos eventos (1 de 3).
