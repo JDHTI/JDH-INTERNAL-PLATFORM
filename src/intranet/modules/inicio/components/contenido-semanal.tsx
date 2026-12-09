@@ -20,6 +20,11 @@ import type { ContenidoSemanal as ContenidoSemanalData } from "../types"
  * bloque, para que el espaciado entre secciones sea consistente aunque una
  * sección traiga una lista y otra solo párrafos.
  *
+ * Orden: primero el texto (título y secciones) y después la imagen
+ * (2026-12-09). Este bloque viene justo debajo del video y la noticia, dos
+ * casillas de imagen; abrir con otra imagen hacía que al bajar se vieran tres
+ * imágenes seguidas antes de llegar a algo que leer.
+ *
  * `<img>` plano (no `next/image`): `next.config.ts` no declara
  * `images.remotePatterns`, mismo criterio que `OverlayCard`/`JdhCard.Media`
  * para imágenes que vienen del CMS.
@@ -36,15 +41,6 @@ export function ContenidoSemanal({
 
   return (
     <section className="space-y-6">
-      {contenido.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={contenido.image}
-          alt=""
-          className="aspect-video w-full rounded-[var(--jdh-radius-sm)] object-cover"
-        />
-      ) : null}
-
       <div className="space-y-2">
         {contenido.eyebrow ? (
           <p className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">
@@ -61,6 +57,15 @@ export function ContenidoSemanal({
           <ArticleBody key={index} blocks={bloques} size="compact" />
         ))}
       </div>
+
+      {contenido.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={contenido.image}
+          alt=""
+          className="aspect-video w-full rounded-[var(--jdh-radius-sm)] object-cover"
+        />
+      ) : null}
     </section>
   )
 }
