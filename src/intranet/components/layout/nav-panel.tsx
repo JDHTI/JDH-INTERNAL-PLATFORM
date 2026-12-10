@@ -101,7 +101,7 @@ export function NavPanel({
         }}
         className={cn(
           triggerClassName,
-          "aria-expanded:text-[var(--color-on-ink)]"
+          "group/trigger aria-expanded:text-[var(--color-on-ink)]"
         )}
       >
         {item.logo ? (
@@ -111,7 +111,14 @@ export function NavPanel({
             alt={item.label}
             width={item.logo.width}
             height={item.logo.height}
-            className="h-5 w-auto"
+            // Muted at rest like the text items (64% white, 7.6:1 on ink),
+            // full white on hover, while open, or on its own page.
+            className={cn(
+              "h-5 w-auto transition-opacity group-hover/trigger:opacity-100 group-aria-expanded/trigger:opacity-100",
+              item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`))
+                ? "opacity-100"
+                : "opacity-[0.64]"
+            )}
           />
         ) : (
           item.label
