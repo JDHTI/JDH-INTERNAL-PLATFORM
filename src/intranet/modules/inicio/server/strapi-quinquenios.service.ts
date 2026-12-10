@@ -16,9 +16,9 @@ const COLLECTION = "quinquenios" // pluralName del content-type
 const CACHE_TAG = "quinquenios"
 
 /**
- * Más años primero (`anios:desc`), y entre quienes cumplen los mismos, la
- * entrada más reciente primero (`createdAt:desc`) en vez de un orden
- * arbitrario de base de datos.
+ * Los últimos subidos primero (`createdAt:desc`, 2026-12-10): con el límite
+ * de la home (`QUINQUENIOS_LIMIT`), el carrusel muestra siempre los más
+ * recientes y los viejos salen solos, sin borrarlos del CMS.
  */
 export function findQuinquenios(
   limit: number
@@ -26,7 +26,7 @@ export function findQuinquenios(
   return strapiFindMany<StrapiQuinquenio>(
     COLLECTION,
     {
-      sort: ["anios:desc", "createdAt:desc"],
+      sort: ["createdAt:desc"],
       pagination: { pageSize: limit },
       // La media NO llega por defecto en Strapi 5: `foto` necesita populate explícito.
       populate: ["foto"],
