@@ -9,7 +9,6 @@ import {
 } from "@/intranet/modules/directorio/server/queries"
 import {
   HomeView,
-  NOTICIAS_LIMIT,
   NOTICIAS_RECIENTES_LIMIT,
   NUEVOS_INGRESOS_LIMIT,
   QUINQUENIOS_LIMIT,
@@ -22,7 +21,6 @@ import {
 import {
   getNoticiaDestacada,
   getNoticiasRecientes,
-  getUltimasNoticias,
 } from "@/intranet/modules/noticias/server/queries"
 
 /**
@@ -48,7 +46,6 @@ export default async function HomePage() {
     contenidoSemanal,
     fraseMotivacional,
     cumpleanos,
-    noticias,
     noticiasRecientes,
     nuevosIngresos,
     quinquenios,
@@ -57,7 +54,6 @@ export default async function HomePage() {
     getContenidoSemanal(),
     getFraseMotivacional(),
     getProximosCumpleanos(),
-    getUltimasNoticias(NOTICIAS_LIMIT),
     // Una de más: `NoticiasRecientes` descarta la que ya va destacada.
     getNoticiasRecientes(NOTICIAS_RECIENTES_LIMIT + 1),
     getNuevosIngresos(NUEVOS_INGRESOS_LIMIT),
@@ -72,7 +68,6 @@ export default async function HomePage() {
       contenidoSemanal={contenidoSemanal}
       fraseMotivacional={fraseMotivacional}
       cumpleanos={cumpleanos}
-      noticias={noticias}
       noticiasRecientes={noticiasRecientes}
       nuevosIngresos={nuevosIngresos}
       quinquenios={quinquenios}
