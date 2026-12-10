@@ -23,6 +23,14 @@ import type {
 } from "../types/sig-formats.types";
 import { FieldControl, ScaleChoice } from "./form-controls";
 
+/** The scale's width in a row, by its number of options: each button about 6rem. */
+const SCALE_WIDTH: Record<number, string> = {
+  1: "@xl/form:w-28",
+  2: "@xl/form:w-52",
+  3: "@xl/form:w-80",
+  4: "@xl/form:w-[26rem]",
+};
+
 interface StepProps<S, A> {
   definition: FormatDefinition;
   section: S;
@@ -110,7 +118,18 @@ export function ChecklistStep({
     onChange((current) => ({ ...current, [key]: { ...(current[key] ?? {}), [field]: value } as ItemAnswer }));
 
   return (
-    <ol className="space-y-3">
+    // A card per item on the phone. Once the form is wide enough, a dense row per item inside one
+    // bordered list (text left, scale right), and two columns of rows when the width allows it:
+    // a 30-item section fits in about a screen instead of four.
+    <ol
+      className={cn(
+        "space-y-3",
+        "@xl/form:space-y-0 @xl/form:divide-y @xl/form:divide-border @xl/form:overflow-hidden @xl/form:rounded-lg @xl/form:border @xl/form:border-border",
+        "@6xl/form:grid @6xl/form:grid-cols-2 @6xl/form:gap-px @6xl/form:divide-y-0 @6xl/form:bg-border",
+        // An odd last item spans both columns, so no empty cell shows the hairline colour.
+        "@6xl/form:[&>li:last-child:nth-child(odd)]:col-span-2"
+      )}
+    >
       {section.items.map((item) => {
         const answer = answers[item.key] ?? {};
         const id = `${idPrefix}-${section.key}-${item.key}`;
@@ -121,37 +140,43 @@ export function ChecklistStep({
           <li
             key={item.key}
             className={cn(
-              "space-y-3 rounded-lg border bg-surface p-3 md:p-4",
-              error ? "border-danger" : "border-border"
+              "space-y-3 rounded-lg border bg-surface p-3",
+              // content-start: in two columns a cell stretches to its neighbour's height; its own
+              // rows stay packed at the top instead of spreading over the gap.
+              "@xl/form:grid @xl/form:grid-cols-[minmax(0,1fr)_auto] @xl/form:content-start @xl/form:items-center @xl/form:gap-x-4 @xl/form:gap-y-2 @xl/form:space-y-0 @xl/form:rounded-none @xl/form:border-0 @xl/form:px-4 @xl/form:py-2.5",
+              error ? "border-danger @xl/form:bg-danger-surface" : "border-border"
             )}
           >
-            <div className="space-y-0.5">
+            <div className="min-w-0 space-y-0.5">
               <p id={`${id}-label`} className="font-medium">
                 {item.number && <span className="tabular mr-1.5 text-text-secondary">{item.number}</span>}
                 {item.label}
               </p>
               {item.hint && <p className="text-[13px] text-text-secondary">{item.hint}</p>}
             </div>
-            {item.type === "number" ? (
-              <FieldControl
-                id={id}
-                spec={{ key: "value", label: name, type: "number" }}
-                value={answer.value}
-                onChange={(value) => setItem(item.key, "value", value)}
-                invalid={Boolean(error)}
-                describedBy={error ? `${id}-error` : `${id}-label`}
-              />
-            ) : (
-              <ScaleChoice
-                options={options}
-                value={answer.value}
-                onChange={(value) => setItem(item.key, "value", value)}
-                label={`${name}: ${section.answer_label ?? "respuesta"}`}
-                invalid={Boolean(error)}
-              />
-            )}
+            {/* Fixed width in the row, so the scales of every item line up in one column. */}
+            <div className={item.type === "number" ? "@xl/form:w-48" : SCALE_WIDTH[Math.min(options.length, 4)]}>
+              {item.type === "number" ? (
+                <FieldControl
+                  id={id}
+                  spec={{ key: "value", label: name, type: "number" }}
+                  value={answer.value}
+                  onChange={(value) => setItem(item.key, "value", value)}
+                  invalid={Boolean(error)}
+                  describedBy={error ? `${id}-error` : `${id}-label`}
+                />
+              ) : (
+                <ScaleChoice
+                  options={options}
+                  value={answer.value}
+                  onChange={(value) => setItem(item.key, "value", value)}
+                  label={`${name}: ${section.answer_label ?? "respuesta"}`}
+                  invalid={Boolean(error)}
+                />
+              )}
+            </div>
             {error && (
-              <p id={`${id}-error`} className="text-[13px] text-danger">
+              <p id={`${id}-error`} className="text-[13px] text-danger @xl/form:col-span-2">
                 {error}
               </p>
             )}
@@ -198,20 +223,23 @@ function ItemExtras({
   const [open, setOpen] = useState(defaultOpen);
   const names = fields.map((spec) => spec.label.replace(/\s*\(.*\)$/, "")).join(", ");
   return (
-    <div className="border-t border-border pt-2">
+    <div className="border-t border-border pt-2 @xl/form:col-span-2 @xl/form:border-t-0 @xl/form:pt-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm text-left text-[13px] font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-8"
+        className="flex min-h-11 w-full items-center justify-start gap-1 rounded-sm text-left text-[13px] font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-8"
       >
-        <span className="min-w-0">
+        {/* The fields' names show once it opens; repeated on every closed item they were noise. */}
+        <span className="min-w-0" title={names}>
           {isFinding ? "Describe el hallazgo" : "Agregar detalle"}
-          <span className="font-normal">: {names}</span>
         </span>
         <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
-      {open && <div className="mt-2 grid gap-4 sm:grid-cols-2">{children}</div>}
+      {/* Side by side as the row widens: four in one line on a wide single column, two per cell in two. */}
+      {open && (
+        <div className="mt-2 mb-1 grid gap-4 @lg/form:grid-cols-2 @5xl/form:grid-cols-4 @6xl/form:grid-cols-2">{children}</div>
+      )}
     </div>
   );
 }
@@ -322,7 +350,7 @@ export function TableStep({
                 </Button>
               </div>
               {isOpen && (
-                <div id={panelId} className="space-y-5 border-t border-border p-3 md:p-4">
+                <div id={panelId} className="space-y-5 border-t border-border p-3 @xl/form:p-4">
                   {blocks.map((block, blockIndex) => {
                     const fields = block.columns.map((column) => (
                       <SpecField
@@ -336,15 +364,18 @@ export function TableStep({
                         sites={sites}
                       />
                     ));
+                    // A group of scales (Cilindro, Revisión estado general) fills the row in up to
+                    // three columns, so four options per scale keep their words; the plain data
+                    // (ubicación, tipo, capacidad) in up to four.
                     return block.group ? (
                       <fieldset key={blockIndex} className="space-y-3">
                         <legend className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-text-secondary uppercase">
                           {block.group}
                         </legend>
-                        <div className="grid gap-4 sm:grid-cols-2">{fields}</div>
+                        <div className="grid gap-x-4 gap-y-3 @xl/form:grid-cols-2 @5xl/form:grid-cols-3">{fields}</div>
                       </fieldset>
                     ) : (
-                      <div key={blockIndex} className="grid gap-4 sm:grid-cols-2">
+                      <div key={blockIndex} className="grid gap-4 @lg/form:grid-cols-2 @3xl/form:grid-cols-3 @5xl/form:grid-cols-4">
                         {fields}
                       </div>
                     );
@@ -388,7 +419,7 @@ export function FieldsStep({
   idPrefix,
 }: StepProps<FieldsSection, FieldsAnswers>) {
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4 @4xl/form:grid-cols-2">
       {section.fields.map((spec) => (
         <SpecField
           key={spec.key}

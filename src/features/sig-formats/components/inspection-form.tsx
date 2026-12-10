@@ -17,7 +17,16 @@ import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
 import { useFormat, useFormatPermissions, useFormatSites, useRegisterInspection } from "../hooks/use-sig-formats";
-import { emptyDraft, errorKey, toRequest, validateDraft, type Draft, type DraftErrors } from "../lib/answers";
+import {
+  emptyDraft,
+  errorKey,
+  findingsOf,
+  stepProgress,
+  toRequest,
+  validateDraft,
+  type Draft,
+  type DraftErrors,
+} from "../lib/answers";
 import { formatPath, inspectionPath, tallyAnswers, tallyScore, versionLine } from "../lib/format";
 import type {
   ChecklistAnswers,
@@ -28,6 +37,7 @@ import type {
 } from "../types/sig-formats.types";
 import { ChecklistStep, FieldsStep, SpecField, TableStep } from "./form-sections";
 import { FormatHelp } from "./format-help";
+import FormRail from "./form-rail";
 import { FormatError, FormatSkeleton } from "./format-states";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
@@ -78,13 +88,15 @@ function FormBody({ area, format }: { area: string; format: Format }) {
   const topRef = useRef<HTMLDivElement>(null);
   const idPrefix = `insp-${format.slug}`;
 
-  const steps = ["Datos generales", ...definition.sections.map((section) => section.title), "Cierre"];
+  // Not «Cierre»: F.06 has a section with that name.
+  const steps = ["Datos generales", ...definition.sections.map((section) => section.title), "Observaciones y registro"];
   const last = steps.length - 1;
   const validation: DraftErrors = attempted ? validateDraft(definition, draft, today) : { byKey: {}, messages: [] };
   const errors = validation.byKey;
   const stepsWithErrors = new Set(validation.messages.map((message) => message.step));
   const tally = tallyAnswers(definition, draft.sections);
   const score = tallyScore(tally);
+  const progress = stepProgress(definition, draft);
 
   // A long form lost to a stray back gesture is an hour of work: the browser asks first.
   const isDirty = JSON.stringify(draft) !== JSON.stringify(emptyDraft(definition, today));
@@ -121,15 +133,16 @@ function FormBody({ area, format }: { area: string; format: Format }) {
   };
 
   return (
-    <div ref={topRef} className="mx-auto max-w-3xl scroll-mt-4 space-y-4">
+    <div ref={topRef} className="scroll-mt-4 space-y-4">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight max-md:text-xl">Nueva inspección · {format.short_name}</h1>
         <p className="tabular text-sm text-text-secondary">{versionLine(format.code, format.version, format.issued_on)}</p>
       </header>
 
-      {/* Always in view while scrolling a long checklist: where the inspection stands. */}
-      {/* Negative top: it sticks to the edge of the scrolling main, over its padding. */}
-      <div className="sticky -top-4 z-10 -mx-4 border-b md:-top-6 border-border bg-canvas px-4 py-2.5 md:-mx-6 md:px-6">
+      {/* Phone and tablet: always in view while scrolling, where the inspection stands; from xl the
+          column beside the form says it. Negative top: it sticks to the edge of the scrolling main,
+          over its padding. */}
+      <div className="sticky -top-4 z-10 -mx-4 border-b border-border bg-canvas px-4 py-2.5 md:-top-6 md:-mx-6 md:px-6 xl:hidden">
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="min-w-0 truncate">
             <span className="text-text-secondary">
@@ -179,6 +192,11 @@ function FormBody({ area, format }: { area: string; format: Format }) {
         </ol>
       </div>
 
+      {/* From xl (below it the column would leave the form too narrow for its rows), the form and its
+          summary column side by side; the form is a container, so its
+          sections lay out by the width they really get (the sidebar open or collapsed). */}
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:items-start xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="@container/form min-w-0 space-y-4">
       <section aria-labelledby={`${idPrefix}-step`} className="space-y-4">
         <h2 id={`${idPrefix}-step`} className="text-xl font-semibold tracking-tight">
           {steps[step]}
@@ -187,7 +205,8 @@ function FormBody({ area, format }: { area: string; format: Format }) {
         {step === 0 && (
           <>
             <FormatHelp definition={definition} />
-            <div className="grid gap-4 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 md:p-4">
+            {/* Two to four fields per line as the form widens: F.05's eight fit in two lines. */}
+            <div className="grid gap-4 rounded-lg border border-border bg-surface p-3 @lg/form:grid-cols-2 @3xl/form:grid-cols-3 @6xl/form:grid-cols-4 md:p-4">
               <Field
                 label="Fecha de la inspección"
                 htmlFor={`${idPrefix}-fecha`}
@@ -217,7 +236,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
                 />
               </Field>
               {definition.header.map((spec) => (
-                <div key={spec.key} className={cn(spec.type === "textarea" && "sm:col-span-2")}>
+                <div key={spec.key} className={cn(spec.type === "textarea" && "@lg/form:col-span-2")}>
                   <SpecField
                     id={`${idPrefix}-h-${spec.key}`}
                     spec={spec}
@@ -298,7 +317,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
                 className="max-md:text-base"
               />
             </Field>
-            <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4">
+            <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4 xl:hidden">
               <div>
                 <dt className="text-text-secondary">Cumplen</dt>
                 <dd className="tabular text-xl font-semibold">{tally.ok}</dd>
@@ -357,16 +376,33 @@ function FormBody({ area, format }: { area: string; format: Format }) {
         )}
         <span className="flex-1 max-md:hidden" />
         {step < last ? (
-          <Button size="lg" variant={step === last - 1 ? "primary" : "secondary"} onClick={() => goTo(step + 1)}>
+          <Button size="lg" variant="secondary" onClick={() => goTo(step + 1)}>
             Siguiente
             <ArrowRight aria-hidden="true" />
           </Button>
         ) : (
-          <Button size="lg" onClick={submit} disabled={register.isPending}>
+          // From xl the column beside the form holds «Registrar»: one primary action on screen.
+          <Button size="lg" className="xl:hidden" onClick={submit} disabled={register.isPending}>
             {register.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
             Registrar inspección
           </Button>
         )}
+      </div>
+      </div>
+
+      <FormRail
+        steps={steps}
+        step={step}
+        onStep={goTo}
+        progress={progress}
+        stepsWithErrors={stepsWithErrors}
+        tally={tally}
+        score={score}
+        findings={findingsOf(definition, draft)}
+        missing={validation.messages.length}
+        onSubmit={submit}
+        isSubmitting={register.isPending}
+      />
       </div>
     </div>
   );

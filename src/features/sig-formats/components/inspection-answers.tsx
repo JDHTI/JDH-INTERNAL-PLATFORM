@@ -1,4 +1,5 @@
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
+import { cn } from "@/shared/lib/utils";
 
 import { displayValue, scaleOf, toneOf } from "../lib/format";
 import type {
@@ -32,7 +33,8 @@ function Pairs({ definition, specs, values }: { definition: FormatDefinition; sp
   const filled = specs.filter((spec) => values[spec.key] !== undefined && values[spec.key] !== "");
   if (filled.length === 0) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    // Up to four pairs per line as the answers' column widens (`@container/answers` in the detail).
+    <dl className="grid gap-x-6 gap-y-3 @lg/answers:grid-cols-2 @3xl/answers:grid-cols-3 @6xl/answers:grid-cols-4">
       {filled.map((spec) => (
         <div key={spec.key} className="min-w-0">
           <dt className="text-[13px] text-text-secondary">{spec.label}</dt>
@@ -80,7 +82,14 @@ export default function InspectionAnswers({
             </h2>
 
             {section.kind === "checklist" && (
-              <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              // Two columns of items when the column is wide, on a hairline grid like the form's.
+              <ol
+                className={cn(
+                  "divide-y divide-border overflow-hidden rounded-lg border border-border",
+                  "@5xl/answers:grid @5xl/answers:grid-cols-2 @5xl/answers:gap-px @5xl/answers:divide-y-0 @5xl/answers:bg-border",
+                  "@5xl/answers:[&>li:last-child:nth-child(odd)]:col-span-2"
+                )}
+              >
                 {section.items.map((item) => {
                   const answer = ((answers ?? {}) as ChecklistAnswers)[item.key] ?? {};
                   const extras = (section.item_fields ?? []).filter((spec) => answer[spec.key] !== undefined);

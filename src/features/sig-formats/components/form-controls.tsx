@@ -85,19 +85,26 @@ export function ScaleChoice({
             }}
             title={option.label}
             className={cn(
-              "flex min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 text-[13px] font-medium",
+              "flex min-w-0 items-center justify-center gap-1 rounded-md border font-medium",
+              // In a table row four options share a narrow cell: «No cuenta» must still read whole.
+              compact ? "px-1 text-xs" : "px-1.5 text-[13px]",
               "transition-colors duration-150 active:translate-y-px",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              compact ? "h-11 md:h-8" : "h-11",
+              // 44px for a finger, a tablet included; a mouse is precise, so the rows keep their density.
+              compact ? "h-11 pointer-fine:h-8" : "h-11 pointer-fine:h-9",
               isPicked
-                ? TONE_PICKED[option.tone]
+                ? cn(
+                    TONE_PICKED[option.tone],
+                    // No room for the check in a compact cell: a double border marks the pick instead.
+                    compact && "ring-1 ring-current ring-inset"
+                  )
                 : cn(
                     "bg-transparent text-text-primary hover:bg-canvas-subtle",
                     invalid ? "border-danger" : "border-border-control"
                   )
             )}
           >
-            {isPicked && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+            {isPicked && !compact && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
             <span className="truncate">{option.label}</span>
           </button>
         );

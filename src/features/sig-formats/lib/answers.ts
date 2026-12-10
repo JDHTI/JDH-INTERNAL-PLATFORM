@@ -154,6 +154,65 @@ function cleanSection(section: SectionSpec, answers: SectionAnswers | undefined)
   return clean((answers ?? {}) as FieldsAnswers);
 }
 
+/** How far a step is: answered over total, or a count of rows for a table. */
+export type StepProgress = { kind: "ratio"; done: number; total: number } | { kind: "rows"; count: number; label: string };
+
+/** One entry per step but the closing: the header, then each section. */
+export function stepProgress(definition: FormatDefinition, draft: Draft): StepProgress[] {
+  const required = definition.header.filter((spec) => spec.required);
+  const header: StepProgress = {
+    kind: "ratio",
+    done: (draft.inspectedOn ? 1 : 0) + required.filter((spec) => !isEmpty(draft.header[spec.key])).length,
+    total: required.length + 1,
+  };
+  return [
+    header,
+    ...definition.sections.map((section): StepProgress => {
+      const answers = draft.sections[section.key];
+      if (section.kind === "checklist") {
+        const values = (answers ?? {}) as ChecklistAnswers;
+        return {
+          kind: "ratio",
+          done: section.items.filter((item) => !isEmpty(values[item.key]?.value)).length,
+          total: section.items.length,
+        };
+      }
+      if (section.kind === "table") {
+        return { kind: "rows", count: ((answers ?? []) as TableAnswers).filter(hasValues).length, label: section.row_label ?? "Fila" };
+      }
+      const values = (answers ?? {}) as FieldsAnswers;
+      return { kind: "ratio", done: section.fields.filter((spec) => !isEmpty(values[spec.key])).length, total: section.fields.length };
+    }),
+  ];
+}
+
+/** The answers with a `bad` tone, where they are: «2. Equipos › 2.1 Montacargas», «Extintor 2 › Golpes». */
+export function findingsOf(definition: FormatDefinition, draft: Draft): { step: number; text: string }[] {
+  const found: { step: number; text: string }[] = [];
+  const isBad = (scale: string | undefined, value: AnswerValue | undefined) =>
+    value !== undefined && (definition.scales[scale ?? ""] ?? []).some((option) => option.value === String(value) && option.tone === "bad");
+  definition.sections.forEach((section, index) => {
+    const answers = draft.sections[section.key];
+    if (section.kind === "checklist") {
+      const values = (answers ?? {}) as ChecklistAnswers;
+      for (const item of section.items) {
+        if (item.type !== "number" && isBad(section.scale, values[item.key]?.value)) {
+          found.push({ step: index + 1, text: `${item.number ? `${item.number} ` : ""}${item.label}` });
+        }
+      }
+    } else if (section.kind === "table") {
+      ((answers ?? []) as TableAnswers).forEach((row, rowIndex) => {
+        for (const column of section.columns) {
+          if (column.type === "choice" && isBad(column.scale, row[column.key])) {
+            found.push({ step: index + 1, text: `${section.row_label ?? "Fila"} ${rowIndex + 1} › ${column.group ? `${column.group}: ` : ""}${column.label}` });
+          }
+        }
+      });
+    }
+  });
+  return found;
+}
+
 /** The body of POST /formats/{slug}/inspections: only what has a value. */
 export function toRequest(definition: FormatDefinition, draft: Draft): InspectionRequest {
   const sections: Record<string, SectionAnswers> = {};
