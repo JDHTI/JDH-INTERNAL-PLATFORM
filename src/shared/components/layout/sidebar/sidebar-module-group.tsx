@@ -159,13 +159,21 @@ export default function SidebarModuleGroup({
         // same level; flush with the row above and rounded only at the bottom.
         // No padding: the selected page fills the row edge to edge.
         <ul id={panelId} className="overflow-hidden rounded-b-md bg-sidebar-subtle">
-          {subItems.map((item) => (
+          {subItems.map((item, index) => (
             <li key={item.id}>
+              {/* Pages from the API come under their category («Inspecciones»): a heading where
+                  the category changes, in the type of the menu's own section titles. */}
+              {item.group && item.group !== subItems[index - 1]?.group && (
+                <p className="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase select-none">
+                  {item.group}
+                </p>
+              )}
               <SidebarRow
                 href={item.path}
                 label={item.name}
                 icon={item.icon}
-                isActive={pathname === item.path}
+                // A format keeps its row lit on its own pages (a new inspection, the history load).
+                isActive={pathname === item.path || (item.group !== undefined && pathname.startsWith(`${item.path}/`))}
                 isCollapsed={false}
                 onNavigate={onNavigate}
                 className="rounded-none"

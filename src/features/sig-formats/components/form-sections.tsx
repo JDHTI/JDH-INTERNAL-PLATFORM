@@ -1,0 +1,413 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+
+import { Button } from "@/shared/components/ui/button";
+import { Field } from "@/shared/components/ui/field";
+import { cn } from "@/shared/lib/utils";
+
+import { errorKey } from "../lib/answers";
+import { displayValue, scaleOf, toneOf } from "../lib/format";
+import type {
+  AnswerValue,
+  ChecklistAnswers,
+  ChecklistSection,
+  FieldSpec,
+  FieldsAnswers,
+  FieldsSection,
+  FormatDefinition,
+  ItemAnswer,
+  TableAnswers,
+  TableSection,
+} from "../types/sig-formats.types";
+import { FieldControl, ScaleChoice } from "./form-controls";
+
+interface StepProps<S, A> {
+  definition: FormatDefinition;
+  section: S;
+  answers: A;
+  /** Takes an update, not a value: two quick taps must not overwrite each other. */
+  onChange: (update: (current: A) => A) => void;
+  errors: Record<string, string>;
+  sites: string[];
+  /** Prefix for the ids, unique per form. */
+  idPrefix: string;
+}
+
+/** A field with its label, hint and error, for any spec of the definition. */
+export function SpecField({
+  id,
+  spec,
+  definition,
+  value,
+  onChange,
+  error,
+  sites,
+}: {
+  id: string;
+  spec: FieldSpec;
+  definition: FormatDefinition;
+  value: AnswerValue | undefined;
+  onChange: (next: AnswerValue | undefined) => void;
+  error?: string;
+  sites: string[];
+}) {
+  const describedBy = error ? `${id}-error` : spec.hint ? `${id}-hint` : undefined;
+  const control = (
+    <FieldControl
+      id={id}
+      spec={spec}
+      value={value}
+      onChange={onChange}
+      scale={scaleOf(definition, spec.scale)}
+      sites={sites}
+      invalid={Boolean(error)}
+      describedBy={describedBy}
+    />
+  );
+  // A scale is a group of buttons, named by its own aria-label; a <label for> would point at nothing.
+  if (spec.type === "choice") {
+    return (
+      <div className="space-y-1.5">
+        <p className="text-[13px] font-medium" id={`${id}-label`}>
+          {spec.label}
+          {!spec.required && <span className="font-normal text-text-secondary"> (opcional)</span>}
+        </p>
+        {control}
+        {error && (
+          <p id={`${id}-error`} className="text-[13px] text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <Field label={spec.label} htmlFor={id} optional={!spec.required} hint={spec.hint} error={error}>
+      {control}
+    </Field>
+  );
+}
+
+/**
+ * One card per item: its number, what to check and the hint, then the scale's buttons. The item's
+ * extra fields (observation, improvement, FM, DM) stay folded and open on their own when the
+ * answer is a finding.
+ */
+export function ChecklistStep({
+  definition,
+  section,
+  answers,
+  onChange,
+  errors,
+  sites,
+  idPrefix,
+}: StepProps<ChecklistSection, ChecklistAnswers>) {
+  const options = scaleOf(definition, section.scale);
+  const extra = section.item_fields ?? [];
+  const setItem = (key: string, field: string, value: AnswerValue | undefined) =>
+    onChange((current) => ({ ...current, [key]: { ...(current[key] ?? {}), [field]: value } as ItemAnswer }));
+
+  return (
+    <ol className="space-y-3">
+      {section.items.map((item) => {
+        const answer = answers[item.key] ?? {};
+        const id = `${idPrefix}-${section.key}-${item.key}`;
+        const error = errors[errorKey.item(section.key, item.key)];
+        const isFinding = toneOf(options, answer.value) === "bad";
+        const name = `${item.number ? `${item.number} ` : ""}${item.label}`;
+        return (
+          <li
+            key={item.key}
+            className={cn(
+              "space-y-3 rounded-lg border bg-surface p-3 md:p-4",
+              error ? "border-danger" : "border-border"
+            )}
+          >
+            <div className="space-y-0.5">
+              <p id={`${id}-label`} className="font-medium">
+                {item.number && <span className="tabular mr-1.5 text-text-secondary">{item.number}</span>}
+                {item.label}
+              </p>
+              {item.hint && <p className="text-[13px] text-text-secondary">{item.hint}</p>}
+            </div>
+            {item.type === "number" ? (
+              <FieldControl
+                id={id}
+                spec={{ key: "value", label: name, type: "number" }}
+                value={answer.value}
+                onChange={(value) => setItem(item.key, "value", value)}
+                invalid={Boolean(error)}
+                describedBy={error ? `${id}-error` : `${id}-label`}
+              />
+            ) : (
+              <ScaleChoice
+                options={options}
+                value={answer.value}
+                onChange={(value) => setItem(item.key, "value", value)}
+                label={`${name}: ${section.answer_label ?? "respuesta"}`}
+                invalid={Boolean(error)}
+              />
+            )}
+            {error && (
+              <p id={`${id}-error`} className="text-[13px] text-danger">
+                {error}
+              </p>
+            )}
+            {extra.length > 0 && (
+              <ItemExtras
+                // Remounted when it becomes a finding, so it opens on its own then.
+                key={isFinding ? "finding" : "plain"}
+                defaultOpen={isFinding || extra.some((spec) => answer[spec.key] !== undefined)}
+                fields={extra}
+                isFinding={isFinding}
+              >
+                {extra.map((spec) => (
+                  <SpecField
+                    key={spec.key}
+                    id={`${id}-${spec.key}`}
+                    spec={spec}
+                    definition={definition}
+                    value={answer[spec.key]}
+                    onChange={(value) => setItem(item.key, spec.key, value)}
+                    error={errors[errorKey.itemField(section.key, item.key, spec.key)]}
+                    sites={sites}
+                  />
+                ))}
+              </ItemExtras>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ItemExtras({
+  defaultOpen,
+  fields,
+  isFinding,
+  children,
+}: {
+  defaultOpen: boolean;
+  fields: FieldSpec[];
+  isFinding: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const names = fields.map((spec) => spec.label.replace(/\s*\(.*\)$/, "")).join(", ");
+  return (
+    <div className="border-t border-border pt-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm text-left text-[13px] font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-8"
+      >
+        <span className="min-w-0">
+          {isFinding ? "Describe el hallazgo" : "Agregar detalle"}
+          <span className="font-normal">: {names}</span>
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && <div className="mt-2 grid gap-4 sm:grid-cols-2">{children}</div>}
+    </div>
+  );
+}
+
+/** The value a row is known by in its folded card: its first filled text column. */
+function rowTitle(section: TableSection, row: Record<string, AnswerValue>, definition: FormatDefinition) {
+  for (const column of section.columns) {
+    if (column.type === "choice") continue;
+    const shown = displayValue(definition, column, row[column.key]);
+    if (shown) return shown;
+  }
+  return null;
+}
+
+/**
+ * The rows the inspector adds (an extinguisher, a person), one card each: open while it is being
+ * filled, folded to its name and its findings once done. Columns under one `group` sit together
+ * under its heading, as in the sheet.
+ */
+export function TableStep({
+  definition,
+  section,
+  answers,
+  onChange,
+  errors,
+  sites,
+  idPrefix,
+}: StepProps<TableSection, TableAnswers>) {
+  const label = section.row_label ?? "Fila";
+  const max = section.max_rows ?? 100;
+  const min = section.min_rows ?? 0;
+  const [open, setOpen] = useState<number | null>(answers.length > 0 ? answers.length - 1 : null);
+  const rowsError = errors[errorKey.rows(section.key)];
+
+  const blocks: { group: string | null; columns: FieldSpec[] }[] = [];
+  for (const column of section.columns) {
+    const last = blocks[blocks.length - 1];
+    if (last && last.group === (column.group ?? null)) last.columns.push(column);
+    else blocks.push({ group: column.group ?? null, columns: [column] });
+  }
+
+  const setCell = (index: number, column: string, value: AnswerValue | undefined) =>
+    onChange((current) =>
+      current.map((row, position) => {
+        if (position !== index) return row;
+        const next = { ...row };
+        if (value === undefined) delete next[column];
+        else next[column] = value;
+        return next;
+      })
+    );
+
+  return (
+    <div className="space-y-3">
+      {rowsError && (
+        <p role="alert" className="rounded-md bg-danger-surface px-3 py-2 text-sm text-danger">
+          {rowsError}
+        </p>
+      )}
+      <ol className="space-y-3">
+        {answers.map((row, index) => {
+          const isOpen = open === index;
+          const title = rowTitle(section, row, definition);
+          const findings = section.columns.filter(
+            (column) => column.type === "choice" && toneOf(scaleOf(definition, column.scale), row[column.key]) === "bad"
+          ).length;
+          const hasError = section.columns.some((column) => errors[errorKey.cell(section.key, index, column.key)]);
+          const panelId = `${idPrefix}-${section.key}-${index}`;
+          return (
+            <li key={index} className={cn("rounded-lg border bg-surface", hasError ? "border-danger" : "border-border")}>
+              <div className="flex items-center gap-2 p-1.5 pl-3">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  onClick={() => setOpen(isOpen ? null : index)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <ChevronDown className={cn("size-4 shrink-0 text-text-secondary transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">
+                      {label} {index + 1}
+                    </span>
+                    {title && <span className="block truncate text-[13px] text-text-secondary">{title}</span>}
+                  </span>
+                  {findings > 0 && (
+                    <span className="shrink-0 rounded-sm bg-danger-badge px-2 py-0.5 text-[13px] font-medium text-danger">
+                      {findings} {findings === 1 ? "hallazgo" : "hallazgos"}
+                    </span>
+                  )}
+                  {hasError && !isOpen && (
+                    <span className="shrink-0 rounded-sm bg-danger-badge px-2 py-0.5 text-[13px] font-medium text-danger">Incompleta</span>
+                  )}
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="max-md:size-11"
+                  disabled={answers.length <= Math.max(min, 1)}
+                  aria-label={`Quitar ${label.toLowerCase()} ${index + 1}`}
+                  title={`Quitar ${label.toLowerCase()} ${index + 1}`}
+                  onClick={() => {
+                    onChange((current) => current.filter((_, position) => position !== index));
+                    setOpen(null);
+                  }}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+              {isOpen && (
+                <div id={panelId} className="space-y-5 border-t border-border p-3 md:p-4">
+                  {blocks.map((block, blockIndex) => {
+                    const fields = block.columns.map((column) => (
+                      <SpecField
+                        key={column.key}
+                        id={`${panelId}-${column.key}`}
+                        spec={column}
+                        definition={definition}
+                        value={row[column.key]}
+                        onChange={(value) => setCell(index, column.key, value)}
+                        error={errors[errorKey.cell(section.key, index, column.key)]}
+                        sites={sites}
+                      />
+                    ));
+                    return block.group ? (
+                      <fieldset key={blockIndex} className="space-y-3">
+                        <legend className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-text-secondary uppercase">
+                          {block.group}
+                        </legend>
+                        <div className="grid gap-4 sm:grid-cols-2">{fields}</div>
+                      </fieldset>
+                    ) : (
+                      <div key={blockIndex} className="grid gap-4 sm:grid-cols-2">
+                        {fields}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <Button
+        variant="secondary"
+        size="lg"
+        className="w-full max-md:h-11 sm:w-auto"
+        disabled={answers.length >= max}
+        onClick={() => {
+          onChange((current) => [...current, {}]);
+          setOpen(answers.length);
+        }}
+      >
+        <Plus aria-hidden="true" />
+        {label}
+      </Button>
+      {answers.length >= max && (
+        <p className="text-[13px] text-text-secondary">
+          El formato admite hasta {max} {max === 1 ? label.toLowerCase() : "filas"}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Free text: the general observations of the F.06. */
+export function FieldsStep({
+  definition,
+  section,
+  answers,
+  onChange,
+  errors,
+  sites,
+  idPrefix,
+}: StepProps<FieldsSection, FieldsAnswers>) {
+  return (
+    <div className="space-y-4">
+      {section.fields.map((spec) => (
+        <SpecField
+          key={spec.key}
+          id={`${idPrefix}-${section.key}-${spec.key}`}
+          spec={spec}
+          definition={definition}
+          value={answers[spec.key]}
+          onChange={(value) =>
+            onChange((current) => {
+              const next = { ...current };
+              if (value === undefined) delete next[spec.key];
+              else next[spec.key] = value;
+              return next;
+            })
+          }
+          error={errors[errorKey.field(section.key, spec.key)]}
+          sites={sites}
+        />
+      ))}
+    </div>
+  );
+}
