@@ -21,7 +21,7 @@ const AUTOPLAY_DELAY_MS = 5000
  * (`--color-gold-on-ink`, el de la pieza gráfica mensual): es el único bloque
  * oscuro de la columna, para darle movimiento a la página. Sin la foto a todo
  * el ancho de la primera versión, que pesaba demasiado:
- * 1. Foto redonda de 80px + «¡Felicitaciones!», el nombre y «¡Gracias por
+ * 1. Foto redonda de 88px con borde dorado + «¡Felicitaciones!», el nombre y «¡Gracias por
  *    ser parte de esta gran familia!».
  * 2. El reconocimiento, en un párrafo corto.
  * 3. «Te felicitamos por tu N.º aniversario», con los años en grande.
@@ -95,7 +95,9 @@ export function QuinqueniosCarousel({
                 <img
                   src={quinquenio.foto}
                   alt=""
-                  className="size-20 shrink-0 rounded-full object-cover object-top ring-2 ring-[var(--color-gold-on-ink)]"
+                  // Borde y no `ring`: el anillo se pinta por fuera de la caja
+                  // y el viewport del carrusel (`overflow-hidden`) lo cortaba.
+                  className="size-22 shrink-0 rounded-full border-2 border-[var(--color-gold-on-ink)] object-cover object-top"
                 />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--color-gold-on-ink)]">
