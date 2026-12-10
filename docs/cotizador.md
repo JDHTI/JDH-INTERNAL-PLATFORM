@@ -536,11 +536,16 @@ migración `0052`.
    (`listas_distintas`, `co_distintos`). Las referencias del histórico quedan atadas a la lista que
    el cliente tiene asignada.
    - **Cotización por sucursal** (API #124):
-     - **Cuándo aparece:** en «Nueva cotización», en la misma fila del cliente, solo si el cliente
-       elegido tiene más de una sucursal activa (`active_branch_count` de `GET /quotations/customers`).
-       No aplica a grupo empresarial ni a cliente temporal.
+     - **Cuándo aparece:** en «Nueva cotización», en su propia fila bajo el cliente, solo si el
+       cliente elegido tiene más de una sucursal activa (`active_branch_count` de
+       `GET /quotations/customers`). No aplica a grupo empresarial ni a cliente temporal.
      - **Qué ofrece:** las sucursales salen de `GET /quotations/customers/{nit}/branches`, y una
        insignia dice cuántas tiene el cliente. «Todo el NIT» es el valor por defecto.
+     - **Cómo se ve** (2026-12-10): una lista de opciones dentro del formulario (`branch-list.tsx`),
+       no un desplegable. Cada sucursal ocupa dos líneas que se parten en vez de cortarse: código y
+       nombre; ciudad, canal y vendedor. El modal es ancho desde que abre (`wide`), así que elegir
+       una sucursal no lo angosta. Solo la lista hace scroll (hasta 16 rem), y desde 9 sucursales
+       trae un buscador por código, nombre, ciudad o vendedor.
      - **Qué envía:** `customer_branch_id` en `POST /quotations`.
      - **Cómo se muestra:** la cotización enseña la sucursal en el título, en la tarjeta Cliente y en
        el listado.
@@ -550,9 +555,10 @@ migración `0052`.
        - **Hay que elegir sucursal:** si las sucursales que cuentan tienen distinta lista o canal,
          `POST /quotations` por NIT responde 422 `elige_sucursal` con `branches`. El diálogo no lo
          muestra como error:
-         - abre el selector, aunque el cliente tenga una sola sucursal activa en el buscador;
+         - abre la lista de sucursales, aunque el cliente tenga una sola sucursal activa en el
+           buscador;
          - deja solo las sucursales que nombra el API;
-         - quita «Todo el NIT» («Elige la sucursal»);
+         - quita «Todo el NIT»;
          - pone la insignia «Elige 1 de N» y muestra el mensaje del API como aviso.
          - Al elegir la sucursal y volver a armar, envía `customer_branch_id`. Si no se eligió
            ninguna, pide hacerlo antes de enviar.

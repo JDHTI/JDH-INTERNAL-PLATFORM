@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Calculator, Loader2 } from "lucide-react";
 
 import BasePicker, { type BasePickerConfig } from "@/shared/components/pickers/base-picker";
-import BranchSelect from "@/shared/components/pickers/branch-select";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -21,6 +20,7 @@ import { WINDOW_OPTIONS } from "../lib/format";
 import { QUOTATIONS_BASE } from "../services/quotations.service";
 import type { CustomerScope, WindowMonths } from "../types/quotations.types";
 import BillingCenterSelect from "./billing-center-select";
+import BranchList from "./branch-list";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -129,6 +129,8 @@ export default function NewQuotationDialog({
         onOpenChange(next);
       }}
       isForm
+      // Wide from the start, so choosing a branch never narrows the customer or cuts names.
+      wide
       title="Nueva cotización"
     >
       {open && <NewQuotationForm basePath={basePath} create={create} onCancel={() => onOpenChange(false)} />}
@@ -320,45 +322,46 @@ function NewQuotationForm({
               ))}
             </div>
 
-            {/* The branch goes in the customer's row: it narrows the same choice. */}
-            <div className={cn("grid gap-3", byBranch && "sm:grid-cols-[minmax(0,1fr)_15rem]")}>
-              <BasePicker
-                key={`${target}-${scope}`}
-                config={target === "group" ? groupPicker(scope) : customerPicker(scope)}
-                selected={customer}
-                onSelect={(option) => {
-                  chooseCustomer(option);
-                  setError(null);
-                }}
-                onClear={() => chooseCustomer(null)}
-              />
-              {byBranch && (
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor={`${id}-branch`} className="text-[13px] font-medium">
-                      Cotización por sucursal
-                    </label>
-                    <Badge tone={mustChoose ? "warning" : "info"} className="py-0 text-xs tabular-nums">
-                      {mustChoose ? `Elige 1 de ${mustChoose.branches.length}` : `${activeBranches} sucursales`}
-                    </Badge>
-                  </div>
-                  <BranchSelect
-                    id={`${id}-branch`}
-                    branches={branchOptions}
-                    value={branch}
-                    onValueChange={(next) => {
-                      setBranch(next);
-                      setError(null);
-                    }}
-                    allLabel={mustChoose ? "Elige la sucursal" : undefined}
-                    isLoading={branches.isPending}
-                    isError={branches.isError}
-                    aria-describedby={`${id}-branch-hint`}
-                    aria-invalid={mustChoose !== null && !branch ? true : undefined}
-                  />
+            <BasePicker
+              key={`${target}-${scope}`}
+              config={target === "group" ? groupPicker(scope) : customerPicker(scope)}
+              selected={customer}
+              onSelect={(option) => {
+                chooseCustomer(option);
+                setError(null);
+              }}
+              onClear={() => chooseCustomer(null)}
+            />
+            {/*
+              The branches get their own full-width row under the customer: names, cities and
+              sellers wrap instead of being cut, and only the list scrolls when there are many.
+            */}
+            {byBranch && (
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span id={`${id}-branch-label`} className="text-[13px] font-medium">
+                    Cotización por sucursal
+                  </span>
+                  <Badge tone={mustChoose ? "warning" : "info"} className="py-0 text-xs tabular-nums">
+                    {mustChoose ? `Elige 1 de ${mustChoose.branches.length}` : `${activeBranches} sucursales`}
+                  </Badge>
                 </div>
-              )}
-            </div>
+                <BranchList
+                  labelledBy={`${id}-branch-label`}
+                  describedBy={`${id}-branch-hint`}
+                  branches={branchOptions}
+                  value={branch}
+                  onChange={(next) => {
+                    setBranch(next);
+                    setError(null);
+                  }}
+                  allLabel={mustChoose ? null : "Todo el NIT"}
+                  isLoading={branches.isPending}
+                  isError={branches.isError}
+                  invalid={mustChoose !== null && !branch}
+                />
+              </div>
+            )}
             {byBranch && (
               <p
                 id={`${id}-branch-hint`}
@@ -369,7 +372,7 @@ function NewQuotationForm({
                   ? mustChoose.detail
                   : branch
                     ? "Los apoyos de esta sucursal reemplazan a los del NIT y a los del grupo empresarial."
-                    : "Todo el NIT: aplica el apoyo del NIT y, si no hay, el del grupo. Los apoyos de una sucursal no aplican."}
+                    : "Con todo el NIT, los apoyos de una sucursal no aplican."}
               </p>
             )}
 
