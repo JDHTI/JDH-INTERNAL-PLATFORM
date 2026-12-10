@@ -296,6 +296,20 @@ export function sendQuotation(id: string, version: number): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/send`, { method: "POST", body: { version } });
 }
 
+/**
+ * A temporary customer's quotation becomes a SIESA customer's, in `borrador` or `en_correccion`:
+ * list, channel, seller and `list_action` come from the customer; lines, prices, quantities, local
+ * products and the chosen center stay; costs and targets are recalculated. 422 `elige_sucursal`
+ * with `branches` when one has to be chosen; 404 unknown customer; 403 outside the portfolio;
+ * 409 stale version or already sent.
+ */
+export function assignCustomer(id: string, version: number, customerNit: string, branchId: string | null): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/customer`, {
+    method: "POST",
+    body: { version, customer_nit: customerNit, ...(branchId ? { customer_branch_id: branchId } : {}) },
+  });
+}
+
 /** The customer's answer, from `enviada`; from `aceptada` or `rechazada` it fixes a wrong one. */
 export function answerQuotation(id: string, version: number, answer: "aceptada" | "rechazada", note: string | null): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/answer`, { method: "POST", body: { version, answer, ...(note ? { note } : {}) } });

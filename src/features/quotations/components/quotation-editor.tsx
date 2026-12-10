@@ -33,6 +33,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  UserCheck,
   Undo2,
   X,
 } from "lucide-react";
@@ -108,6 +109,7 @@ import QuotationIndicators from "./quotation-indicators";
 import { QuotationLoadError, QuotationRulesLink } from "./quotations-gate";
 import { ConfirmDialog } from "./confirm-wizard";
 import ContinueDialog, { hasNextStep } from "./continue-process";
+import AssignCustomerDialog from "./assign-customer-dialog";
 import { ReturnDialog, UploadedDialog, ValidateDialog } from "./review-dialogs";
 import SupportRequestDialog, { canAskSupport } from "./support-request-dialog";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
@@ -345,6 +347,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const [importError, setImportError] = useState<string | null>(null);
   const [removingSku, setRemovingSku] = useState<string | null>(null);
   const [creatingLocal, setCreatingLocal] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [askingSupport, setAskingSupport] = useState(false);
   // A customer quotation only: an internal support is for one customer, never a list.
   // A temporary customer has no NIT in SIESA to register the support on.
@@ -834,8 +837,11 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
               {savingDraft ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
             </Button>
           )}
-          {/* The customer's files, in every status: what the customer got stays downloadable. */}
-          {!isList && (
+          {/*
+            The customer's files leave from «Continuar proceso» while there is a process to follow
+            (decided 2026-12-10). Here only when there is none: finished, or in BI's hands.
+          */}
+          {!isList && !hasNextStep(quotation) && (
             <>
               <Button
                 variant="outline"
@@ -954,7 +960,14 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         </div>
       </header>
 
-      <CustomerCards quotation={quotation} canChangeCenter={editable && !busy} />
+      <CustomerCards
+        quotation={quotation}
+        canChangeCenter={editable && !busy}
+        onAssign={!isList && editable && !busy && quotation.is_temporary_customer ? () => setAssigning(true) : undefined}
+      />
+      {!isList && quotation.is_temporary_customer && (
+        <AssignCustomerDialog quotation={quotation} open={assigning} onOpenChange={setAssigning} />
+      )}
       {/* The figures right under who and where: how the quotation stands before anything else. */}
       {/* A list update shows the same figures (decided 2026-11-20); only the main lists keep their review panel. */}
       {quotation.lines.length > 0 && !perItemReview && <QuotationIndicators lines={quotation.lines} forList={isList} marginHints={marginHints} />}
@@ -1245,7 +1258,16 @@ type Fact = [label: string, value: React.ReactNode];
  * customer is, which list the prices go to, and where the cost comes from.
  * Three cards side by side instead of one long line of label-value pairs.
  */
-function CustomerCards({ quotation, canChangeCenter }: { quotation: Quotation; canChangeCenter: boolean }) {
+function CustomerCards({
+  quotation,
+  canChangeCenter,
+  onAssign,
+}: {
+  quotation: Quotation;
+  canChangeCenter: boolean;
+  /** A temporary customer's quotation that can still be edited: assign it a SIESA customer. */
+  onAssign?: () => void;
+}) {
   const sharedList = quotation.price_list_customers;
   const temporary = quotation.is_temporary_customer ? quotation.temporary_customer : null;
   const listFacts: Fact[] = [
@@ -1258,7 +1280,7 @@ function CustomerCards({ quotation, canChangeCenter }: { quotation: Quotation; c
     ],
     ["Familia", quotation.price_family_label ?? "—"],
   ];
-  const groups: { title: string; badge?: React.ReactNode; facts: Fact[] }[] =
+  const groups: { title: string; badge?: React.ReactNode; action?: React.ReactNode; facts: Fact[] }[] =
     isListKind(quotation.kind)
       ? [
           {
@@ -1300,6 +1322,12 @@ function CustomerCards({ quotation, canChangeCenter }: { quotation: Quotation; c
           title: "Cliente",
           // Not in SIESA yet: registered on this quotation only.
           badge: <Badge tone="warning" className="px-1.5 py-0 text-xs">Temporal</Badge>,
+          // Once the customer exists in SIESA, the quotation moves to it (API #185).
+          action: onAssign && (
+            <Button variant="outline" size="sm" onClick={onAssign} className="max-md:h-11">
+              <UserCheck aria-hidden="true" /> Asignar cliente
+            </Button>
+          ),
           facts: [
             ["Razón social", temporary.legal_name],
             ...(temporary.trade_name ? [["Nombre comercial", temporary.trade_name] as Fact] : []),
@@ -1367,10 +1395,13 @@ function CustomerCards({ quotation, canChangeCenter }: { quotation: Quotation; c
     <div className="grid gap-3 @3xl:grid-cols-3">
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className="min-w-0 rounded-lg border border-border bg-surface px-4 py-3">
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-            {group.title}
-            {group.badge}
-          </h2>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              {group.title}
+              {group.badge}
+            </h2>
+            {group.action && <span className="ml-auto">{group.action}</span>}
+          </div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             {group.facts.map(([label, value]) => (
               <div key={label} className="contents">
@@ -1594,7 +1625,7 @@ function ReviewBanner({ quotation, canManage, canValidate }: { quotation: Quotat
             {quotation.sent_at ? `${sentAgoText(quotation.sent_at, quotation.send_count)} (${formatDateTime(quotation.sent_at)})` : "Enviada al cliente"}.
           </strong>{" "}
           Los precios y la oferta quedan como los recibió el cliente.
-          {canManage && " Cuando responda, registra su respuesta en «Continuar proceso»; para cambiar algo antes, corrígela desde ahí."}
+          {canManage && " Cuando responda, registra su respuesta en «Continuar proceso»."}
         </p>
       </div>
     );
@@ -1608,7 +1639,7 @@ function ReviewBanner({ quotation, canManage, canValidate }: { quotation: Quotat
           {answerNote}
           {quotation.review_note && <span className="mt-1 block">Devuelta por el área BI: {quotation.review_note}</span>}
           {canManage && (
-            <span className="mt-1 block">En «Continuar proceso» llevas los precios a una lista de SIESA, la corriges o la finalizas.</span>
+            <span className="mt-1 block">En «Continuar proceso» llevas los precios a una lista de SIESA, o la finalizas.</span>
           )}
         </p>
       </div>
