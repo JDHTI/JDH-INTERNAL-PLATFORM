@@ -501,25 +501,43 @@ y muestra lo que sigue según el estado (`continue-process.tsx`):
   3. **Envío**: «Marcar como enviada al cliente» (`POST /send`). Se habilita cuando se descargó el
      PDF o el Excel de la versión actual (desde aquí o desde la barra superior): es un control de
      la UI, la API no lo pide. Si la oferta cambia después de descargar, hay que descargar otra vez.
-- **Enviada**: la respuesta del cliente. «Aceptó» o «Rechazó» con nota opcional (`POST /answer`),
-  «No respondió: finalizar» con la razón (`POST /finish`, cierra `sin_respuesta`) o «Corregir
-  antes de su respuesta» (`POST /correct`).
+- **Enviada**: la respuesta del cliente, tres opciones: «Aceptó» o «Rechazó» con nota opcional
+  (`POST /answer`), o «Sin respuesta» con la razón (`POST /finish`, cierra `sin_respuesta`).
 - **Aceptada**: «Generar actualización de lista» o «Generar creación de lista» (fecha de
-  activación y `/confirm` con `list_action`, a validación de BI), «Corregir» o «Finalizar
-  cotización». **Rechazada**: «Corregir» o «Finalizar». En las dos, «Cambiar la respuesta» corrige
-  una respuesta equivocada (`/answer` con la nota que ya tenía). Finalizar desde aquí no manda nota
-  (la API responde 422: la nota va con la respuesta).
+  activación y `/confirm` con `list_action`, a validación de BI) o «Finalizar cotización».
+  **Rechazada**: «Corregir» (`POST /correct`) o «Finalizar».
+- **Solo se corrige una rechazada** (2026-12-10): desde enviada o aceptada `/correct` responde 409
+  y la UI no lo ofrece. Una enviada o aceptada no se edita; una rechazada se corrige para editarla.
+- En aceptada y rechazada, bajo las opciones, un enlace discreto («¿Registraste mal la respuesta?
+  Cambiarla») corrige un clic equivocado (`/answer` con la nota que ya tenía). Finalizar desde aquí
+  no manda nota (la API responde 422: la nota va con la respuesta).
 - Si BI devuelve una cotización aceptada, o el asesor la retira de validación, vuelve a «Aceptada
-  por el cliente», no a borrador.
+  por el cliente», no a borrador: se pide la lista de nuevo o se finaliza.
+- **Descargas en el flujo** (2026-12-10): mientras hay proceso que continuar, el PDF y el Excel del
+  cliente salen solo de este diálogo: el paso «Descargas» al enviar y, ya enviada, aceptada o
+  rechazada, la franja «La oferta que recibió el cliente».
+
+**Asignar cliente** (cliente temporal, API #185). En la tarjeta «Cliente» de una cotización de
+cliente temporal, en borrador o en corrección y con `can_edit`, el botón «Asignar cliente» abre el
+mismo buscador de «Nueva cotización» (`GET /quotations/customers`, todos o mis clientes según el
+permiso) y envía `POST /quotations/{id}/customer` con `customer_nit` y, si aplica,
+`customer_branch_id`. Un cliente con varias sucursales muestra la lista de sucursales
+(`branch-list.tsx`); si la API responde 422 `elige_sucursal`, solo ofrece las que nombra y quita
+«Todo el NIT». La página toma la cotización que devuelve la API: deja de ser temporal y trae la
+lista, el canal, el vendedor y `list_action` del cliente, con costos y objetivos recalculados. Se
+conservan las líneas, los precios, las cantidades, los productos solo para cotizar y el C.O.
+Errores, tal cual el `detail`: 404 cliente inexistente, 403 fuera de la cartera, 409 versión o ya
+enviada.
 
 Solo en borrador y en corrección se editan precios, líneas, cantidades y la oferta, y se refresca
 (una pendiente de validación que nunca fue al cliente aún acepta cambios de oferta y cantidades).
 Una **finalizada** es de solo lectura: se descarga, pero no se edita, no se reabre ni se borra
 (el menú no ofrece «Eliminar»).
 
-**Barra superior.** «PDF cliente» y «Excel cliente» descargan directo en cualquier estado (se
-apagan si la oferta no tiene ítems). «Refrescar» y «Guardar borrador» son solo iconos, con su
-nombre como tooltip, y solo aparecen en borrador y en corrección.
+**Barra superior.** «PDF cliente» y «Excel cliente» solo aparecen cuando ya no hay proceso que
+continuar: finalizada, o en manos de BI (pendiente de validación, de carga o cargada), donde
+«Continuar proceso» no se muestra. Se apagan si la oferta no tiene ítems. «Refrescar» y «Guardar
+borrador» son solo iconos, con su nombre como tooltip, y solo aparecen en borrador y en corrección.
 
 **Aviso del estado.** Bajo los indicadores: enviada (hace cuántos días y el número de envío),
 aceptada o rechazada (fecha y nota del cliente; si BI la devolvió, su nota), en corrección (la

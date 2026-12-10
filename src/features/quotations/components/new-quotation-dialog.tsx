@@ -29,9 +29,9 @@ const MAX_TEXT = 120;
 /**
  * The customers the API offers for quoting. "mine" is short (the seller's own
  * portfolio), so it lists on focus; "all" is the whole base and waits for two
- * characters like the other pickers.
+ * characters like the other pickers. «Asignar cliente» uses the same search.
  */
-function customerPicker(scope: CustomerScope): BasePickerConfig {
+export function customerPicker(scope: CustomerScope): BasePickerConfig {
   return {
     label: "Cliente",
     placeholder: scope === "mine" ? "Elige o escribe nombre, NIT o grupo" : "Nombre, NIT o grupo empresarial",

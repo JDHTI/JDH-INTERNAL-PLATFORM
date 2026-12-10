@@ -65,8 +65,8 @@ export function ReturnDialog({
       description={
         accepted
           ? asValidator
-            ? "Vuelve a «Aceptada por el cliente». El asesor ve la nota y decide si la corrige, pide otra lista o la finaliza."
-            : "Vuelve a «Aceptada por el cliente». Para cambiar precios, corrígela y envíala de nuevo al cliente."
+            ? "Vuelve a «Aceptada por el cliente». El asesor ve la nota y pide la lista de nuevo o la finaliza."
+            : "Vuelve a «Aceptada por el cliente». Desde ahí pides la lista de nuevo o la finalizas."
           : asValidator
             ? "Vuelve a borrador para que el asesor la corrija. La nota le aparece arriba de la cotización."
             : "Vuelve a borrador y puedes editarla otra vez. Para que la validen, confírmala de nuevo."

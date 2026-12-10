@@ -11,6 +11,7 @@ import {
   addLines,
   addLocalLine,
   answerQuotation,
+  assignCustomer,
   compareCostCenters,
   confirmQuotation,
   correctQuotation,
@@ -331,6 +332,15 @@ export function useConfirmQuotation(id: string) {
   const store = useStoreQuotation();
   return useMutation({
     mutationFn: ({ version, options }: { version: number; options: ConfirmOptions }) => confirmQuotation(id, version, options),
+    onSuccess: store,
+  });
+}
+
+export function useAssignCustomer(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: ({ version, nit, branchId }: { version: number; nit: string; branchId: string | null }) =>
+      assignCustomer(id, version, nit, branchId),
     onSuccess: store,
   });
 }

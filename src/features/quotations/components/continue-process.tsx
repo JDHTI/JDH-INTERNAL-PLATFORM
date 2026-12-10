@@ -69,7 +69,7 @@ export default function ContinueDialog({
           : "Define la oferta, descárgala y márcala como enviada cuando se la mandes.",
       ]
     : quotation.status === "enviada"
-      ? ["Respuesta del cliente", "Registra qué respondió el cliente, o corrígela si hay que cambiar algo antes."]
+      ? ["Respuesta del cliente", "Registra qué respondió el cliente, o ciérrala si no respondió."]
       : quotation.status === "aceptada"
         ? ["Aceptada por el cliente", "Lleva los precios a una lista de SIESA, o finaliza la cotización."]
         : ["Rechazada por el cliente", "Corrígela para enviarla de nuevo, o finalízala."];
@@ -158,7 +158,7 @@ function SendFlow({ quotation, basePath, onClose, downloaded, onDownloaded }: { 
         <div className="space-y-3 text-sm">
           <p>
             Envíale el PDF o el Excel al cliente por tu medio de siempre (correo, WhatsApp). Al marcarla como enviada, los precios y la
-            oferta quedan congelados mientras esperas su respuesta; para cambiar algo, la corriges.
+            oferta quedan congelados: ya no se editan. Solo si el cliente la rechaza se corrige para enviarla de nuevo.
           </p>
           {items === 0 ? (
             <Alert severity="danger">La oferta no tiene referencias con precio: no se puede enviar.</Alert>
@@ -235,24 +235,45 @@ function DownloadsStep({ quotation, basePath, downloaded, onDownloaded }: { quot
   );
 }
 
-type AnswerChoice = "aceptada" | "rechazada" | "sin_respuesta" | "corregir";
+/**
+ * What the customer received, to download again while waiting or answering: with a process to
+ * follow, the files leave only from this dialog, never from the page (decided 2026-12-10).
+ */
+function SentFiles({ quotation }: { quotation: Quotation }) {
+  const { pending, download } = useOfferDownloads(quotation);
+  const empty = offerLines(quotation).length === 0;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-canvas-subtle px-3 py-2">
+      <span className="text-[13px] text-text-secondary">La oferta que recibió el cliente:</span>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => void download("pdf")} disabled={pending !== null || empty} className="max-md:h-11">
+          {pending === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />} PDF cliente
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => void download("excel")} disabled={pending !== null || empty} className="max-md:h-11">
+          {pending === "excel" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />} Excel cliente
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type AnswerChoice = "aceptada" | "rechazada" | "sin_respuesta";
 
 /**
- * The customer's answer. From `enviada` it also closes it unanswered (the note says why) or
- * corrects it before any answer; from `aceptada` or `rechazada` it fixes a wrong answer, keeping
- * the note to edit.
+ * The customer's answer. From `enviada` it also closes it unanswered (the note says why); a sent
+ * one is not corrected (decided 2026-12-10: only a rejected one is). From `aceptada` or
+ * `rechazada` it fixes a wrong answer, keeping the note to edit.
  */
 function AnswerForm({ quotation, fromSent, onClose, onBack }: { quotation: Quotation; fromSent: boolean; onClose: () => void; onBack?: () => void }) {
   const id = useId();
   const answer = useAnswerQuotation(quotation.id);
   const finish = useFinishQuotation(quotation.id);
-  const correct = useCorrectQuotation(quotation.id);
   const current = quotation.customer_response === "aceptada" || quotation.customer_response === "rechazada" ? quotation.customer_response : null;
   const [choice, setChoice] = useState<AnswerChoice | null>(fromSent ? null : current);
   const [note, setNote] = useState(fromSent ? "" : (quotation.response_note ?? ""));
   const [error, setError] = useState<string | null>(null);
-  const busy = answer.isPending || finish.isPending || correct.isPending;
-  const withNote = choice !== null && choice !== "corregir";
+  const busy = answer.isPending || finish.isPending;
+  const withNote = choice !== null;
 
   const fail = (failure: Error) => setError(errorMessage(failure));
   const submit = (event: React.FormEvent) => {
@@ -272,7 +293,7 @@ function AnswerForm({ quotation, fromSent, onClose, onBack }: { quotation: Quota
           onError: fail,
         }
       );
-    } else if (choice === "sin_respuesta") {
+    } else {
       finish.mutate(
         { version: quotation.version, note: text },
         {
@@ -283,25 +304,14 @@ function AnswerForm({ quotation, fromSent, onClose, onBack }: { quotation: Quota
           onError: fail,
         }
       );
-    } else {
-      correct.mutate(quotation.version, {
-        onSuccess: () => {
-          toast.success("En corrección: ya puedes editarla y enviarla de nuevo.");
-          onClose();
-        },
-        onError: fail,
-      });
     }
   };
 
   const options: { value: AnswerChoice; title: string; hint: string }[] = [
-    { value: "aceptada", title: "Aceptó", hint: "Luego puedes llevar los precios a una lista de SIESA o finalizarla." },
+    { value: "aceptada", title: "Aceptó", hint: "Luego llevas los precios a una lista de SIESA o la finalizas." },
     { value: "rechazada", title: "Rechazó", hint: "Luego la corriges para enviarla de nuevo, o la finalizas." },
     ...(fromSent
-      ? [
-          { value: "sin_respuesta" as const, title: "No respondió: finalizar", hint: "Se cierra sin respuesta y queda solo para consulta. Escribe por qué." },
-          { value: "corregir" as const, title: "Corregir antes de su respuesta", hint: "Vuelve a editarse; después la envías de nuevo." },
-        ]
+      ? [{ value: "sin_respuesta" as const, title: "Sin respuesta", hint: "Se finaliza sin respuesta y queda solo para consulta. Escribe por qué." }]
       : []),
   ];
 
@@ -313,6 +323,7 @@ function AnswerForm({ quotation, fromSent, onClose, onBack }: { quotation: Quota
           {quotation.sent_by ? ` por ${quotation.sent_by}` : ""} · {sentAgoText(quotation.sent_at, quotation.send_count).replace("Enviada ", "")}
         </p>
       )}
+      {fromSent && <SentFiles quotation={quotation} />}
       <fieldset className="min-w-0 space-y-2">
         <legend className="sr-only">Qué respondió el cliente</legend>
         {options.map((option) => (
@@ -348,7 +359,7 @@ function AnswerForm({ quotation, fromSent, onClose, onBack }: { quotation: Quota
         )}
         <Button type="submit" disabled={busy || choice === null} className="max-md:h-11">
           {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {choice === "sin_respuesta" ? "Finalizar" : choice === "corregir" ? "Corregir" : "Registrar respuesta"}
+          {choice === "sin_respuesta" ? "Finalizar" : "Registrar respuesta"}
         </Button>
       </DialogFooter>
     </form>
@@ -361,8 +372,9 @@ const LIST_TITLES: Record<ListAction, string> = { actualizacion: "Actualización
 
 /**
  * Accepted or rejected: what comes next. Accepted, the prices go to a SIESA list (update or
- * create, to BI's validation) or it is finished; rejected, it is corrected or finished. Either can
- * change the recorded answer, if it was a mistake.
+ * create, to BI's validation) or it is finished; only a rejected one is corrected (409 from the
+ * others, decided 2026-12-10), or finished. Either can still change the recorded answer, a quiet
+ * link for a wrong click.
  */
 function Answered({ quotation, onClose }: { quotation: Quotation; onClose: () => void }) {
   const [view, setView] = useState<"next" | "answer" | ListAction>("next");
@@ -392,7 +404,7 @@ function NextStep({
   const priced = quotation.lines.filter((line) => line.is_active && line.new_price !== null).length;
 
   // The reason a list option is off, in the person's words.
-  const listBlocked = priced === 0 ? "No hay precios nuevos para la lista: corrígela para escribirlos." : null;
+  const listBlocked = priced === 0 ? "No hay precios nuevos para llevar a una lista." : null;
   const updateBlocked =
     listBlocked ??
     (quotation.is_temporary_customer
@@ -437,18 +449,12 @@ function NextStep({
       <div className="space-y-1 text-sm">
         <p>
           {accepted ? "El cliente la aceptó" : "El cliente la rechazó"}
-          {quotation.responded_at ? ` el ${formatDateTime(quotation.responded_at)}` : ""}.{" "}
-          <button
-            type="button"
-            onClick={onChangeAnswer}
-            className="rounded-sm font-medium underline underline-offset-2 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Cambiar la respuesta
-          </button>
+          {quotation.responded_at ? ` el ${formatDateTime(quotation.responded_at)}` : ""}.
         </p>
         {quotation.response_note && <p className="text-text-secondary">Nota: {quotation.response_note}</p>}
         {quotation.review_note && <p className="text-text-secondary">Devuelta por el área BI: {quotation.review_note}</p>}
       </div>
+      <SentFiles quotation={quotation} />
       <fieldset className="min-w-0 space-y-2">
         <legend className="sr-only">Qué sigue</legend>
         {accepted && (
@@ -473,14 +479,16 @@ function NextStep({
             />
           </>
         )}
-        <ActionOption
-          name={`${id}-next`}
-          value="corregir"
-          checked={choice === "corregir"}
-          onChange={setChoice}
-          title="Corregir"
-          hint="Vuelve a editarse como un borrador y luego la envías de nuevo. La respuesta queda en el historial."
-        />
+        {!accepted && (
+          <ActionOption
+            name={`${id}-next`}
+            value="corregir"
+            checked={choice === "corregir"}
+            onChange={setChoice}
+            title="Corregir"
+            hint="Vuelve a editarse como un borrador y luego la envías de nuevo. La respuesta queda en el historial."
+          />
+        )}
         <ActionOption
           name={`${id}-next`}
           value="finalizar"
@@ -490,6 +498,17 @@ function NextStep({
           hint="Queda solo para consultar y descargar: no se edita, no se reabre ni se borra."
         />
       </fieldset>
+      {/* For a wrong click only: quiet, under the options. */}
+      <p className="text-[13px] text-text-secondary">
+        ¿Registraste mal la respuesta?{" "}
+        <button
+          type="button"
+          onClick={onChangeAnswer}
+          className="rounded-sm underline underline-offset-2 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Cambiarla
+        </button>
+      </p>
       <DialogError message={error} />
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={busy} className="max-md:h-11">Cancelar</Button>
