@@ -43,6 +43,7 @@ un área fija vive en `AREA_ROWS`: «Solicitudes de soporte» y Administración 
 
 **Secciones del menú** (`MODULE_CATEGORIES`, reordenadas el 2026-11-25):
 - **Operación**
+- **Sistema de gestión** (2026-12-10): Formatos, cuyas páginas son los formatos de `GET /formats` agrupados por categoría (Formatos › Inspecciones › Extintores).
 - **Cotización y pedidos:** Cotizador y Validador de pedidos.
 - **Listas de precios:** Actualización de listas y Listas principales.
 - **Solicitudes y costos:** Excepciones de margen y Ajuste de criterios.
@@ -96,6 +97,7 @@ las que creó (`docs/cotizador.md`).
 | Ventas e inventarios · Inventarios (encendido por defecto en BI y Abastecimiento) | `inventarios`; solo lectura, sin `GET /permissions`: quien lo lee lo ve completo, y abre el buscador de proveedores (`docs/inventarios.md`) |
 | Ventas e inventarios · ODC pendientes y Compras ingresadas (encendidos por defecto en BI y Abastecimiento) | `odc-pendientes` y `compras-ingresadas`; solo lectura, sin `GET /permissions`; cada una abre también las opciones de Inventarios y el buscador de proveedores (`docs/compras.md`) |
 | Ventas e inventarios · Ventas y márgenes (encendido por defecto en BI y Abastecimiento) | `ventas-margenes`; solo lectura, sin `GET /permissions`; abre también las opciones de Inventarios y el buscador de proveedores (`docs/ventas-margenes.md`) |
+| Sistema de gestión · Formatos (SST, API #184) | `formatos`; `read` ve los formatos, sus inspecciones y su Excel, `manage` registra inspecciones. `gestion-formatos` (sin fila propia) carga históricos, cambia el Excel original, anula y quita adjuntos; abre «Históricos y original» desde cada formato. Los permisos dentro del módulo salen de `GET /formats/permissions` (`docs/formatos.md`) |
 | Maestros generales · Actualización de maestros (encendido por defecto en BI) | `actualizacion-maestros`; `read` ve el panel y `manage` lanza, según `GET /masters-refresh/permissions` (`docs/actualizacion-maestros.md`) |
 
 Si el API suma un módulo al catálogo (`app/modules/areas/domain/catalog.py`), se agrega su plantilla

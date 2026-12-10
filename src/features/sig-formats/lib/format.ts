@@ -1,0 +1,173 @@
+import {
+  Building2,
+  BriefcaseMedical,
+  ClipboardList,
+  FireExtinguisher,
+  Forklift,
+  HardHat,
+  House,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+
+import { SIG_FORMATS_SEGMENT } from "@/shared/config/areas.config";
+import { formatIso } from "@/shared/lib/iso-date";
+import { toNumber, type Decimal } from "@/shared/lib/format";
+
+import type {
+  AnswerValue,
+  FormatDefinition,
+  FormatSummary,
+  ItemAnswer,
+  ScaleOption,
+  SectionAnswers,
+  Tone,
+} from "../types/sig-formats.types";
+
+const FORMATS_SEGMENT = SIG_FORMATS_SEGMENT;
+
+/** Every format's inspections in one list (GET /formats/inspections); also the detail's parent. */
+export const ALL_INSPECTIONS_SEGMENT = "inspecciones";
+
+/** The icons the API names for each format (`icon`); a new one falls back to the clipboard. */
+const FORMAT_ICONS: Record<string, LucideIcon> = {
+  FireExtinguisher,
+  BriefcaseMedical,
+  HardHat,
+  Building2,
+  Forklift,
+  ShieldCheck,
+  House,
+};
+
+export function formatIcon(name: string | null | undefined): LucideIcon {
+  return (name && FORMAT_ICONS[name]) || ClipboardList;
+}
+
+export const formatsPath = (area: string) => `/${area}/${FORMATS_SEGMENT}`;
+export const formatPath = (area: string, slug: string) => `${formatsPath(area)}/${slug}`;
+export const inspectionPath = (area: string, id: string) =>
+  `${formatsPath(area)}/${ALL_INSPECTIONS_SEGMENT}/${id}`;
+
+/** «Consecutivo P.26.F.01 · Versión 03 · 09/09/2026». */
+export function versionLine(code: string, version: string, issuedOn: string): string {
+  return `Consecutivo ${code} · Versión ${version} · ${formatIso(issuedOn)}`;
+}
+
+/** The formats by process and then category, in the API's order. */
+export function groupFormats(formats: FormatSummary[]) {
+  const processes: {
+    code: string;
+    name: string;
+    categories: { key: string; label: string; formats: FormatSummary[] }[];
+  }[] = [];
+  for (const format of formats) {
+    let process = processes.find((candidate) => candidate.code === format.process_code);
+    if (!process) {
+      process = { code: format.process_code, name: format.process_name, categories: [] };
+      processes.push(process);
+    }
+    let category = process.categories.find((candidate) => candidate.key === format.category);
+    if (!category) {
+      category = { key: format.category, label: format.category_label, formats: [] };
+      process.categories.push(category);
+    }
+    category.formats.push(format);
+  }
+  return processes;
+}
+
+const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+/** «87,5 %», or null when nothing applied. */
+export function formatScore(score: Decimal | null | undefined): string | null {
+  const value = toNumber(score);
+  return value === null ? null : `${percent.format(value)} %`;
+}
+
+const dateTime = new Intl.DateTimeFormat("es-CO", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+export function formatDateTime(iso: string): string {
+  return dateTime.format(new Date(iso));
+}
+
+const monthName = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric" });
+
+/** «diciembre de 2026» for «2026-12». */
+export function formatMonth(value: string): string {
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month) return value;
+  return monthName.format(new Date(year, month - 1, 1));
+}
+
+export function scaleOf(definition: FormatDefinition, key: string | undefined): ScaleOption[] {
+  return (key && definition.scales[key]) || [];
+}
+
+export function toneOf(options: ScaleOption[], value: AnswerValue | undefined): Tone | null {
+  if (value === undefined || value === "") return null;
+  return options.find((option) => option.value === String(value))?.tone ?? null;
+}
+
+export interface Tally {
+  ok: number;
+  bad: number;
+  na: number;
+}
+
+/**
+ * The compliance of what is answered so far, the way the API scores it: every choice of the
+ * checklists and the tables, ok over ok plus bad; na does not count.
+ */
+export function tallyAnswers(definition: FormatDefinition, sections: Record<string, SectionAnswers>): Tally {
+  const tally: Tally = { ok: 0, bad: 0, na: 0 };
+  const add = (tone: Tone | null) => {
+    if (tone) tally[tone] += 1;
+  };
+  for (const section of definition.sections) {
+    const answers = sections[section.key];
+    if (!answers) continue;
+    if (section.kind === "checklist") {
+      const options = scaleOf(definition, section.scale);
+      for (const item of section.items) {
+        if (item.type === "number") continue;
+        add(toneOf(options, (answers as Record<string, ItemAnswer>)[item.key]?.value));
+      }
+    } else if (section.kind === "table") {
+      for (const row of answers as Record<string, AnswerValue>[]) {
+        for (const column of section.columns) {
+          if (column.type === "choice") add(toneOf(scaleOf(definition, column.scale), row[column.key]));
+        }
+      }
+    }
+  }
+  return tally;
+}
+
+/** Percentage of ok over ok plus bad, or null when nothing applies yet. */
+export function tallyScore({ ok, bad }: Tally): number | null {
+  return ok + bad === 0 ? null : (ok * 100) / (ok + bad);
+}
+
+/** The value as a person reads it: a scale's label, a date, a month. */
+export function displayValue(
+  definition: FormatDefinition,
+  spec: { type: string; scale?: string },
+  value: AnswerValue | undefined
+): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (spec.type === "choice") {
+    const option = scaleOf(definition, spec.scale).find((candidate) => candidate.value === String(value));
+    return option ? option.label : String(value);
+  }
+  if (spec.type === "date" && typeof value === "string") return formatIso(value);
+  if (spec.type === "month" && typeof value === "string") return formatMonth(value);
+  if (typeof value === "number") return new Intl.NumberFormat("es-CO").format(value);
+  return String(value);
+}

@@ -7,6 +7,7 @@ import { ArrowUp, LayoutGrid, Search } from "lucide-react";
 import { useActiveArea } from "@/features/areas/hooks/use-areas";
 import { useCatalog } from "@/features/pqrsf/hooks/use-pqrsf";
 import { useSession } from "@/features/session/hooks/use-session";
+import { useFormatPages } from "@/features/sig-formats/hooks/use-format-pages";
 import { isPlatformAdmin } from "@/features/session/types/session.types";
 import {
   MODULE_CATEGORIES,
@@ -51,7 +52,8 @@ export default function SidebarMenu() {
     searchRef.current?.focus();
   }, [isSidebarCollapsed]);
 
-  const areaModules = activeArea ? visibleModules(activeArea, isAdmin) : [];
+  // Formatos' pages are the formats the API lists; they join the menu and the search alike.
+  const areaModules = useFormatPages(activeArea ? visibleModules(activeArea, isAdmin) : []);
   // PQRSF's manager pages are hits only for its managers, as in the menu itself.
   const { data: catalog } = useCatalog(
     false,

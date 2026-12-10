@@ -18,6 +18,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   ClipboardList,
+  ClipboardPen,
   Database,
   FileCheck,
   FileSpreadsheet,
@@ -102,6 +103,12 @@ export const TRAINING_SEGMENT = "formacion";
 /** Every area's training routes in one place, for whoever is in charge of training. On in TI to begin with. */
 export const TRAINING_ADMIN_SEGMENT = "gestion-formacion";
 
+/**
+ * The SIG's formats filled from the phone (features/sig-formats). On in SST; its pages are the
+ * formats GET /formats lists, so the sidebar fills them in (`dynamicPages`).
+ */
+export const SIG_FORMATS_SEGMENT = "formatos";
+
 /** Platform administration is a TI module, not a third place outside the workspace. */
 export const ADMIN_AREA_SLUG = "ti";
 export const ADMIN_SEGMENT = "administracion";
@@ -135,6 +142,9 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number]["key"];
  */
 export const MODULE_CATEGORIES = [
   "Operación",
+  // The SIG's formats (2026-12-10): Formatos › Inspecciones › Extintores. Other processes of the
+  // SIG join the same row as the API adds their formats.
+  "Sistema de gestión",
   // Quoting a customer and checking its orders (decided 2026-11-25).
   "Cotización y pedidos",
   // The list engine: a list update and the 14 main lists.
@@ -178,6 +188,8 @@ export interface ModuleSubItem {
   badge?: "feedback-unread";
   /** A general master's page: listed only when the area's `masters` includes it. */
   generalMaster?: string;
+  /** Heading the page sits under in the module's tray («Inspecciones»). */
+  group?: string;
 }
 
 export interface ModuleItem {
@@ -208,6 +220,11 @@ export interface ModuleItem {
    * means a row of this area alone, open to every member.
    */
   permission?: string;
+  /**
+   * Pages that come from the API, not from this file: the sidebar fills `subItems` with them
+   * (`sig-formats`: one page per format of GET /formats).
+   */
+  dynamicPages?: "sig-formats";
 }
 
 /**
@@ -566,6 +583,18 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     subItems: (base, slug) => [
       { id: `${slug}-planes-accion-indicadores`, name: "Indicadores", path: `${base}/indicadores`, icon: BarChart3 },
     ],
+  },
+  {
+    // On in SST (API #184). `gestion-formatos` has no row: the history loads and the original
+    // sheets hang from each format, for whoever GET /formats/permissions lets manage them.
+    key: SIG_FORMATS_SEGMENT,
+    name: "Formatos",
+    category: "Sistema de gestión",
+    // A sheet being filled in; ClipboardCheck is the order validator's.
+    icon: ClipboardPen,
+    available: true,
+    permission: "formatos",
+    dynamicPages: "sig-formats",
   },
   { key: "analisis-entradas", name: "Análisis de entradas", category: "Costos", icon: PackageSearch, available: true, permission: "analisis-entradas" },
   { key: "novedades-compras", name: "Novedades y notas crédito", category: "Costos", icon: FileWarning, available: true, permission: "novedades-compras" },
