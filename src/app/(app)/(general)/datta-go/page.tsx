@@ -84,8 +84,8 @@ export default function DattaGoPage() {
           <p className="max-w-[60ch] text-[var(--color-text-secondary)]">
             Desde PIPOL: el menú {DATTA_GO.name} de la barra superior o «Mi
             espacio de trabajo» en tu menú de usuario. Adentro, eliges el área
-            en el selector de la barra lateral, y desde su pie vuelves a la
-            intranet.
+            en el selector de la barra lateral, y con «Volver a PIPOL», en su
+            pie, regresas a la intranet.
           </p>
         </div>
       </section>

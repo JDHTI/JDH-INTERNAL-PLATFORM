@@ -16,10 +16,11 @@ export default function SidebarFooter() {
 
   return (
     <div className="mt-auto shrink-0 space-y-2 border-t border-sidebar-border p-3">
-      {/* The way out of the workspace, back to the intranet. */}
+      {/* The way out of the workspace, back to the intranet, named by its
+          brand like the workspace is named DATTA GO. */}
       <SidebarRow
         href={HOME_LINK.path}
-        label="Volver a la intranet"
+        label="Volver a PIPOL"
         icon={HOME_LINK.icon}
         isActive={false}
         isCollapsed={isSidebarCollapsed}

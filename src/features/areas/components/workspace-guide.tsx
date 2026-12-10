@@ -51,7 +51,7 @@ const NAVIGATION: { title: string; body: string }[] = [
   },
   {
     title: "Pie de la barra",
-    body: "Vuelve a la intranet, cambia entre tema claro y oscuro, y cierra la sesión.",
+    body: "Vuelve a PIPOL, cambia entre tema claro y oscuro, y cierra la sesión.",
   },
 ];
 
@@ -174,7 +174,7 @@ function StartPanel() {
         title="Aún no participas en ninguna área"
         action={
           <Link href="/" className={buttonVariants({ variant: "outline" })}>
-            Volver a la intranet
+            Volver a PIPOL
           </Link>
         }
       >

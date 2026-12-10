@@ -7,11 +7,15 @@ import { DATTA_GO } from "@/shared/config/datta-go";
 
 /**
  * The workspace is DATTA GO, not PIPOL: the browser tab says so (title and
- * icon) on every page under it. Pages without their own title show the bare
- * name.
+ * icon) on every page under it. Pages without their own title, like every
+ * area screen, show the bare name.
+ *
+ * `absolute`, not `default`: the root layout's template (`%s · PIPOL`)
+ * applies to this layout's own title too, so a `default` here rendered as
+ * «DATTA GO · PIPOL» in the areas.
  */
 export const metadata: Metadata = {
-  title: { default: DATTA_GO.name, template: `%s · ${DATTA_GO.name}` },
+  title: { absolute: DATTA_GO.name, template: `%s · ${DATTA_GO.name}` },
   applicationName: DATTA_GO.name,
   icons: { icon: { url: DATTA_GO.icon, type: "image/svg+xml" } },
 };
