@@ -132,8 +132,7 @@ export async function getNoticiaDestacada(): Promise<Noticia | null> {
 
 /**
  * "Lo más reciente de JDH" de la home: las `limit` últimas publicaciones de
- * cualquier tipo. La home pide una de más y descarta la que ya va destacada
- * arriba (ver `NoticiasRecientes`), así las dos consultas corren en paralelo.
+ * cualquier tipo, la destacada incluida.
  */
 export async function getNoticiasRecientes(limit: number): Promise<Noticia[]> {
   return safe("getNoticiasRecientes", [], async () => {

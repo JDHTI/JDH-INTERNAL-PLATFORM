@@ -54,8 +54,7 @@ export default async function HomePage() {
     getContenidoSemanal(),
     getFraseMotivacional(),
     getProximosCumpleanos(),
-    // Una de más: `NoticiasRecientes` descarta la que ya va destacada.
-    getNoticiasRecientes(NOTICIAS_RECIENTES_LIMIT + 1),
+    getNoticiasRecientes(NOTICIAS_RECIENTES_LIMIT),
     getNuevosIngresos(NUEVOS_INGRESOS_LIMIT),
     getQuinquenios(QUINQUENIOS_LIMIT),
   ])

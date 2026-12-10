@@ -8,7 +8,7 @@ import type {
   FraseMotivacional,
   Quinquenio,
 } from "../types"
-import { hoy as hoyEnColombia, NOTICIAS_RECIENTES_LIMIT } from "../inicio.config"
+import { hoy as hoyEnColombia } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
 import { HomeHero } from "./home-hero"
 import { QuinqueniosCarousel } from "./quinquenios-carousel"
@@ -22,7 +22,7 @@ interface HomeViewProps {
   contenidoSemanal: ContenidoSemanalData | null
   fraseMotivacional: FraseMotivacional | null
   cumpleanos: Empleado[]
-  /** Una más que `NOTICIAS_RECIENTES_LIMIT`: se descarta la destacada. */
+  /** Las últimas publicaciones (`NOTICIAS_RECIENTES_LIMIT`), destacada incluida. */
   noticiasRecientes: Noticia[]
   nuevosIngresos: EmpleadoDetalle[]
   quinquenios: Quinquenio[]
@@ -135,11 +135,7 @@ export function HomeView({
         </div>
       </div>
 
-      <NoticiasRecientes
-        noticias={noticiasRecientes}
-        excluirId={noticiaDestacada?.id}
-        limit={NOTICIAS_RECIENTES_LIMIT}
-      />
+      <NoticiasRecientes noticias={noticiasRecientes} />
     </div>
   )
 }

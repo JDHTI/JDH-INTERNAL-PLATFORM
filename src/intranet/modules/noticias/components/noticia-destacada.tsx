@@ -26,8 +26,9 @@ import type { Noticia } from "../types"
  * ya documentado en `.claude/ARCHITECTURE.md` (2026-07-29) para ganarle a un
  * selector de variante por especificidad/orden en vez de por cascada simple.
  *
- * El rótulo y el botón dicen «comunicado» o «noticia» según el `tipo` de la
- * entrada fijada.
+ * Sin rótulo encima del título (2026-12-10, pedido del usuario): el lugar
+ * bajo «Todo lo que pasa en JDH» ya dice que es la destacada. El botón dice
+ * «comunicado» o «noticia» según el `tipo` de la entrada fijada.
  *
  * Devuelve `null` si no hay entrada (CMS vacío o caído: `queries.ts`
  * degrada a `null` en vez de tumbar la página): al estar en su propia fila,
@@ -63,9 +64,6 @@ export function NoticiaDestacada({
         </div>
       </JdhCard.Media>
       <JdhCard.Body className="justify-center">
-        <JdhCard.Eyebrow withDot>
-          {esComunicado ? "Comunicado destacado" : "Noticia destacada"}
-        </JdhCard.Eyebrow>
         <JdhCard.Title as="h2" className="max-w-3xl text-xl sm:text-2xl">
           {noticia.title}
         </JdhCard.Title>

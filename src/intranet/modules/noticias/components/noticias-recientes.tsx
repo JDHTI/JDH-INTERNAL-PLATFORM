@@ -10,7 +10,8 @@ import type { Noticia } from "../types"
  * "Lo más reciente de JDH" de la home, debajo del contenido semanal. Réplica
  * de la sección del mismo nombre en la portada del blog (jdh-blog-ui,
  * `components/inicio/noticias-recientes.tsx`): una fila por publicación con
- * foto 3:2, título, «categoría · fecha» y, desde `md`, «Leer más». Las filas
+ * foto 3:2, título, el comienzo del resumen (desde `md`, dos líneas),
+ * «categoría · fecha» y, desde `md`, «Leer más». Las filas
  * van separadas por líneas finas y toda la fila es el enlace.
  *
  * Diferencias con el blog, a propósito:
@@ -22,21 +23,11 @@ import type { Noticia } from "../types"
  * - `<img>` plano en vez de `next/image`: `next.config.ts` no declara
  *   `images.remotePatterns` para el CMS (mismo criterio que `ContenidoSemanal`).
  *
- * Recibe una publicación de más y descarta la que ya va destacada arriba
- * (`excluirId`), para no repetirla. Sin publicaciones, no se renderiza.
+ * Incluye la noticia destacada si está entre las últimas (2026-12-10: con
+ * pocas publicaciones, descartarla dejaba la sección vacía). Sin
+ * publicaciones, no se renderiza.
  */
-export function NoticiasRecientes({
-  noticias,
-  excluirId,
-  limit,
-}: {
-  noticias: Noticia[]
-  excluirId?: string
-  limit: number
-}) {
-  const recientes = noticias
-    .filter((noticia) => noticia.id !== excluirId)
-    .slice(0, limit)
+export function NoticiasRecientes({ noticias: recientes }: { noticias: Noticia[] }) {
   if (recientes.length === 0) return null
 
   return (
@@ -79,6 +70,13 @@ export function NoticiasRecientes({
                 <h3 className="max-w-[36ch] text-base leading-snug font-medium tracking-tight text-pretty md:text-xl">
                   {noticia.title}
                 </h3>
+                {/* El comienzo del resumen, dos líneas como máximo; en celular
+                    no cabe junto a la foto chica. */}
+                {noticia.excerpt ? (
+                  <p className="hidden max-w-[70ch] text-sm text-[var(--color-text-secondary)] md:line-clamp-2">
+                    {noticia.excerpt}
+                  </p>
+                ) : null}
                 <p className="text-sm text-[var(--color-text-secondary)]">
                   {noticia.category ? `${noticia.category} · ` : null}
                   <time dateTime={noticia.publishedAt}>
