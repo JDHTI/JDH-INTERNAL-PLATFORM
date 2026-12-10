@@ -5,7 +5,6 @@ import Autoplay from "embla-carousel-autoplay"
 import { useReducedMotion } from "motion/react"
 
 import { Carousel, CarouselContent, CarouselItem } from "@/intranet/components/ui/carousel"
-import { cn } from "@/intranet/lib/utils"
 
 import type { Quinquenio } from "../types"
 
@@ -18,14 +17,17 @@ const AUTOPLAY_DELAY_MS = 5000
  * de cumpleaños (ver `HomeView`).
  *
  * El CMS entrega la foto de la persona, su nombre y sus años; la tarjeta se
- * arma aquí siguiendo la pieza gráfica mensual: foto cuadrada arriba y, debajo,
- * «¡Felicitaciones!», el nombre, el agradecimiento (texto fijo, el mismo para
- * todos) y un recuadro con los años en grande junto a «Aniversario». La foto
- * se recorta desde arriba (`object-top`) para no cortar la cabeza en retratos
- * verticales, y lleva `alt=""` porque el nombre ya está escrito debajo.
- *
- * En blanco y gris sobre ink, como el resto de bloques ink de la home: el
- * dorado de la pieza impresa no existe como token de la intranet.
+ * arma aquí. Bloque ink con los textos destacados en dorado
+ * (`--color-gold-on-ink`, el de la pieza gráfica mensual): es el único bloque
+ * oscuro de la columna, para darle movimiento a la página. Sin la foto a todo
+ * el ancho de la primera versión, que pesaba demasiado:
+ * 1. Foto redonda de 88px con borde dorado + «¡Felicitaciones!», el nombre y «¡Gracias por
+ *    ser parte de esta gran familia!».
+ * 2. El reconocimiento, en un párrafo corto.
+ * 3. «Te felicitamos por tu N.º aniversario», con los años en grande.
+ * Los textos son fijos, los mismos para todos. La foto se recorta desde
+ * arriba (`object-top`) para no cortar la cabeza, y lleva `alt=""` porque el
+ * nombre ya está escrito al lado.
  *
  * Mismo patrón de autoplay + `prefers-reduced-motion` que
  * `NoticiasMiniSlider`: sin controles de flecha (no hay nada más que "ver la
@@ -63,15 +65,13 @@ export function QuinqueniosCarousel({
   if (quinquenios.length === 0) return null
 
   return (
-    // Sin encabezado visible y con padding mínimo (p-2): «¡Felicitaciones!» y
-    // el recuadro de los años ya dicen de qué se trata, así que la foto ocupa
-    // casi todo el ancho. El `h2` queda solo para lectores de pantalla.
+    // Ink como los otros bloques oscuros de la home, con el borde de ink en
+    // tema oscuro para que no se funda con el fondo. Sin encabezado visible:
+    // «¡Felicitaciones!» ya dice de qué se trata; el `h2` queda para lectores
+    // de pantalla.
     <section
       aria-labelledby="quinquenios-titulo"
-      className={cn(
-        "border p-2",
-        "border-transparent bg-primary text-primary-foreground dark:border-[var(--color-ink-border)]"
-      )}
+      className="rounded-[var(--jdh-radius-md)] border border-transparent bg-primary p-5 text-primary-foreground dark:border-[var(--color-ink-border)]"
     >
       <h2 id="quinquenios-titulo" className="sr-only">
         Quinquenios
@@ -80,55 +80,50 @@ export function QuinqueniosCarousel({
         data-lenis-prevent-horizontal
         tabIndex={0}
         aria-label="Quinquenios del mes"
-        // El anillo global (`--ring`) es neutral-900 en tema claro: sobre el
-        // fondo ink de este bloque no se vería.
-        className="focus-visible:outline-[var(--color-focus-on-ink)]"
+        // El anillo global (`--ring`) es neutral-900 en tema claro: sobre ink
+        // no se vería.
+        className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-on-ink)]"
         opts={{ align: "start", loop: puedeCiclar }}
         plugins={plugins}
       >
         <CarouselContent>
           {quinquenios.map((quinquenio) => (
             <CarouselItem key={quinquenio.id} className="basis-full">
-              <figure>
+              {/* Foto + felicitación, nombre y agradecimiento. */}
+              <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={quinquenio.foto}
                   alt=""
-                  className="aspect-square w-full rounded-[var(--jdh-radius-sm)] object-cover object-top"
+                  // Borde y no `ring`: el anillo se pinta por fuera de la caja
+                  // y el viewport del carrusel (`overflow-hidden`) lo cortaba.
+                  className="size-22 shrink-0 rounded-full border-2 border-[var(--color-gold-on-ink)] object-cover object-top"
                 />
-                <figcaption className="px-3 pt-4 pb-3">
-                  <p className="text-sm font-medium text-[var(--color-on-ink-muted)]">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[var(--color-gold-on-ink)]">
                     ¡Felicitaciones!
                   </p>
-                  <p className="mt-1 text-2xl leading-tight font-bold text-balance">
+                  <p className="text-xl leading-tight font-bold text-balance">
                     {quinquenio.nombre}
                   </p>
-                  <p className="mt-3 font-bold">
+                  <p className="mt-1 text-sm font-medium text-[var(--color-gold-on-ink)]">
                     ¡Gracias por ser parte de esta gran familia!
                   </p>
-                  <p className="mt-1 text-sm text-[var(--color-on-ink-muted)]">
-                    Este reconocimiento es un símbolo de nuestro agradecimiento
-                    por tu entrega, pasión y por siempre dar lo mejor de ti.
-                  </p>
-                  <div className="mt-4 flex items-center gap-4 rounded-[var(--jdh-radius-md)] border border-[var(--color-ink-border)] px-4 py-3">
-                    <p className="text-6xl leading-none font-bold tabular-nums">
-                      {quinquenio.anios}
-                      <span className="sr-only">
-                        {quinquenio.anios === 1 ? " año." : " años."}
-                      </span>
-                    </p>
-                    <p className="flex flex-col">
-                      <span className="text-sm text-[var(--color-on-ink-muted)]">
-                        Te felicitamos en tu
-                      </span>
-                      <span className="text-xl leading-tight font-bold">Aniversario</span>
-                      <span className="text-sm text-[var(--color-on-ink-muted)]">
-                        Esperamos que sean muchos más
-                      </span>
-                    </p>
-                  </div>
-                </figcaption>
-              </figure>
+                </div>
+              </div>
+              {/* El reconocimiento. */}
+              <p className="mt-4 text-sm text-[var(--color-on-ink-muted)]">
+                Este reconocimiento es un símbolo de nuestro agradecimiento por
+                tu entrega, pasión y por siempre dar lo mejor de ti.
+              </p>
+              {/* El aniversario, con los años en grande. */}
+              <p className="mt-4 flex items-baseline gap-2 border-t border-[var(--color-ink-border)] pt-4 text-sm">
+                Te felicitamos por tu
+                <span className="text-3xl leading-none font-bold text-[var(--color-gold-on-ink)] tabular-nums">
+                  {quinquenio.anios}.º
+                </span>
+                aniversario
+              </p>
             </CarouselItem>
           ))}
         </CarouselContent>

@@ -150,8 +150,12 @@ export const EVENTOS_LIMIT = 4
  */
 export const NUEVOS_INGRESOS_LIMIT = 4
 
-/** Cuántos quinquenios trae el carrusel de la home. */
-export const QUINQUENIOS_LIMIT = 8
+/**
+ * Cuántos quinquenios trae el carrusel de la home: los 10 últimos subidos
+ * (2026-12-10). Así los de meses anteriores salen solos del carrusel y no
+ * hay que borrarlos del CMS.
+ */
+export const QUINQUENIOS_LIMIT = 10
 
 const HORA_TARDE = 12
 const HORA_NOCHE = 19
