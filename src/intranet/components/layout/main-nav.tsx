@@ -129,7 +129,12 @@ export function MainNav({ className }: { className?: string }) {
                 key={item.id}
                 item={item}
                 pathname={pathname}
-                className={alignEnd ? "ml-auto" : undefined}
+                // DATTA GO only fits the row from 1080px (at 1024 the bar ran
+                // 10px over); narrower, it is reached from «Explorar todo».
+                className={cn(
+                  alignEnd && "ml-auto",
+                  item.id === "datta-go" && "hidden min-[1080px]:flex"
+                )}
                 open={openId === item.id}
                 onOpenChange={(open) =>
                   setOpenId((current) =>
