@@ -9,21 +9,21 @@ import type { Quinquenio } from "../types"
  * en `types.ts`.
  */
 export interface StrapiQuinquenio extends StrapiEntity {
-  title: string
-  image: StrapiMedia | null
-  orden: number | null
+  nombre: string
+  anios: number
+  foto: StrapiMedia | null
 }
 
 /**
- * `image` devuelve `null` si `strapiMediaUrl` no resuelve nada (media
- * borrada del CMS pero la entrada sigue publicada) — el componente filtra
- * esas entradas, ver `getQuinquenios`.
+ * `foto` queda en `""` si `strapiMediaUrl` no resuelve nada (media borrada
+ * del CMS pero la entrada sigue publicada): `getQuinquenios` filtra esas
+ * entradas.
  */
 export function mapQuinquenio(entity: StrapiQuinquenio): Quinquenio {
   return {
     id: entity.documentId,
-    title: entity.title,
-    image: strapiMediaUrl(entity.image, "medium") ?? "",
-    orden: entity.orden,
+    nombre: entity.nombre,
+    anios: entity.anios,
+    foto: strapiMediaUrl(entity.foto, "medium") ?? "",
   }
 }

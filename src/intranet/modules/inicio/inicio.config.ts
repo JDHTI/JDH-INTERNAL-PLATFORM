@@ -147,7 +147,7 @@ export const EVENTOS_LIMIT = 4
  */
 export const NUEVOS_INGRESOS_LIMIT = 4
 
-/** Cuántas imágenes de quinquenios trae el carrusel de la home. */
+/** Cuántos quinquenios trae el carrusel de la home. */
 export const QUINQUENIOS_LIMIT = 8
 
 const HORA_TARDE = 12

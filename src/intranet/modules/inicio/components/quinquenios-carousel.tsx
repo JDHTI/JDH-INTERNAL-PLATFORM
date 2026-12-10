@@ -13,16 +13,14 @@ import type { Quinquenio } from "../types"
 const AUTOPLAY_DELAY_MS = 5000
 
 /**
- * Carrusel de las tarjetas conmemorativas de quinquenios (5/10/15/20 años en
- * la compañía), sin redirect ni detalle. Vive en la columna derecha de la
- * home, justo debajo de la casilla de cumpleaños (ver `HomeView`).
+ * Carrusel de quinquenios (5/10/15/20 años en la compañía), sin redirect ni
+ * detalle. Vive en la columna derecha de la home, justo debajo de la casilla
+ * de cumpleaños (ver `HomeView`).
  *
- * Cada tarjeta es una pieza gráfica con el nombre, la foto y los años ya
- * impresos, en 8:7 (las páginas del PDF mensual, 454×397 pt). Por eso
- * se muestra completa (`object-contain` en un marco 8:7), sin pie de foto ni
- * encabezado visible y casi a todo el ancho de la caja: recortarla cortaba el
- * texto, y un pie repetía el nombre. `title` va como texto alternativo, que
- * es lo único que lee un lector de pantalla.
+ * El CMS entrega la foto de la persona, su nombre y sus años; la tarjeta se
+ * arma aquí: foto cuadrada arriba y, debajo, el nombre y los años. La foto se
+ * recorta desde arriba (`object-top`) para no cortar la cabeza en retratos
+ * verticales, y lleva `alt=""` porque el nombre ya está escrito al lado.
  *
  * Mismo patrón de autoplay + `prefers-reduced-motion` que
  * `NoticiasMiniSlider`: sin controles de flecha (no hay nada más que "ver la
@@ -60,9 +58,9 @@ export function QuinqueniosCarousel({
   if (quinquenios.length === 0) return null
 
   return (
-    // Sin encabezado visible y con padding mínimo (p-2): la tarjeta ya dice
-    // de qué se trata («¡Felicitaciones!», los años), así que la imagen ocupa
-    // casi toda la caja. El `h2` queda solo para lectores de pantalla.
+    // Sin encabezado visible y con padding mínimo (p-2): los años bajo el
+    // nombre ya dicen de qué se trata, así que la foto ocupa casi todo el
+    // ancho. El `h2` queda solo para lectores de pantalla.
     <section
       aria-labelledby="quinquenios-titulo"
       className={cn(
@@ -86,12 +84,21 @@ export function QuinqueniosCarousel({
         <CarouselContent>
           {quinquenios.map((quinquenio) => (
             <CarouselItem key={quinquenio.id} className="basis-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={quinquenio.image}
-                alt={quinquenio.title}
-                className="aspect-[8/7] w-full rounded-[var(--jdh-radius-sm)] object-contain"
-              />
+              <figure>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={quinquenio.foto}
+                  alt=""
+                  className="aspect-square w-full rounded-[var(--jdh-radius-sm)] object-cover object-top"
+                />
+                <figcaption className="px-2 pt-3 pb-2">
+                  <p className="text-lg leading-tight font-bold">{quinquenio.nombre}</p>
+                  <p className="mt-1 text-sm text-[var(--color-on-ink-muted)]">
+                    <span className="tabular-nums">{quinquenio.anios}</span>{" "}
+                    {quinquenio.anios === 1 ? "año" : "años"} en la compañía
+                  </p>
+                </figcaption>
+              </figure>
             </CarouselItem>
           ))}
         </CarouselContent>
