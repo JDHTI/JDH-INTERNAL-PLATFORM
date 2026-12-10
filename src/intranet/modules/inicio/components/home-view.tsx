@@ -1,6 +1,6 @@
 import { NuevosIngresos } from "@/intranet/modules/directorio"
 import type { Empleado, EmpleadoDetalle } from "@/intranet/modules/directorio"
-import { ComunicadoDestacado } from "@/intranet/modules/noticias"
+import { NoticiaDestacada, NoticiasRecientes } from "@/intranet/modules/noticias"
 import type { Noticia } from "@/intranet/modules/noticias"
 
 import type {
@@ -8,7 +8,7 @@ import type {
   FraseMotivacional,
   Quinquenio,
 } from "../types"
-import { hoy as hoyEnColombia } from "../inicio.config"
+import { hoy as hoyEnColombia, NOTICIAS_RECIENTES_LIMIT } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
 import { HomeHero } from "./home-hero"
 import { HomeSlider } from "./home-slider"
@@ -19,11 +19,13 @@ interface HomeViewProps {
   nombreUsuario: string
   /** Instante del render en ISO — `HomeGreeting`/`HomeDate` formatean a partir de aquí. */
   nowIso: string
-  comunicadoDestacado: Noticia | null
+  noticiaDestacada: Noticia | null
   contenidoSemanal: ContenidoSemanalData | null
   fraseMotivacional: FraseMotivacional | null
   cumpleanos: Empleado[]
   noticias: Noticia[]
+  /** Una más que `NOTICIAS_RECIENTES_LIMIT`: se descarta la destacada. */
+  noticiasRecientes: Noticia[]
   nuevosIngresos: EmpleadoDetalle[]
   quinquenios: Quinquenio[]
 }
@@ -44,7 +46,7 @@ interface HomeViewProps {
  * 1. Hero full-bleed con el saludo y la frase motivacional flotando sobre la
  *    foto (ver `HomeHero`).
  * 2. Respiro de papel bajo el hero (el `pb-*` de su envoltorio, más abajo).
- * 3. Comunicado destacado — fila propia, ancho completo.
+ * 3. Noticia destacada (la "Fijada" en el CMS), fila propia, ancho completo.
  * 4. Rótulo «Todo lo que pasa en JDH» + fila de 3 casillas del mismo alto
  *    (video / noticia rotando sola / cumpleaños de la semana), ver
  *    `HomeSlider`. Hero, rótulo y casillas llenan juntos la primera pantalla.
@@ -52,7 +54,9 @@ interface HomeViewProps {
  *    quinquenios, que desde `lg:` cae justo debajo del calendario de
  *    cumpleaños. La columna es un `flex` vertical para poder sumarle otro
  *    widget sin tocar el grid exterior.
- * 6. Nuevos integrantes — slider de 3 (1 en mobile), no una grilla.
+ *    Debajo de los quinquenios, los nuevos integrantes.
+ * 6. «Lo más reciente de JDH», a ancho completo: las últimas publicaciones
+ *    en filas, réplica de la portada del blog (ver `NoticiasRecientes`).
  *
  * Nota sobre el catálogo de módulos: la home ya no lo lista. La navegación de
  * módulos vive en el header/mega menú (que sigue derivándose del registro con
@@ -62,11 +66,12 @@ interface HomeViewProps {
 export function HomeView({
   nombreUsuario,
   nowIso,
-  comunicadoDestacado,
+  noticiaDestacada,
   contenidoSemanal,
   fraseMotivacional,
   cumpleanos,
   noticias,
+  noticiasRecientes,
   nuevosIngresos,
   quinquenios,
 }: HomeViewProps) {
@@ -85,11 +90,11 @@ export function HomeView({
       {/* `-mt-8` anula el `py-8` del <main>: el hero arranca pegado al menú,
           sin una franja de papel entre el chrome negro y la foto.
 
-          El hero cierra en ink (su degradado) y el comunicado destacado ES
+          El hero cierra en ink (su degradado) y la noticia destacada ES
           ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
           contenedor, los dos bloques oscuros se leen como una sola mancha
           full-bleed. Los separa el `space-y-8` del contenedor (32px), la
-          franja de papel entre las dos manchas. Sin comunicado lo que sigue
+          franja de papel entre las dos manchas. Sin destacada lo que sigue
           al hero es el titular, con los mismos 32px arriba y abajo. El alto de
           `HomeHero` cuenta con esos espacios (ver los 258px que resta allí):
           si cambian, hay que cambiar ese número. */}
@@ -101,7 +106,7 @@ export function HomeView({
         />
       </div>
 
-      <ComunicadoDestacado noticia={comunicadoDestacado} />
+      <NoticiaDestacada noticia={noticiaDestacada} />
 
       {/* El titular de la intranet abre el bloque del video, las noticias y
           los cumpleaños: título de sección con su bajada debajo, un escalón
@@ -152,6 +157,12 @@ export function HomeView({
           <NuevosIngresos empleados={nuevosIngresos} />
         </div>
       </div>
+
+      <NoticiasRecientes
+        noticias={noticiasRecientes}
+        excluirId={noticiaDestacada?.id}
+        limit={NOTICIAS_RECIENTES_LIMIT}
+      />
     </div>
   )
 }

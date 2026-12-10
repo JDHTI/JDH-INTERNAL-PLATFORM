@@ -12,8 +12,10 @@ import { mapNoticia } from "./noticia.mapper"
 import {
   findDestacadasPool,
   findFacetRows,
+  findFijadaReciente,
   findNoticiaBySlug,
   findNoticias,
+  findRecientes,
   findRelated,
   findUltimasPorTipo,
 } from "./strapi-noticias.service"
@@ -114,18 +116,29 @@ export async function getUltimasNoticias(limit = 6): Promise<Noticia[]> {
 }
 
 /**
- * Comunicado a destacar en la home. PROVISIONAL: hoy toma uno al azar de los
- * más recientes (mismo criterio "pool reciente + muestreo" de
- * `getNoticiasDestacadas`), porque todavía no hay forma de marcar cuál
- * destacar. Cuando el CMS gane ese campo — un booleano `destacado` en
- * `noticias`, o un single type "Home" que apunte a una entrada — esta función
- * es el ÚNICO punto que cambia: la firma (`Noticia | null`) ya es la
- * definitiva y `ComunicadoDestacado` no se entera.
+ * La noticia destacada de la home: la que el editor marcó como "Fijada" en
+ * el CMS (noticia o comunicado). Si hay varias, la última publicada. Sin
+ * ninguna fijada, cae al criterio anterior: un comunicado al azar entre los
+ * seis más recientes, para que la fila no desaparezca.
  */
-export async function getComunicadoDestacado(): Promise<Noticia | null> {
-  return safe("getComunicadoDestacado", null, async () => {
+export async function getNoticiaDestacada(): Promise<Noticia | null> {
+  return safe("getNoticiaDestacada", null, async () => {
+    const fijada = await findFijadaReciente()
+    if (fijada.data[0]) return mapNoticia(fijada.data[0])
     const res = await findUltimasPorTipo("comunicado", 6)
     return shuffle(res.data.map(mapNoticia))[0] ?? null
+  })
+}
+
+/**
+ * "Lo más reciente de JDH" de la home: las `limit` últimas publicaciones de
+ * cualquier tipo. La home pide una de más y descarta la que ya va destacada
+ * arriba (ver `NoticiasRecientes`), así las dos consultas corren en paralelo.
+ */
+export async function getNoticiasRecientes(limit: number): Promise<Noticia[]> {
+  return safe("getNoticiasRecientes", [], async () => {
+    const res = await findRecientes(limit)
+    return res.data.map(mapNoticia)
   })
 }
 

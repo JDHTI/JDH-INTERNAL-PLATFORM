@@ -9,7 +9,8 @@ import { formatNoticiaDate, zonaLabel } from "../noticias.config"
 import type { Noticia } from "../types"
 
 /**
- * Comunicado destacado de la home — el patrón "Hero (inverse)" del catálogo
+ * Noticia destacada de la home (la "Fijada" en el CMS, ver
+ * `getNoticiaDestacada`): el patrón "Hero (inverse)" del catálogo
  * de componentes (`marca/components/catalog/cards-section.tsx`, subsección
  * "Hero (inverse) — media al lado, a alto completo"): `JdhCard` con
  * `variant="inverse"` (fondo ink) + `mediaPosition="start"` (imagen a la
@@ -25,11 +26,14 @@ import type { Noticia } from "../types"
  * ya documentado en `.claude/ARCHITECTURE.md` (2026-07-29) para ganarle a un
  * selector de variante por especificidad/orden en vez de por cascada simple.
  *
- * Devuelve `null` si no hay comunicado (CMS vacío o caído — `queries.ts`
+ * El rótulo y el botón dicen «comunicado» o «noticia» según el `tipo` de la
+ * entrada fijada.
+ *
+ * Devuelve `null` si no hay entrada (CMS vacío o caído: `queries.ts`
  * degrada a `null` en vez de tumbar la página): al estar en su propia fila,
  * `null` simplemente no deja hueco ni fila vacía.
  */
-export function ComunicadoDestacado({
+export function NoticiaDestacada({
   noticia,
   className,
 }: {
@@ -37,6 +41,7 @@ export function ComunicadoDestacado({
   className?: string
 }) {
   if (!noticia) return null
+  const esComunicado = noticia.tipo === "comunicado"
 
   return (
     <JdhCard
@@ -58,7 +63,9 @@ export function ComunicadoDestacado({
         </div>
       </JdhCard.Media>
       <JdhCard.Body className="justify-center">
-        <JdhCard.Eyebrow withDot>Comunicado destacado</JdhCard.Eyebrow>
+        <JdhCard.Eyebrow withDot>
+          {esComunicado ? "Comunicado destacado" : "Noticia destacada"}
+        </JdhCard.Eyebrow>
         <JdhCard.Title as="h2" className="max-w-3xl text-xl sm:text-2xl">
           {noticia.title}
         </JdhCard.Title>
@@ -72,7 +79,7 @@ export function ComunicadoDestacado({
         <JdhCard.Footer>
           <JdhButton asChild variant="primary-on-ink" size="sm">
             <Link href={`/noticias/${noticia.slug}`}>
-              Leer comunicado
+              {esComunicado ? "Leer comunicado" : "Leer noticia"}
               <ArrowRight aria-hidden />
             </Link>
           </JdhButton>

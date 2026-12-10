@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Autoplay from "embla-carousel-autoplay"
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useReducedMotion } from "motion/react"
 
 import { JdhCard } from "@/intranet/components/cards/jdh-card"
@@ -30,13 +30,16 @@ const controlClass =
  * `NUEVOS_INGRESOS_LIMIT`).
  *
  * Un slider de una tarjeta a la vez (2026-12-09; apiladas ocupaban demasiado
- * alto): avanza solo cada 5s y debajo lleva un control de reproducción, con
- * anterior, pausa/reanudar y siguiente, más la posición («2 de 4»). La pausa
- * cumple WCAG 2.2.2 (contenido que se mueve solo); el autoplay también se
- * detiene con el puntero encima, y no arranca con `prefers-reduced-motion`.
+ * alto): avanza solo cada 5s y debajo lleva anterior y siguiente, más la
+ * posición («2 de 4»). Sin botón de pausa (2026-12-10, pedido del usuario):
+ * el autoplay se detiene con el puntero encima o con el foco dentro de la
+ * tarjeta, y no arranca con `prefers-reduced-motion`.
  *
  * Cada tarjeta es la `JdhCard` centrada de siempre, enlazada al perfil:
- * avatar de 64px, nombre, cargo, área · sede y la fecha de ingreso.
+ * avatar de 64px, nombre, cargo, área · sede y la fecha de ingreso. Va con
+ * 4px de aire dentro del viewport del carrusel (`overflow-hidden`): sin eso,
+ * el levantado del hover (2px) y el anillo de foco (2px + 2px de offset) se
+ * cortaban contra el borde.
  *
  * No renderiza nada si no hay ingresos con fecha conocida (directorio recién
  * sembrado, o el backend caído: `queries.ts` degrada a lista vacía).
@@ -50,7 +53,6 @@ export function NuevosIngresos({
   const puedeCiclar = empleados.length > 1
   const [api, setApi] = React.useState<CarouselApi>()
   const [actual, setActual] = React.useState(0)
-  const [reproduciendo, setReproduciendo] = React.useState(true)
 
   const plugins = React.useMemo(
     () =>
@@ -76,20 +78,6 @@ export function NuevosIngresos({
     }
   }, [api])
 
-  const tieneAutoplay = Boolean(api?.plugins().autoplay)
-
-  const alternarReproduccion = () => {
-    const autoplay = api?.plugins().autoplay
-    if (!autoplay) return
-    if (autoplay.isPlaying()) {
-      autoplay.stop()
-      setReproduciendo(false)
-    } else {
-      autoplay.play()
-      setReproduciendo(true)
-    }
-  }
-
   if (empleados.length === 0) return null
 
   return (
@@ -110,6 +98,8 @@ export function NuevosIngresos({
             <CarouselItem
               key={empleado.id}
               aria-label={`${index + 1} de ${empleados.length}`}
+              // `-ml-4` del contenido + `pl-5`/`pr-1` = 4px a cada lado.
+              className="py-1 pr-1 pl-5"
             >
               <JdhCard href={empleadoHref(empleado.id)} size="sm">
                 <JdhCard.Body className="items-center text-center">
@@ -150,18 +140,6 @@ export function NuevosIngresos({
             onClick={() => api?.scrollPrev()}
           >
             <ChevronLeft />
-          </button>
-          {/* Siempre se pinta (sin diferencia entre servidor y navegador);
-              queda deshabilitado mientras no hay autoplay: antes de montar,
-              o con `prefers-reduced-motion`, donde no se agrega el plugin. */}
-          <button
-            type="button"
-            aria-label={reproduciendo && tieneAutoplay ? "Pausar" : "Reanudar"}
-            disabled={!tieneAutoplay}
-            className={controlClass}
-            onClick={alternarReproduccion}
-          >
-            {reproduciendo && tieneAutoplay ? <Pause /> : <Play />}
           </button>
           <button
             type="button"

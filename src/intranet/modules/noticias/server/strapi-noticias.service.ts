@@ -146,6 +146,42 @@ export function findUltimasPorTipo(
   )
 }
 
+/**
+ * La noticia fijada (`pinned`, "Fijada" en el admin) publicada más
+ * recientemente, de cualquier tipo. El CMS no limita cuántas se fijan
+ * (2026-12-10): si hay varias, gana la última publicada.
+ */
+export function findFijadaReciente(): Promise<StrapiListResponse<StrapiNoticia>> {
+  return strapiFindMany<StrapiNoticia>(
+    COLLECTION,
+    {
+      filters: { pinned: { $eq: true } },
+      sort: ["publishedAt:desc"],
+      pagination: { pageSize: 1 },
+      populate: POPULATE,
+    },
+    { tags: [CACHE_TAG] }
+  )
+}
+
+/**
+ * Las `limit` más recientes de cualquier tipo (noticias y comunicados), por
+ * fecha de publicación, sin anteponer las fijadas.
+ */
+export function findRecientes(
+  limit: number
+): Promise<StrapiListResponse<StrapiNoticia>> {
+  return strapiFindMany<StrapiNoticia>(
+    COLLECTION,
+    {
+      sort: ["publishedAt:desc"],
+      pagination: { pageSize: limit },
+      populate: POPULATE,
+    },
+    { tags: [CACHE_TAG] }
+  )
+}
+
 /** Fila mínima para agregación de conteos (sin poblar cuerpo/relaciones pesadas). */
 export interface NoticiaFacetRow {
   tipo: NoticiaTipo

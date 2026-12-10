@@ -25,6 +25,7 @@ export { hoy, primerNombre, saludoPara } from "./inicio.config"
 export {
   EVENTOS_LIMIT,
   NOTICIAS_LIMIT,
+  NOTICIAS_RECIENTES_LIMIT,
   NUEVOS_INGRESOS_LIMIT,
   QUINQUENIOS_LIMIT,
   TIME_ZONE,
