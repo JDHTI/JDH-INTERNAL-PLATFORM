@@ -13,6 +13,7 @@ import { nombreDe, subpaginasDe } from "@/intranet/config/site-map"
 import { useCurrentUser } from "@/intranet/hooks/use-current-user"
 import type { ModuleDefinition } from "@/intranet/lib/modules"
 import { cn } from "@/intranet/lib/utils"
+import { DATTA_GO } from "@/shared/config/datta-go"
 
 import { inkPanel } from "./ink-panel"
 
@@ -121,7 +122,7 @@ export function MegaMenu() {
           inkPanel
         )}
       >
-        <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6">
+        <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6">
           {groups.map((group) => (
             <section key={group.id} aria-labelledby={`mega-${group.id}`}>
               <h2
@@ -164,6 +165,39 @@ export function MegaMenu() {
             </section>
           ))}
         </div>
+
+        {/* DATTA GO, the workspace: not an intranet module, so it closes the
+            map as its own band (on mobile this menu is the only way to it). */}
+        <section
+          aria-label={DATTA_GO.name}
+          className="mx-auto w-full max-w-[var(--container-wide)] px-6 pb-10"
+        >
+          <div className="flex flex-col gap-3 border-t border-[var(--color-ink-border)] pt-6 sm:flex-row sm:items-center sm:gap-6">
+            {/* eslint-disable-next-line @next/next/no-img-element -- an SVG at its own size */}
+            <img
+              src={DATTA_GO.logo.onDark}
+              alt={DATTA_GO.name}
+              width={107}
+              height={32}
+              className="h-8 w-auto shrink-0"
+            />
+            <p className="max-w-[60ch] text-sm text-[var(--color-on-ink-muted)]">
+              {DATTA_GO.description}
+            </p>
+            <div className="flex shrink-0 gap-1 sm:ml-auto">
+              <Link
+                href={"/datta-go" as Route}
+                aria-current={pathname === "/datta-go" ? "page" : undefined}
+                className={linkClass("/datta-go", false)}
+              >
+                Qué es
+              </Link>
+              <Link href={"/workspace" as Route} className={linkClass("/workspace", false)}>
+                Ir a mi espacio de trabajo
+              </Link>
+            </div>
+          </div>
+        </section>
       </div>
     </>
   )

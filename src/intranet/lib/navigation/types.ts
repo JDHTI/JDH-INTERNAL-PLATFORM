@@ -26,8 +26,15 @@ export interface MainNavItem {
   children?: NavLink[]
   /** Trailing link after a separator in the dropdown. */
   childrenFooter?: NavLink
-  /** Heading of the panel the children open in (title + one sentence). */
-  panel?: { title: string; description: string }
+  /**
+   * Heading of the panel the children open in (title + one sentence). With a
+   * `logo` (an ink-ready image), the logo stands in for the title text.
+   */
+  panel?: {
+    title: string
+    description: string
+    logo?: { src: string; width: number; height: number }
+  }
   /** Rendered muted + non-interactive, with a tooltip reason. */
   disabled?: boolean
   disabledReason?: string
@@ -35,6 +42,11 @@ export interface MainNavItem {
   locked?: boolean
   /** `"end"` pushes the item to the right edge (margin-left:auto). */
   align?: "start" | "end"
+  /**
+   * An ink-ready logo shown in the bar instead of the label (DATTA GO). The
+   * label stays as the accessible name.
+   */
+  logo?: { src: string; width: number; height: number }
 }
 
 /**
