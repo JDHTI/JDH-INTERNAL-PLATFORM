@@ -106,13 +106,15 @@ export function HomeView({
             plataforma.
           </p>
         </div>
-        {/* Desde `lg:` llena lo que queda de la primera pantalla bajo el
-            hero y el titular: con las mismas cuentas de `HomeHero` (258px de
-            chrome, aires y titular), es `--home-card-h`, o `100svh − 498px`
-            cuando el hero está en su mínimo de 240px. */}
+        {/* Desde `lg:` mide justo lo que queda de la primera pantalla bajo
+            el hero y el titular, ni más ni menos: con las mismas cuentas de
+            `HomeHero` (258px de chrome, aires y titular), es `--home-card-h`,
+            o `100svh − 498px` cuando el hero está en su mínimo de 240px. Alto
+            fijo y no mínimo: con un título largo la tarjeta crecía y se salía
+            de la pantalla; el título y el resumen se cortan a dos líneas. */}
         <NoticiaDestacada
           noticia={noticiaDestacada}
-          className="lg:min-h-[min(var(--home-card-h),calc(100svh_-_498px))]"
+          className="lg:h-[min(var(--home-card-h),calc(100svh_-_498px))] lg:overflow-hidden"
         />
       </section>
 

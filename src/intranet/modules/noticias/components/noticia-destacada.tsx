@@ -58,17 +58,17 @@ export function NoticiaDestacada({
         alt=""
         className="hidden sm:block lg:group-data-[media-position=start]/card:w-[45%]"
       />
-      <JdhCard.Body className="justify-center gap-3 lg:px-10">
+      <JdhCard.Body className="justify-center gap-3 lg:group-data-[size=lg]/card:px-10 lg:group-data-[size=lg]/card:py-6">
         {/* El tamaño va con el mismo selector de variante que usa
             `CardTitle` (`group-data-[size=lg]/card:text-xl`): un `text-*`
             plano pierde por especificidad. */}
         <JdhCard.Title
           as="h2"
-          className="max-w-3xl font-bold text-balance group-data-[size=lg]/card:text-2xl sm:group-data-[size=lg]/card:text-3xl"
+          className="line-clamp-2 max-w-4xl font-bold group-data-[size=lg]/card:text-2xl sm:group-data-[size=lg]/card:text-3xl"
         >
           {noticia.title}
         </JdhCard.Title>
-        <JdhCard.Description className="max-w-3xl text-base">
+        <JdhCard.Description className="line-clamp-2 max-w-3xl text-base">
           {noticia.excerpt}
         </JdhCard.Description>
         <JdhCard.Meta>
@@ -82,7 +82,7 @@ export function NoticiaDestacada({
             .join(" · ")}
         </JdhCard.Meta>
         <JdhCard.Footer>
-          <JdhButton asChild variant="primary-on-ink">
+          <JdhButton asChild variant="primary-on-ink" size="sm">
             <Link href={`/noticias/${noticia.slug}`}>
               {esComunicado ? "Leer comunicado" : "Leer noticia"}
               <ArrowRight aria-hidden />
