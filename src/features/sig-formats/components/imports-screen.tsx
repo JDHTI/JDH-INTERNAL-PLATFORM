@@ -64,12 +64,15 @@ export default function ImportsScreen({ area, slug }: { area: string; slug: stri
         <h1 className="text-2xl font-semibold tracking-tight max-md:text-xl">Históricos y original · {data.short_name}</h1>
         <p className="tabular text-sm text-text-secondary">{versionLine(data.code, data.version, data.issued_on)}</p>
       </header>
-      {data.can_import ? (
-        <HistoryLoad area={area} format={data} />
-      ) : (
-        <p className="rounded-lg bg-canvas-subtle p-3 text-sm">Este formato todavía no tiene lectura de su Excel histórico.</p>
-      )}
-      <TemplateUpload format={data} />
+      {/* Wide screens: the load, which grows with its preview table, beside the original sheet. */}
+      <div className="space-y-8 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-6 xl:space-y-0">
+        {data.can_import ? (
+          <HistoryLoad area={area} format={data} />
+        ) : (
+          <p className="rounded-lg bg-canvas-subtle p-3 text-sm">Este formato todavía no tiene lectura de su Excel histórico.</p>
+        )}
+        <TemplateUpload format={data} />
+      </div>
     </div>
   );
 }

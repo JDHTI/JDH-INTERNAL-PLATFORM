@@ -10,7 +10,7 @@ import { cn } from "@/shared/lib/utils";
  * sitting in a table shouts before the user has done anything wrong. Solid
  * danger is reserved for the confirm action inside a delete dialog.
  */
-const buttonVariants = cva(
+const baseVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent " +
     "font-medium whitespace-nowrap transition-colors duration-150 outline-none select-none " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
@@ -43,15 +43,22 @@ const buttonVariants = cva(
   }
 );
 
+/**
+ * The classes merged: the base's `border-transparent` and a variant's border colour (`outline`)
+ * are both border colours, and without the merge the base one won in the stylesheet, so a link
+ * styled as an outline button (`className={buttonVariants(...)}`) showed no border.
+ */
+const buttonVariants = (props?: Parameters<typeof baseVariants>[0]) => cn(baseVariants(props));
+
 type ButtonProps = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants>;
+  VariantProps<typeof baseVariants>;
 
 function Button({ className, variant, size, type, ...props }: ButtonProps) {
   return (
     <button
       type={type ?? "button"}
       data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(baseVariants({ variant, size }), className)}
       {...props}
     />
   );

@@ -37,24 +37,45 @@ Cada página llama a `requireModule(área, "formatos")`. El segmento fijo `inspe
 
 El formulario se arma con la `definition` vigente (`GET /formats/{slug}`):
 
-- **Pasos.** El primero son los datos generales, luego uno por sección y al final el cierre. Arriba
-  queda fija una barra con el paso y el cumplimiento en vivo: `ok / (ok + bad)`, igual que el API.
-  Los números de los pasos saltan entre ellos; uno con algo pendiente queda marcado en rojo después
-  del primer intento de registrar.
+- **Pasos.** El primero son los datos generales, luego uno por sección y al final «Observaciones y
+  registro» (no «Cierre», que es el nombre de una sección del F.06). Un paso con algo pendiente queda
+  marcado en rojo después del primer intento de registrar.
+- **Cumplimiento en vivo.** `ok / (ok + bad)`, igual que el API. Por debajo de 1280 px va en una
+  barra fija arriba, con los números de los pasos para saltar entre ellos.
+- **Escritorio (desde 1280 px).** Al lado del formulario queda fija una columna con:
+  - el cumplimiento y sus conteos;
+  - cada paso con su avance («3/12», «2 extintores») y su marca de completo o pendiente;
+  - los hallazgos, que llevan a su paso;
+  - «Registrar inspección», siempre a la mano.
+- **Ancho del formulario.** El formulario es un *container* (`@container/form`): sus secciones se
+  acomodan por el ancho que de verdad tienen (cambia con el menú abierto o colapsado), no por el de
+  la pantalla.
 - **Datos generales.** La fecha (hoy por defecto, nunca futura), quién inspeccionó (opcional; vacío
   queda quien registra) y los campos de `header` por tipo:
   - `site`: las sedes de `GET /formats/sites`, y acepta texto libre;
   - `month`: los meses de un año atrás a dos adelante;
   - `select`: un desplegable;
   - `choice`: los botones de su escala.
-- **checklist.** Una tarjeta por ítem, con número, texto y ayuda, y la escala como botones de 44 px
-  coloreados por tono una vez elegidos, con chulo. Un segundo toque quita la respuesta. Un ítem
-  `number` es un campo numérico (el horómetro del F.05). Los `item_fields` quedan plegados y se
-  abren solos cuando la respuesta es un hallazgo (tono `bad`). Si la sección no es obligatoria, lo
-  dice una vez arriba.
-- **table.** Una tarjeta plegable por fila («Extintor 1», con su ubicación y sus hallazgos cuando
-  está cerrada) y «+ Extintor» hasta `max_rows`. Las columnas con `group` van bajo su encabezado.
-- **fields.** Áreas de texto.
+
+  Van de 1 a 4 campos por línea según el ancho: los 8 del F.05 caben en dos líneas.
+- **checklist.**
+  - En el celular, una tarjeta por ítem con número, texto y ayuda.
+  - Desde 36 rem de formulario, una fila por ítem: el texto a la izquierda y la escala a la derecha,
+    alineada en una columna.
+  - Desde 72 rem, dos columnas de filas: una sección de 12 ítems cabe en una pantalla.
+  - La escala son botones coloreados por tono una vez elegidos, con chulo. Miden 44 px con el dedo
+    (también en una tablet) y 36 px con mouse (`pointer-fine`). Un segundo toque quita la respuesta.
+  - Un ítem `number` es un campo numérico (el horómetro del F.05).
+  - Los `item_fields` quedan plegados tras «Agregar detalle» y se abren solos ante un hallazgo
+    (tono `bad`), en 2 o 4 columnas.
+  - Si la sección no es obligatoria, lo dice una vez arriba.
+- **table.**
+  - Una tarjeta plegable por fila («Extintor 1», con su ubicación y sus hallazgos cuando está
+    cerrada) y «+ Extintor» hasta `max_rows`.
+  - Abierta, los datos van en hasta 4 columnas, y cada grupo de escalas (`group`) bajo su encabezado
+    en hasta 3: así las 4 opciones del F.01 conservan sus palabras.
+  - En esas celdas la opción elegida lleva un borde doble en vez del chulo.
+- **fields.** Áreas de texto, dos por línea cuando hay ancho.
 - **Envío.** La UI revisa lo que revisa el API (obligatorios, fecha, números) y lleva al primer paso
   con faltantes. Lo que el API responda con 422 se muestra completo. El 201 lleva al detalle con
   `?registrada=1`, que confirma el consecutivo e invita a adjuntar fotos.
@@ -63,7 +84,10 @@ El formulario se arma con la `definition` vigente (`GET /formats/{slug}`):
 ## Detalle
 
 Las respuestas se pintan con la `definition` de la versión de la inspección, no con la vigente.
-Además:
+
+- **Distribución.** Desde 1280 px, el resumen y los adjuntos quedan fijos en una columna al lado de
+  las respuestas. Los checklists pasan a dos columnas, y los datos a hasta cuatro pares por línea,
+  según el ancho de su columna (`@container/answers`).
 
 - **Excel.** «Descargar Excel» baja `GET /formats/inspections/{id}/workbook`.
 - **Adjuntos.** Con `can_attach`, el celular ofrece «Tomar foto» (abre la cámara) y «Subir archivo».

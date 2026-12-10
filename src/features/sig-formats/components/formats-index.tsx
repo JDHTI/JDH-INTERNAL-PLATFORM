@@ -24,7 +24,7 @@ export default function FormatsIndex({ area }: { area: string }) {
   const formats = useFormats();
 
   return (
-    <div className="space-y-6">
+    <div className="@container/index space-y-6">
       <PageHeader
         title="Formatos"
         description="Los formatos del sistema de gestión que se diligencian en la plataforma. Cada inspección queda con su consecutivo, su versión y quién la registró."
@@ -69,13 +69,15 @@ export default function FormatsIndex({ area }: { area: string }) {
             {process.categories.map((category) => (
               <div key={category.key} className="space-y-2">
                 <h3 className="text-[11px] font-semibold tracking-[0.06em] text-text-secondary uppercase">{category.label}</h3>
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                {/* One list on the phone; two or three columns of cards as the page widens, so a
+                    row does not stretch its name and its counts to the two edges of the screen. */}
+                <ul className="grid gap-2 @2xl/index:grid-cols-2 @5xl/index:grid-cols-3">
                   {category.formats.map((format) => {
                     return (
                       <li key={format.slug}>
                         <Link
                           href={formatPath(area, format.slug)}
-                          className="flex items-center gap-3 bg-surface px-3 py-3 hover:bg-primary-subtle focus-visible:outline-offset-[-2px] md:px-4"
+                          className="flex h-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-3 hover:bg-primary-subtle focus-visible:outline-offset-2 md:px-4"
                         >
                           {createElement(formatIcon(format.icon), { className: "size-5 shrink-0 text-text-secondary", "aria-hidden": true })}
                           <span className="min-w-0 flex-1">
@@ -83,13 +85,13 @@ export default function FormatsIndex({ area }: { area: string }) {
                             <span className="tabular block truncate text-[13px] text-text-secondary">
                               {format.code} · Versión {format.version}
                             </span>
-                          </span>
-                          <span className="tabular shrink-0 text-right text-[13px]">
-                            <span className="block">
+                            {/* Under the name, not at the far edge: the card reads top to bottom at any width. */}
+                            <span className="tabular mt-1 block text-[13px]">
                               {count.format(format.inspections)} {format.inspections === 1 ? "inspección" : "inspecciones"}
-                            </span>
-                            <span className="block text-text-secondary">
-                              {format.last_inspected_on ? `Última: ${formatIso(format.last_inspected_on)}` : "Sin registros"}
+                              <span className="text-text-secondary">
+                                {" · "}
+                                {format.last_inspected_on ? `última del ${formatIso(format.last_inspected_on)}` : "sin registros"}
+                              </span>
                             </span>
                           </span>
                           <ChevronRight className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />

@@ -80,7 +80,7 @@ function DetailBody({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       {justRegistered && !isVoid && (
         <Alert severity="success">
           Quedó registrada con el consecutivo <span className="font-mono font-medium">{inspection.consecutive}</span>. Si tienes fotos o la hoja
@@ -127,7 +127,11 @@ function DetailBody({
         </Alert>
       )}
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-surface p-4 text-sm md:grid-cols-4">
+      {/* Phone: the summary and the attachments come first, then the answers. From xl they are a
+          column fixed beside the answers, so a long checklist scrolls with its facts in view. */}
+      <div className="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6 xl:space-y-0 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="space-y-6 xl:sticky xl:top-0 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-7.5rem)] xl:overflow-y-auto xl:overscroll-contain xl:[scrollbar-width:thin]">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border bg-surface p-4 text-sm md:grid-cols-4 xl:grid-cols-2">
         <div>
           <dt className="text-[13px] text-text-secondary">Fecha</dt>
           <dd className="tabular">{formatIso(inspection.inspected_on)}</dd>
@@ -160,17 +164,21 @@ function DetailBody({
       </dl>
 
       <Attachments inspection={inspection} canManage={canManage} />
+      </div>
 
-      <InspectionAnswers definition={inspection.definition} header={inspection.header} sections={inspection.sections} />
+      <div className="@container/answers min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
+        <InspectionAnswers definition={inspection.definition} header={inspection.header} sections={inspection.sections} />
 
-      {inspection.observations && (
-        <section aria-labelledby="observaciones" className="space-y-2">
-          <h2 id="observaciones" className="text-base font-semibold">
-            Observaciones
-          </h2>
-          <p className="text-sm whitespace-pre-line">{inspection.observations}</p>
-        </section>
-      )}
+        {inspection.observations && (
+          <section aria-labelledby="observaciones" className="space-y-2">
+            <h2 id="observaciones" className="text-base font-semibold">
+              Observaciones
+            </h2>
+            <p className="text-sm whitespace-pre-line">{inspection.observations}</p>
+          </section>
+        )}
+      </div>
+      </div>
 
       {voiding && <VoidDialog inspection={inspection} onClose={() => setVoiding(false)} />}
     </div>
