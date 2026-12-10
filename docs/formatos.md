@@ -81,7 +81,8 @@ Además:
 - **Original.** `PUT …/template?version=` guarda otro Excel original para una versión; desde
   entonces las descargas lo usan.
 
-## Pendiente
+## Las dos claves
 
-- **Sin gestión de formatos.** Quien tiene solo `gestion-formatos` no entra: el menú y
-  `requireModule` piden `formatos`. Hoy el líder de SST tiene las dos (`*`).
+`gestion-formatos` complementa a `formatos`, no lo reemplaza (decidido con el API el 2026-12-10):
+quien gestiona recibe las dos. Por eso el menú y `requireModule` piden `formatos`, y quien tiene
+solo `gestion-formatos` no entra. El líder de SST tiene las dos por `*`.
