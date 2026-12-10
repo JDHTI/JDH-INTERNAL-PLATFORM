@@ -37,15 +37,14 @@ export interface FraseMotivacional {
 }
 
 /**
- * Imagen conmemorativa de un quinquenio (`quinquenio` en el CMS) — carrusel
- * puramente visual de la home, sin redirect ni detalle. `orden` es el
- * criterio editorial explícito de `getQuinquenios` (ver `server/queries.ts`);
- * `null` cuando el editor no lo llenó, en cuyo caso el mapper cae a
- * `createdAt` desc (más recientes primero).
+ * Una persona que cumple un quinquenio (`quinquenio` en el CMS), para el
+ * carrusel de la home, sin redirect ni detalle. `foto` es la foto de la
+ * persona, no una tarjeta armada: la tarjeta la arma la UI con `nombre` y
+ * `anios` (años en la compañía, mínimo 1).
  */
 export interface Quinquenio {
   id: string
-  title: string
-  image: string
-  orden: number | null
+  nombre: string
+  anios: number
+  foto: string
 }

@@ -1,6 +1,6 @@
-import { NuevosIngresos } from "@/intranet/modules/directorio"
+import { CumpleanosSemana, NuevosIngresos } from "@/intranet/modules/directorio"
 import type { Empleado, EmpleadoDetalle } from "@/intranet/modules/directorio"
-import { ComunicadoDestacado } from "@/intranet/modules/noticias"
+import { NoticiaDestacada, NoticiasRecientes } from "@/intranet/modules/noticias"
 import type { Noticia } from "@/intranet/modules/noticias"
 
 import type {
@@ -11,7 +11,6 @@ import type {
 import { hoy as hoyEnColombia } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
 import { HomeHero } from "./home-hero"
-import { HomeSlider } from "./home-slider"
 import { QuinqueniosCarousel } from "./quinquenios-carousel"
 
 interface HomeViewProps {
@@ -19,11 +18,12 @@ interface HomeViewProps {
   nombreUsuario: string
   /** Instante del render en ISO — `HomeGreeting`/`HomeDate` formatean a partir de aquí. */
   nowIso: string
-  comunicadoDestacado: Noticia | null
+  noticiaDestacada: Noticia | null
   contenidoSemanal: ContenidoSemanalData | null
   fraseMotivacional: FraseMotivacional | null
   cumpleanos: Empleado[]
-  noticias: Noticia[]
+  /** Las últimas publicaciones (`NOTICIAS_RECIENTES_LIMIT`), destacada incluida. */
+  noticiasRecientes: Noticia[]
   nuevosIngresos: EmpleadoDetalle[]
   quinquenios: Quinquenio[]
 }
@@ -43,16 +43,13 @@ interface HomeViewProps {
  * Orden de la página, de arriba a abajo:
  * 1. Hero full-bleed con el saludo y la frase motivacional flotando sobre la
  *    foto (ver `HomeHero`).
- * 2. Respiro de papel bajo el hero (el `pb-*` de su envoltorio, más abajo).
- * 3. Comunicado destacado — fila propia, ancho completo.
- * 4. Rótulo «Todo lo que pasa en JDH» + fila de 3 casillas del mismo alto
- *    (video / noticia rotando sola / cumpleaños de la semana), ver
- *    `HomeSlider`. Hero, rótulo y casillas llenan juntos la primera pantalla.
- * 5. Contenido semanal (2/3) + columna derecha (1/3): carrusel de
- *    quinquenios, que desde `lg:` cae justo debajo del calendario de
- *    cumpleaños. La columna es un `flex` vertical para poder sumarle otro
- *    widget sin tocar el grid exterior.
- * 6. Nuevos integrantes — slider de 3 (1 en mobile), no una grilla.
+ * 2. Rótulo «Todo lo que pasa en JDH» y, debajo, la noticia destacada (la
+ *    "Fijada" en el CMS), a ancho completo.
+ * 3. Contenido semanal (2/3) + columna derecha (1/3): cumpleaños de la
+ *    semana, carrusel de quinquenios y nuevos integrantes, en un `flex`
+ *    vertical.
+ * 4. «Lo más reciente de JDH», a ancho completo: las últimas publicaciones
+ *    en filas, réplica de la portada del blog (ver `NoticiasRecientes`).
  *
  * Nota sobre el catálogo de módulos: la home ya no lo lista. La navegación de
  * módulos vive en el header/mega menú (que sigue derivándose del registro con
@@ -62,11 +59,11 @@ interface HomeViewProps {
 export function HomeView({
   nombreUsuario,
   nowIso,
-  comunicadoDestacado,
+  noticiaDestacada,
   contenidoSemanal,
   fraseMotivacional,
   cumpleanos,
-  noticias,
+  noticiasRecientes,
   nuevosIngresos,
   quinquenios,
 }: HomeViewProps) {
@@ -74,25 +71,18 @@ export function HomeView({
   const hoy = hoyEnColombia(new Date(nowIso))
 
   return (
-    // `--home-card-h`: el alto de las tres casillas de `HomeSlider`, el 16:9
-    // del ancho de una (así el video llena la suya sin franjas negras), con
-    // piso de 280px para que quepan tres cumpleaños sin desplazar. El ancho
-    // sale del layout: el <main> mide `min(100vw, --container-wide)` menos
-    // 48px de padding, y el carrusel deja 16px entre casillas (3 por fila
-    // desde `lg:`, 2 desde `sm:`, 1 debajo). Se define aquí y no en el
-    // slider porque el hero también lo usa para calcular su alto.
+    // `--home-card-h`: el alto de la casilla de cumpleaños, el 16:9 de un
+    // tercio del ancho, con piso de 280px para que quepan tres cumpleaños sin
+    // desplazar. Era la medida de la fila de tres casillas (video / noticia /
+    // cumpleaños) que se quitó el 2026-12-10; el hero la sigue usando para
+    // calcular su alto, que quedó como estaba.
     <div className="space-y-8 [--home-card-h:max(280px,calc((100vw_-_48px)*9/16))] sm:[--home-card-h:max(280px,calc((100vw_-_64px)/2*9/16))] lg:[--home-card-h:max(280px,calc((min(100vw,var(--container-wide))_-_80px)/3*9/16))]">
       {/* `-mt-8` anula el `py-8` del <main>: el hero arranca pegado al menú,
           sin una franja de papel entre el chrome negro y la foto.
 
-          El hero cierra en ink (su degradado) y el comunicado destacado ES
-          ink (`JdhCard variant="inverse"`): pegados por el `space-y-8` del
-          contenedor, los dos bloques oscuros se leen como una sola mancha
-          full-bleed. Los separa el `space-y-8` del contenedor (32px), la
-          franja de papel entre las dos manchas. Sin comunicado lo que sigue
-          al hero es el titular, con los mismos 32px arriba y abajo. El alto de
-          `HomeHero` cuenta con esos espacios (ver los 258px que resta allí):
-          si cambian, hay que cambiar ese número. */}
+          Lo que sigue al hero es el titular, a 32px (`space-y-8`). El alto de
+          `HomeHero` cuenta con ese espacio (ver los 258px que resta allí):
+          si cambia, hay que cambiar ese número. */}
       <div className="-mt-8">
         <HomeHero
           nombreUsuario={nombreUsuario}
@@ -101,14 +91,11 @@ export function HomeView({
         />
       </div>
 
-      <ComunicadoDestacado noticia={comunicadoDestacado} />
-
-      {/* El titular de la intranet abre el bloque del video, las noticias y
-          los cumpleaños: título de sección con su bajada debajo, un escalón
-          por debajo del saludo del hero (text-2xl contra text-4xl), que sigue
-          siendo el título de la página. */}
-      {/* `space-y-8`, el mismo aire que lo separa del hero arriba: el
-          titular queda centrado entre la foto y las casillas. */}
+      {/* El titular de la intranet abre el contenido editorial: título de
+          sección con su bajada, un escalón por debajo del saludo del hero
+          (text-2xl contra text-4xl), que sigue siendo el título de la
+          página. Debajo, la noticia destacada (2026-12-10: sin el video ni
+          la noticia rotando que iban aquí). */}
       <section aria-labelledby="home-titular" className="space-y-8">
         <div className="space-y-1">
           <h2 id="home-titular" className="text-2xl font-bold tracking-tight text-balance">
@@ -119,39 +106,45 @@ export function HomeView({
             plataforma.
           </p>
         </div>
-        <HomeSlider noticias={noticias} cumpleanos={cumpleanos} hoy={hoy} />
+        {/* Desde `lg:` mide justo lo que queda de la primera pantalla bajo
+            el hero y el titular, ni más ni menos: con las mismas cuentas de
+            `HomeHero` (258px de chrome, aires y titular), es `--home-card-h`,
+            o `100svh − 498px` cuando el hero está en su mínimo de 240px. Alto
+            fijo y no mínimo: con un título largo la tarjeta crecía y se salía
+            de la pantalla; el título y el resumen se cortan a dos líneas. */}
+        <NoticiaDestacada
+          noticia={noticiaDestacada}
+          className="lg:h-[min(var(--home-card-h),calc(100svh_-_498px))] lg:overflow-hidden"
+        />
       </section>
 
-      {/* Contenido semanal (2 de 3 columnas) + próximos eventos (1 de 3).
-          `items-start` a propósito: sin comunicado/cumpleaños compartiendo
-          alto como en la fila anterior, no hay un criterio de "igualar altos"
-          que justifique el stretch por defecto de CSS Grid — cada columna
-          toma su alto natural. Cumpleaños ya no va aquí — vive en el slide 3
-          del slider de arriba (`HomeSlider` → `CumpleanosMiniCalendario`),
-          que además suma navegación de mes y resalta la semana actual.
+      {/* Contenido semanal (2 de 3 columnas) + columna derecha (1 de 3).
+          `items-start` a propósito: cada columna toma su alto natural.
 
-          Grilla de 3 columnas con `gap-x-4` (no `[2fr_1fr]` + `gap-6`) para
-          calzar con las casillas del slider de arriba, que son tercios con
-          16px entre ellas (`CarouselItem` → `pl-4`): así la imagen del
-          contenido semanal termina justo donde termina la segunda casilla y
-          la columna derecha arranca donde arranca el calendario. Un `2fr_1fr`
-          reparte el ancho descontando un solo hueco y deja la columna
-          izquierda ~11px más corta que las dos casillas de arriba. Si
-          `ContenidoSemanal` devuelve `null`, su wrapper se oculta
+          Grilla de 3 columnas con `gap-x-4` (no `[2fr_1fr]` + `gap-6`): los
+          tercios con 16px entre ellos son la medida del resto de la home.
+          Si `ContenidoSemanal` devuelve `null`, su wrapper se oculta
           (`empty:hidden`, para no sumar un `gap` vacío en mobile) y la columna
           derecha sigue en su tercio gracias a `lg:col-start-3`. */}
       <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-x-4">
         <div className="empty:hidden lg:col-span-2">
           <ContenidoSemanal contenido={contenidoSemanal} />
         </div>
-        {/* Columna derecha: quinquenios y, debajo, los nuevos integrantes
-            (antes un carrusel a todo el ancho al pie de la página). Llenan el
-            alto que deja el contenido semanal a la izquierda. */}
+        {/* Columna derecha: los cumpleaños de la semana (antes la tercera
+            casilla de la fila del video), los quinquenios y los nuevos
+            integrantes, uno debajo del otro junto al contenido semanal. */}
         <div className="flex flex-col gap-8 lg:col-start-3">
+          <CumpleanosSemana
+            hoy={hoy}
+            cumpleanos={cumpleanos}
+            className="h-[var(--home-card-h)]"
+          />
           <QuinqueniosCarousel quinquenios={quinquenios} />
           <NuevosIngresos empleados={nuevosIngresos} />
         </div>
       </div>
+
+      <NoticiasRecientes noticias={noticiasRecientes} />
     </div>
   )
 }

@@ -9,6 +9,9 @@ export const TIME_ZONE = "America/Bogota"
 /** Cuántas noticias corporativas trae el carrusel de la home. */
 export const NOTICIAS_LIMIT = 6
 
+/** Cuántas filas muestra «Lo más reciente de JDH» (máximo 3, 2026-12-10). */
+export const NOTICIAS_RECIENTES_LIMIT = 3
+
 /**
  * Video del primer slide del slider de la home (`HomeVideoSlide`). Fuente
  * fija en código (no vía CMS, por ahora): acepta tanto una ruta/URL de
@@ -147,7 +150,7 @@ export const EVENTOS_LIMIT = 4
  */
 export const NUEVOS_INGRESOS_LIMIT = 4
 
-/** Cuántas imágenes de quinquenios trae el carrusel de la home. */
+/** Cuántos quinquenios trae el carrusel de la home. */
 export const QUINQUENIOS_LIMIT = 8
 
 const HORA_TARDE = 12

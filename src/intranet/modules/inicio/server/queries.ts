@@ -59,13 +59,13 @@ export async function getFraseMotivacional(): Promise<FraseMotivacional | null> 
 }
 
 /**
- * Imágenes conmemorativas de quinquenios para el carrusel de la home. `[]` si
+ * Quinquenios (nombre, años y foto) para el carrusel de la home. `[]` si
  * el CMS está caído o sin sembrar — el componente ya sabe degradar a nada
  * (`return null`) con un array vacío.
  */
 export async function getQuinquenios(limit: number): Promise<Quinquenio[]> {
   return safe("getQuinquenios", [], async () => {
     const res = await findQuinquenios(limit)
-    return res.data.map(mapQuinquenio).filter((quinquenio) => quinquenio.image !== "")
+    return res.data.map(mapQuinquenio).filter((quinquenio) => quinquenio.foto !== "")
   })
 }

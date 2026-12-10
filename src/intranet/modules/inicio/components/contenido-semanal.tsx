@@ -43,7 +43,10 @@ export function ContenidoSemanal({
     <section className="space-y-6">
       <div className="space-y-2">
         {contenido.eyebrow ? (
-          <p className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">
+          // Centrale como el resto de la página (antes mono en mayúsculas), y
+          // en `--color-text-secondary`: `muted-foreground` es neutral-500,
+          // que no pasa AA como texto.
+          <p className="text-sm font-medium text-[var(--color-text-secondary)]">
             {contenido.eyebrow}
           </p>
         ) : null}

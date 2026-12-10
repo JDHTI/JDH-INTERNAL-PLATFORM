@@ -9,7 +9,7 @@ import {
 } from "@/intranet/modules/directorio/server/queries"
 import {
   HomeView,
-  NOTICIAS_LIMIT,
+  NOTICIAS_RECIENTES_LIMIT,
   NUEVOS_INGRESOS_LIMIT,
   QUINQUENIOS_LIMIT,
 } from "@/intranet/modules/inicio"
@@ -19,15 +19,15 @@ import {
   getQuinquenios,
 } from "@/intranet/modules/inicio/server/queries"
 import {
-  getComunicadoDestacado,
-  getUltimasNoticias,
+  getNoticiaDestacada,
+  getNoticiasRecientes,
 } from "@/intranet/modules/noticias/server/queries"
 
 /**
  * Home de la intranet (`/`). Ruta delgada: resuelve sesión + datos y delega el
  * render en `HomeView`.
  *
- * Las ocho consultas van en un solo `Promise.all` porque son independientes
+ * Las consultas van en un solo `Promise.all` porque son independientes
  * entre sí y pegan a backends distintos (Strapi para noticias/contenido
  * semanal/frase motivacional/quinquenios, el API de la plataforma para el
  * directorio) — en serie la home tardaría la suma de las ocho. Cada query ya
@@ -42,19 +42,19 @@ export default async function HomePage() {
   const user = await requireUser()
 
   const [
-    comunicadoDestacado,
+    noticiaDestacada,
     contenidoSemanal,
     fraseMotivacional,
     cumpleanos,
-    noticias,
+    noticiasRecientes,
     nuevosIngresos,
     quinquenios,
   ] = await Promise.all([
-    getComunicadoDestacado(),
+    getNoticiaDestacada(),
     getContenidoSemanal(),
     getFraseMotivacional(),
     getProximosCumpleanos(),
-    getUltimasNoticias(NOTICIAS_LIMIT),
+    getNoticiasRecientes(NOTICIAS_RECIENTES_LIMIT),
     getNuevosIngresos(NUEVOS_INGRESOS_LIMIT),
     getQuinquenios(QUINQUENIOS_LIMIT),
   ])
@@ -63,11 +63,11 @@ export default async function HomePage() {
     <HomeView
       nombreUsuario={user.name}
       nowIso={new Date().toISOString()}
-      comunicadoDestacado={comunicadoDestacado}
+      noticiaDestacada={noticiaDestacada}
       contenidoSemanal={contenidoSemanal}
       fraseMotivacional={fraseMotivacional}
       cumpleanos={cumpleanos}
-      noticias={noticias}
+      noticiasRecientes={noticiasRecientes}
       nuevosIngresos={nuevosIngresos}
       quinquenios={quinquenios}
     />

@@ -30,9 +30,10 @@ import { HomeGreeting } from "./home-greeting"
  * mitad del ancho propio (`100vw`). Requiere que no haya scroll horizontal
  * visible (`overflow-x: hidden` en `body`).
  *
- * Alto desde `lg:`: lo que sobra de la primera pantalla después del chrome,
- * el titular y las tres casillas de `HomeSlider`, así la primera pantalla
- * termina justo bajo las casillas. `100svh − 258px − --home-card-h`, donde
+ * Alto desde `lg:`: se calculó para que la primera pantalla terminara bajo
+ * la fila de tres casillas (video / noticia / cumpleaños). Esa fila se quitó
+ * el 2026-12-10 y el alto quedó igual, a propósito: debajo asoman el titular
+ * y el comienzo de la noticia destacada. `100svh − 258px − --home-card-h`, donde
  * 258px es el chrome (118: header 69 + menú 49), el aire bajo el hero (32),
  * el titular con su bajada (60), el aire entre titular y casillas (32) y un
  * margen al pie (16). Mínimo 240px. Con la barra de avisos visible o un

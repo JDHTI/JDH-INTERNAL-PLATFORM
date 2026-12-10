@@ -16,9 +16,9 @@ const COLLECTION = "quinquenios" // pluralName del content-type
 const CACHE_TAG = "quinquenios"
 
 /**
- * `orden:asc` primero (criterio editorial explícito), `createdAt:desc` como
- * desempate para entradas sin `orden` — más recientes primero en vez de un
- * orden arbitrario de base de datos.
+ * Más años primero (`anios:desc`), y entre quienes cumplen los mismos, la
+ * entrada más reciente primero (`createdAt:desc`) en vez de un orden
+ * arbitrario de base de datos.
  */
 export function findQuinquenios(
   limit: number
@@ -26,10 +26,10 @@ export function findQuinquenios(
   return strapiFindMany<StrapiQuinquenio>(
     COLLECTION,
     {
-      sort: ["orden:asc", "createdAt:desc"],
+      sort: ["anios:desc", "createdAt:desc"],
       pagination: { pageSize: limit },
-      // La media NO llega por defecto en Strapi 5 — `image` necesita populate explícito.
-      populate: ["image"],
+      // La media NO llega por defecto en Strapi 5: `foto` necesita populate explícito.
+      populate: ["foto"],
     },
     { tags: [CACHE_TAG] }
   )

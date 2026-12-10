@@ -3,13 +3,13 @@ import Link from "next/link"
 
 import { JdhCard } from "@/intranet/components/cards/jdh-card"
 import { JdhButton } from "@/intranet/components/common/jdh-button"
-import { StatusBadge } from "@/intranet/components/common/status-badge"
 
 import { formatNoticiaDate, zonaLabel } from "../noticias.config"
 import type { Noticia } from "../types"
 
 /**
- * Comunicado destacado de la home — el patrón "Hero (inverse)" del catálogo
+ * Noticia destacada de la home (la "Fijada" en el CMS, ver
+ * `getNoticiaDestacada`): el patrón "Hero (inverse)" del catálogo
  * de componentes (`marca/components/catalog/cards-section.tsx`, subsección
  * "Hero (inverse) — media al lado, a alto completo"): `JdhCard` con
  * `variant="inverse"` (fondo ink) + `mediaPosition="start"` (imagen a la
@@ -25,11 +25,18 @@ import type { Noticia } from "../types"
  * ya documentado en `.claude/ARCHITECTURE.md` (2026-07-29) para ganarle a un
  * selector de variante por especificidad/orden en vez de por cascada simple.
  *
- * Devuelve `null` si no hay comunicado (CMS vacío o caído — `queries.ts`
+ * 2026-12-10, pedido del usuario: sin rótulo encima del título (el lugar
+ * bajo «Todo lo que pasa en JDH» ya dice que es la destacada), la foto
+ * limpia, sin chips encima (la sede y «Lectura obligatoria» pasan a la línea
+ * de datos) y más grande: título y resumen un paso arriba, imagen al 45%, y
+ * el alto lo fija `HomeView` para que la primera pantalla termine en ella.
+ * El botón dice «comunicado» o «noticia» según el `tipo` de la entrada.
+ *
+ * Devuelve `null` si no hay entrada (CMS vacío o caído: `queries.ts`
  * degrada a `null` en vez de tumbar la página): al estar en su propia fila,
  * `null` simplemente no deja hueco ni fila vacía.
  */
-export function ComunicadoDestacado({
+export function NoticiaDestacada({
   noticia,
   className,
 }: {
@@ -37,6 +44,7 @@ export function ComunicadoDestacado({
   className?: string
 }) {
   if (!noticia) return null
+  const esComunicado = noticia.tipo === "comunicado"
 
   return (
     <JdhCard
@@ -48,31 +56,35 @@ export function ComunicadoDestacado({
       <JdhCard.Media
         src={noticia.coverImage}
         alt=""
-        className="hidden sm:block lg:group-data-[media-position=start]/card:w-[38%]"
-      >
-        <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-          <StatusBadge variant="region">{zonaLabel(noticia.zona)}</StatusBadge>
-          {noticia.mandatory ? (
-            <StatusBadge variant="region">Lectura obligatoria</StatusBadge>
-          ) : null}
-        </div>
-      </JdhCard.Media>
-      <JdhCard.Body className="justify-center">
-        <JdhCard.Eyebrow withDot>Comunicado destacado</JdhCard.Eyebrow>
-        <JdhCard.Title as="h2" className="max-w-3xl text-xl sm:text-2xl">
+        className="hidden sm:block lg:group-data-[media-position=start]/card:w-[45%]"
+      />
+      <JdhCard.Body className="justify-center gap-3 lg:group-data-[size=lg]/card:px-10 lg:group-data-[size=lg]/card:py-6">
+        {/* El tamaño va con el mismo selector de variante que usa
+            `CardTitle` (`group-data-[size=lg]/card:text-xl`): un `text-*`
+            plano pierde por especificidad. */}
+        <JdhCard.Title
+          as="h2"
+          className="line-clamp-2 max-w-4xl font-bold group-data-[size=lg]/card:text-2xl sm:group-data-[size=lg]/card:text-3xl"
+        >
           {noticia.title}
         </JdhCard.Title>
-        <JdhCard.Description className="max-w-3xl">
+        <JdhCard.Description className="line-clamp-2 max-w-3xl text-base">
           {noticia.excerpt}
         </JdhCard.Description>
         <JdhCard.Meta>
-          {formatNoticiaDate(noticia.publishedAt, "long")} ·{" "}
-          {noticia.readingTimeMin} min de lectura
+          {[
+            zonaLabel(noticia.zona),
+            noticia.mandatory ? "Lectura obligatoria" : null,
+            formatNoticiaDate(noticia.publishedAt, "long"),
+            `${noticia.readingTimeMin} min de lectura`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </JdhCard.Meta>
         <JdhCard.Footer>
           <JdhButton asChild variant="primary-on-ink" size="sm">
             <Link href={`/noticias/${noticia.slug}`}>
-              Leer comunicado
+              {esComunicado ? "Leer comunicado" : "Leer noticia"}
               <ArrowRight aria-hidden />
             </Link>
           </JdhButton>

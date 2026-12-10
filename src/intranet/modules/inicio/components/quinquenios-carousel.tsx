@@ -13,16 +13,19 @@ import type { Quinquenio } from "../types"
 const AUTOPLAY_DELAY_MS = 5000
 
 /**
- * Carrusel de las tarjetas conmemorativas de quinquenios (5/10/15/20 años en
- * la compañía), sin redirect ni detalle. Vive en la columna derecha de la
- * home, justo debajo de la casilla de cumpleaños (ver `HomeView`).
+ * Carrusel de quinquenios (5/10/15/20 años en la compañía), sin redirect ni
+ * detalle. Vive en la columna derecha de la home, justo debajo de la casilla
+ * de cumpleaños (ver `HomeView`).
  *
- * Cada tarjeta es una pieza gráfica con el nombre, la foto y los años ya
- * impresos, en 8:7 (las páginas del PDF mensual, 454×397 pt). Por eso
- * se muestra completa (`object-contain` en un marco 8:7), sin pie de foto ni
- * encabezado visible y casi a todo el ancho de la caja: recortarla cortaba el
- * texto, y un pie repetía el nombre. `title` va como texto alternativo, que
- * es lo único que lee un lector de pantalla.
+ * El CMS entrega la foto de la persona, su nombre y sus años; la tarjeta se
+ * arma aquí siguiendo la pieza gráfica mensual: foto cuadrada arriba y, debajo,
+ * «¡Felicitaciones!», el nombre, el agradecimiento (texto fijo, el mismo para
+ * todos) y un recuadro con los años en grande junto a «Aniversario». La foto
+ * se recorta desde arriba (`object-top`) para no cortar la cabeza en retratos
+ * verticales, y lleva `alt=""` porque el nombre ya está escrito debajo.
+ *
+ * En blanco y gris sobre ink, como el resto de bloques ink de la home: el
+ * dorado de la pieza impresa no existe como token de la intranet.
  *
  * Mismo patrón de autoplay + `prefers-reduced-motion` que
  * `NoticiasMiniSlider`: sin controles de flecha (no hay nada más que "ver la
@@ -60,9 +63,9 @@ export function QuinqueniosCarousel({
   if (quinquenios.length === 0) return null
 
   return (
-    // Sin encabezado visible y con padding mínimo (p-2): la tarjeta ya dice
-    // de qué se trata («¡Felicitaciones!», los años), así que la imagen ocupa
-    // casi toda la caja. El `h2` queda solo para lectores de pantalla.
+    // Sin encabezado visible y con padding mínimo (p-2): «¡Felicitaciones!» y
+    // el recuadro de los años ya dicen de qué se trata, así que la foto ocupa
+    // casi todo el ancho. El `h2` queda solo para lectores de pantalla.
     <section
       aria-labelledby="quinquenios-titulo"
       className={cn(
@@ -86,12 +89,46 @@ export function QuinqueniosCarousel({
         <CarouselContent>
           {quinquenios.map((quinquenio) => (
             <CarouselItem key={quinquenio.id} className="basis-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={quinquenio.image}
-                alt={quinquenio.title}
-                className="aspect-[8/7] w-full rounded-[var(--jdh-radius-sm)] object-contain"
-              />
+              <figure>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={quinquenio.foto}
+                  alt=""
+                  className="aspect-square w-full rounded-[var(--jdh-radius-sm)] object-cover object-top"
+                />
+                <figcaption className="px-3 pt-4 pb-3">
+                  <p className="text-sm font-medium text-[var(--color-on-ink-muted)]">
+                    ¡Felicitaciones!
+                  </p>
+                  <p className="mt-1 text-2xl leading-tight font-bold text-balance">
+                    {quinquenio.nombre}
+                  </p>
+                  <p className="mt-3 font-bold">
+                    ¡Gracias por ser parte de esta gran familia!
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--color-on-ink-muted)]">
+                    Este reconocimiento es un símbolo de nuestro agradecimiento
+                    por tu entrega, pasión y por siempre dar lo mejor de ti.
+                  </p>
+                  <div className="mt-4 flex items-center gap-4 rounded-[var(--jdh-radius-md)] border border-[var(--color-ink-border)] px-4 py-3">
+                    <p className="text-6xl leading-none font-bold tabular-nums">
+                      {quinquenio.anios}
+                      <span className="sr-only">
+                        {quinquenio.anios === 1 ? " año." : " años."}
+                      </span>
+                    </p>
+                    <p className="flex flex-col">
+                      <span className="text-sm text-[var(--color-on-ink-muted)]">
+                        Te felicitamos en tu
+                      </span>
+                      <span className="text-xl leading-tight font-bold">Aniversario</span>
+                      <span className="text-sm text-[var(--color-on-ink-muted)]">
+                        Esperamos que sean muchos más
+                      </span>
+                    </p>
+                  </div>
+                </figcaption>
+              </figure>
             </CarouselItem>
           ))}
         </CarouselContent>
