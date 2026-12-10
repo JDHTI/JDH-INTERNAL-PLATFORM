@@ -42,6 +42,11 @@ export interface MainNavItem {
   locked?: boolean
   /** `"end"` pushes the item to the right edge (margin-left:auto). */
   align?: "start" | "end"
+  /**
+   * An ink-ready logo shown in the bar instead of the label (DATTA GO). The
+   * label stays as the accessible name.
+   */
+  logo?: { src: string; width: number; height: number }
 }
 
 /**

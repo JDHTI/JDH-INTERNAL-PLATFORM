@@ -104,7 +104,18 @@ export function NavPanel({
           "aria-expanded:text-[var(--color-on-ink)]"
         )}
       >
-        {item.label}
+        {item.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- an SVG at its own size
+          <img
+            src={item.logo.src}
+            alt={item.label}
+            width={item.logo.width}
+            height={item.logo.height}
+            className="h-5 w-auto"
+          />
+        ) : (
+          item.label
+        )}
         <ChevronDown aria-hidden className={cn(open && "rotate-180")} />
       </button>
 

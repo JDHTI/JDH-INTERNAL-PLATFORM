@@ -17,9 +17,10 @@ import { DATTA_GO } from "@/shared/config/datta-go"
  * the bar is a curated set of quick-access items, not a listing of every
  * module/surface — admin is reached directly, not from here.
  *
- * DATTA GO (2026-12-10) is the workspace, not an intranet module: it sits at
- * the end of the bar and opens a panel with its logo, what it is, and the
- * two ways in (the `/datta-go` page and the workspace itself).
+ * DATTA GO (2026-12-10) is the workspace, not an intranet module. It shows
+ * as its logo, in line right after Marca e identidad (order 60), and opens a
+ * panel with the logo, what it is, and the two ways in (the `/datta-go`
+ * page and the workspace itself).
  *
  * Merged with the registry by `resolveMainNav` inside the client `MainNav`.
  * Icons live here (functions) and are only ever consumed client-side.
@@ -30,8 +31,8 @@ export const mainNavExtras: MainNavItem[] = [
     label: DATTA_GO.name,
     href: "/datta-go",
     icon: Workflow,
-    order: 0,
-    align: "end",
+    order: 65,
+    logo: { src: DATTA_GO.logo.onDark, width: 67, height: 20 },
     panel: {
       title: DATTA_GO.name,
       description: DATTA_GO.description,
