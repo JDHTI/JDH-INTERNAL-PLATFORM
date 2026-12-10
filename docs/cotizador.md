@@ -485,18 +485,65 @@ estimado sin IVA e IVA 19, 5 o 0 %. `POST /local-lines` lo crea como `LOC-n`, or
 sí basta para confirmar. Vive solo en esa cotización: no va a ningún registro aparte y se pierde
 si se quita la línea o se borra la cotización.
 
-**Vigencia.** Ya no se pide al crear: arranca en 30 días y se fija en el paso 1 del asistente o
-en «Editar oferta»; cambiarla cuenta desde hoy (`valid_from`, `valid_until`).
+**Vigencia.** Ya no se pide al crear: arranca en 30 días y se fija en el paso «Condiciones» de
+«Continuar proceso»; cambiarla cuenta desde hoy (`valid_from`, `valid_until`).
 
-**Oferta para el cliente.** Se arma al confirmar (pasos 1 y 2 del asistente). Una vez confirmada,
-el editor muestra la sección, siempre abierta, bajo el aviso del estado: válida hasta, ítems y
-asesor; los primeros seis ítems con su precio con IVA (y cantidad y total si aplica), el
-consolidado y las condiciones; y «Vista previa», «Excel» (`offer.xlsx`, de la API), «PDF» y
-«Editar oferta» (los mismos pasos 1 y 2, con `PATCH /offer`: en cualquier estado y sin volver a
-borrador). Los ítems siguen `offer_scope` (la API marca cada línea con `in_offer` y su
-`offer_price`); el vendedor es el asignado al cliente en SIESA (`seller_contact`, de
-`consumo.vendedores`). La oferta lleva la columna «Imp. consumo» y, con `include_variation`, la
-variación.
+**Estados con el cliente (API #185, 2026-12-10).** Una cotización de cliente va primero al
+cliente y solo después, si la acepta, a una lista de SIESA. «Continuar proceso» es el único camino
+y muestra lo que sigue según el estado (`continue-process.tsx`):
+
+- **Borrador o en corrección** («Enviar al cliente», tres pasos):
+  1. **Condiciones**: vigencia, ítems en la oferta (`offer_scope`), datos del vendedor, variación,
+     cotizar con cantidades y las condiciones. Se guardan con un solo `PATCH /offer` (solo lo que
+     cambió) al pasar al paso 2. Ya no hay sección «Oferta para el cliente» en la página ni
+     interruptores sueltos: todo esto se edita solo aquí.
+  2. **Descargas**: «Vista previa» (pestaña nueva), «PDF cliente» y «Excel cliente».
+  3. **Envío**: «Marcar como enviada al cliente» (`POST /send`). Se habilita cuando se descargó el
+     PDF o el Excel de la versión actual (desde aquí o desde la barra superior): es un control de
+     la UI, la API no lo pide. Si la oferta cambia después de descargar, hay que descargar otra vez.
+- **Enviada**: la respuesta del cliente. «Aceptó» o «Rechazó» con nota opcional (`POST /answer`),
+  «No respondió: finalizar» con la razón (`POST /finish`, cierra `sin_respuesta`) o «Corregir
+  antes de su respuesta» (`POST /correct`).
+- **Aceptada**: «Generar actualización de lista» o «Generar creación de lista» (fecha de
+  activación y `/confirm` con `list_action`, a validación de BI), «Corregir» o «Finalizar
+  cotización». **Rechazada**: «Corregir» o «Finalizar». En las dos, «Cambiar la respuesta» corrige
+  una respuesta equivocada (`/answer` con la nota que ya tenía). Finalizar desde aquí no manda nota
+  (la API responde 422: la nota va con la respuesta).
+- Si BI devuelve una cotización aceptada, o el asesor la retira de validación, vuelve a «Aceptada
+  por el cliente», no a borrador.
+
+Solo en borrador y en corrección se editan precios, líneas, cantidades y la oferta, y se refresca
+(una pendiente de validación que nunca fue al cliente aún acepta cambios de oferta y cantidades).
+Una **finalizada** es de solo lectura: se descarga, pero no se edita, no se reabre ni se borra
+(el menú no ofrece «Eliminar»).
+
+**Barra superior.** «PDF cliente» y «Excel cliente» descargan directo en cualquier estado (se
+apagan si la oferta no tiene ítems). «Refrescar» y «Guardar borrador» son solo iconos, con su
+nombre como tooltip, y solo aparecen en borrador y en corrección.
+
+**Aviso del estado.** Bajo los indicadores: enviada (hace cuántos días y el número de envío),
+aceptada o rechazada (fecha y nota del cliente; si BI la devolvió, su nota), en corrección (la
+respuesta anterior) y finalizada (quién, cuándo y la respuesta). El «Historial» suma el envío, la
+respuesta y el cierre.
+
+**Lista de cotizaciones.** El filtro de estado trae los estados nuevos (una actualización de lista
+sigue con sus cuatro). Bajo el estado: «Enviada hace N días» (en ámbar desde los 8 días, con el
+número de envío desde el segundo) mientras espera; la nota del cliente en una aceptada o
+rechazada; y «Respuesta: …» con su nota cuando el estado ya siguió.
+
+**PDF directo.** Se dibuja en el navegador con `@react-pdf/renderer` (`offer-pdf.tsx`), sin
+pasar por el servidor ni por el diálogo de imprimir, para que sea rápido y no gaste memoria del
+servidor. La librería se carga con `import()` en la primera descarga, así no pesa en el editor. Usa
+los mismos datos que la vista previa (`offerLines`, `offerAmounts`, `offerTotals`,
+`offerConditions`), Centrale Sans desde `/fonts` (los WOFF2 sirven) y el logo de
+`/logos/full-black.png`. Los colores salen de los tokens de `.paper`, leídos una vez del
+navegador porque el PDF no entiende `var()`. El encabezado de la tabla y el pie («Página n de m»)
+se repiten en cada hoja, y una fila, los totales y las condiciones no se parten. El archivo se llama
+como el Excel: `Cotizacion <Cliente> <AAAA-MM-DD>.pdf`.
+
+Los ítems siguen `offer_scope` (la API marca cada línea con `in_offer` y su `offer_price`); el
+vendedor es el asignado al cliente en SIESA (`seller_contact`, de `consumo.vendedores`). La oferta
+lleva la columna «Imp. consumo» y, con `include_variation`, la variación.
 
 La vista previa es `/<área>/cotizador/<id>/oferta` y siempre abre en una pestaña nueva (antes
 guarda lo pendiente del editor). Va en hojas tamaño carta (8,5 × 11 in, márgenes de 0,6 in): el
@@ -505,12 +552,12 @@ aplica), ítems con precio sin IVA, impuesto al consumo y precio con IVA (y la v
 incluye), el consolidado y las condiciones, con «Página n de m» al pie. Los bloques se miden una
 vez fuera de pantalla y se reparten en hojas; la tabla se corta entre filas y repite su
 encabezado; totales y condiciones no se parten. Es papel: siempre en claro (`.paper` en
-`globals.css`). El PDF es esas mismas hojas impresas (`@page { size: letter; margin: 0 }`, shell
-oculto; `?imprimir=1` abre el diálogo al llegar). «Cerrar» cierra la pestaña. Nunca muestra
+`globals.css`). Sus botones «Excel» y «PDF» descargan directo (el PDF es el de
+`offer-pdf.tsx`, ya no la impresión de estas hojas). «Cerrar» cierra la pestaña. Nunca muestra
 costo, márgenes, apoyos ni regla.
 
-**Cotizar con cantidades.** Interruptor junto a «Crear producto» (`PATCH /offer` con
-`quote_quantities`; no toca precios). La tabla suma la columna «Cant.» (unidad de inventario, hasta
+**Cotizar con cantidades.** Interruptor en el paso «Condiciones» de «Continuar proceso»
+(`PATCH /offer` con `quote_quantities`; no toca precios). La tabla suma la columna «Cant.» (unidad de inventario, hasta
 dos decimales; se guarda en la misma cola que el precio, `PUT /lines` con `quantity`, en cualquier
 estado) con el total de cada línea, y debajo el **consolidado**: subtotal, IVA por tarifa sobre su
 base, impuesto al consumo y total (`offer_summary`; la UI lo calcula igual si no llega). Por línea:
@@ -790,7 +837,12 @@ solo para cotización (un cliente temporal puede tener solo productos locales).
 | Estado | Etiqueta | Quién | Qué pasa |
 | --- | --- | --- | --- |
 | `borrador` | Borrador | asesor | edita precios, márgenes, referencias; cualquier cambio vuelve aquí |
-| `pendiente_validacion` | Pendiente de validación | asesor confirma (`/confirm`) | queda bloqueada para editar precios; elige actualización o creación y la fecha de activación |
+| `enviada` | Enviada al cliente | asesor (`/send`) | solo cotizaciones de cliente; precios y oferta congelados; espera la respuesta |
+| `aceptada` | Aceptada por el cliente | asesor (`/answer`) | puede ir a una lista (`/confirm`), corregirse o finalizarse |
+| `rechazada` | Rechazada por el cliente | asesor (`/answer`) | se corrige o se finaliza |
+| `en_correccion` | En corrección | asesor (`/correct`) | se edita como un borrador y se vuelve a enviar |
+| `finalizada` | Finalizada | asesor (`/finish`) | solo lectura y descargas; no se reabre ni se borra |
+| `pendiente_validacion` | Pendiente de validación | asesor confirma (`/confirm`) | queda bloqueada para editar precios; elige actualización o creación y la fecha de activación. Una cotización de cliente llega aquí solo desde `aceptada` |
 | `pendiente_carga` | Pendiente de carga | BI valida (`/validate`) | da el código de una lista nueva; se liberan el Excel y el plano |
 | `cargada` | Cargada | BI marca (`/uploaded`) | los archivos se cargaron en SIESA; guarda `uploaded_by` y `uploaded_at` |
 

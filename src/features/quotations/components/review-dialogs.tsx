@@ -54,6 +54,8 @@ export function ReturnDialog({
   /** True for the validating area: the note is required. */
   asValidator: boolean;
 }) {
+  // One the customer accepted goes back to «Aceptada por el cliente», not to draft (API #185).
+  const accepted = quotation.kind === "cotizacion" && quotation.customer_response === "aceptada";
   return (
     <Dialog
       open={open}
@@ -61,9 +63,13 @@ export function ReturnDialog({
       isForm
       title={asValidator ? "Devolver al asesor" : "Retirar de validación"}
       description={
-        asValidator
-          ? "Vuelve a borrador para que el asesor la corrija. La nota le aparece arriba de la cotización."
-          : "Vuelve a borrador y puedes editarla otra vez. Para que la validen, confírmala de nuevo."
+        accepted
+          ? asValidator
+            ? "Vuelve a «Aceptada por el cliente». El asesor ve la nota y decide si la corrige, pide otra lista o la finaliza."
+            : "Vuelve a «Aceptada por el cliente». Para cambiar precios, corrígela y envíala de nuevo al cliente."
+          : asValidator
+            ? "Vuelve a borrador para que el asesor la corrija. La nota le aparece arriba de la cotización."
+            : "Vuelve a borrador y puedes editarla otra vez. Para que la validen, confírmala de nuevo."
       }
     >
       {open && <ReturnForm quotation={quotation} asValidator={asValidator} onClose={() => onOpenChange(false)} />}
@@ -90,7 +96,14 @@ function ReturnForm({ quotation, asValidator, onClose }: { quotation: Quotation;
       { version: quotation.version, note: note.trim() },
       {
         onSuccess: () => {
-          toast.success(asValidator ? "Cotización devuelta al asesor." : "Cotización retirada de validación; ya puedes editarla.");
+          const accepted = quotation.kind === "cotizacion" && quotation.customer_response === "aceptada";
+          toast.success(
+            asValidator
+              ? "Cotización devuelta al asesor."
+              : accepted
+                ? "Cotización retirada de validación: vuelve a «Aceptada por el cliente»."
+                : "Cotización retirada de validación; ya puedes editarla."
+          );
           onClose();
         },
         onError: (failure) => setError(errorMessage(failure)),

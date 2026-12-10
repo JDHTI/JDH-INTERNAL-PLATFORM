@@ -289,8 +289,35 @@ export function refreshQuotation(id: string, version: number): Promise<Quotation
 }
 
 /**
+ * The advisor sent the offer by hand (nothing leaves the platform): from `borrador` or
+ * `en_correccion` to `enviada`, prices and offer frozen. 422 when the offer has no priced line.
+ */
+export function sendQuotation(id: string, version: number): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/send`, { method: "POST", body: { version } });
+}
+
+/** The customer's answer, from `enviada`; from `aceptada` or `rechazada` it fixes a wrong one. */
+export function answerQuotation(id: string, version: number, answer: "aceptada" | "rechazada", note: string | null): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/answer`, { method: "POST", body: { version, answer, ...(note ? { note } : {}) } });
+}
+
+/** Sent, accepted or rejected back to editing: `en_correccion`, sent again afterwards. */
+export function correctQuotation(id: string, version: number): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/correct`, { method: "POST", body: { version } });
+}
+
+/**
+ * Closed for good: `finalizada`. From `enviada` it closes `sin_respuesta` and the note says why;
+ * from `aceptada` or `rechazada` a note is a 422 (it goes with the answer), so none is sent.
+ */
+export function finishQuotation(id: string, version: number, note: string | null): Promise<Quotation> {
+  return apiFetch<Quotation>(`${one(id)}/finish`, { method: "POST", body: { version, ...(note ? { note } : {}) } });
+}
+
+/**
  * Sends it to validation, with lines under the rule too: the validator sees
- * them. 422 when nothing is priced or list 1 is to be updated.
+ * them. 422 when nothing is priced or list 1 is to be updated. A customer
+ * quotation goes only once the customer accepted it (409 otherwise).
  */
 export function confirmQuotation(id: string, version: number, options: ConfirmOptions): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/confirm`, { method: "POST", body: { version, ...options } });

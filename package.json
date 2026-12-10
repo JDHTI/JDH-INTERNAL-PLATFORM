@@ -12,6 +12,7 @@
     "@base-ui/react": "^1.8.0",
     "@daypicker/react": "^10.0.1",
     "@protomaps/basemaps": "^5.7.2",
+    "@react-pdf/renderer": "^4.9.2",
     "@tanstack/react-query": "^5.103.1",
     "@tanstack/react-query-devtools": "^5.103.1",
     "@tanstack/react-table": "^8.21.3",
