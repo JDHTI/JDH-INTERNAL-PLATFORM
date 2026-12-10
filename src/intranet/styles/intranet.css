@@ -108,6 +108,12 @@
      foto. Ink encima: 8.9:1. Si cambia el banner, se vuelve a muestrear. */
   --color-home-hero-fill: #b6bebf;
 
+  /* Dorado de los quinquenios: el de la pieza gráfica mensual, solo como
+     texto sobre ink (el bloque de quinquenios de la home). Sobre ink
+     (#1d1d1b): 7.66:1, pasa AA en texto normal. Fijo en los dos temas, como
+     el ink que lo lleva; no usarlo sobre papel sin medir de nuevo. */
+  --color-gold-on-ink: #d4a853;
+
   /* Paper chrome: fixed, white in both themes (main nav, footer in dark) */
   --color-paper: var(--neutral-0);
   --color-paper-hover: var(--neutral-100);
