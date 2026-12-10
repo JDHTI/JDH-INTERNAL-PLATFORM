@@ -33,12 +33,15 @@ export function NavPanel({
   onOpenChange,
   pathname,
   triggerClassName,
+  className,
 }: {
   item: MainNavItem
   open: boolean
   onOpenChange: (open: boolean) => void
   pathname: string
   triggerClassName: string
+  /** On the wrapper, e.g. `ml-auto` for an item aligned to the end. */
+  className?: string
 }) {
   const id = React.useId()
   const buttonRef = React.useRef<HTMLButtonElement>(null)
@@ -57,7 +60,7 @@ export function NavPanel({
 
   return (
     <div
-      className="flex self-stretch"
+      className={cn("flex self-stretch", className)}
       // Hover only with a mouse: on touch the tap fires a synthetic
       // mouseenter right before the click, which opened and closed the panel
       // in the same gesture.
@@ -112,12 +115,26 @@ export function NavPanel({
       >
         <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
           <div>
-            <p className="text-sm font-medium text-[var(--color-on-ink-muted)]">{item.label}</p>
+            {/* With a logo the label would repeat its name right above it. */}
+            {item.panel?.logo ? null : (
+              <p className="text-sm font-medium text-[var(--color-on-ink-muted)]">{item.label}</p>
+            )}
             {item.panel ? (
               <>
-                <p className="mt-2 text-2xl font-bold tracking-tight text-balance">
-                  {item.panel.title}
-                </p>
+                {item.panel.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- an SVG at its own size, nothing for next/image to optimize
+                  <img
+                    src={item.panel.logo.src}
+                    alt={item.panel.title}
+                    width={item.panel.logo.width}
+                    height={item.panel.logo.height}
+                    className="h-10 w-auto"
+                  />
+                ) : (
+                  <p className="mt-2 text-2xl font-bold tracking-tight text-balance">
+                    {item.panel.title}
+                  </p>
+                )}
                 <p className="mt-3 max-w-[40ch] text-sm text-[var(--color-on-ink-muted)]">
                   {item.panel.description}
                 </p>

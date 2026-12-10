@@ -129,6 +129,7 @@ export function MainNav({ className }: { className?: string }) {
                 key={item.id}
                 item={item}
                 pathname={pathname}
+                className={alignEnd ? "ml-auto" : undefined}
                 open={openId === item.id}
                 onOpenChange={(open) =>
                   setOpenId((current) =>

@@ -19,34 +19,22 @@ import StatePanel from "@/shared/components/state-panel";
 import { Alert } from "@/shared/components/ui/alert";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { MODULE_CATEGORIES } from "@/shared/config/areas.config";
+import { DATTA_GO_PILLARS, type DattaGoPillarKey } from "@/shared/config/datta-go";
 import { ACCESS_DENIED_PARAM, WORKSPACE_PATH } from "@/shared/config/general.config";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
 import { useAreas } from "../hooks/use-areas";
 import SessionRequired from "./session-required";
 
-const PILLARS: { icon: LucideIcon; title: string; body: string }[] = [
-  {
-    icon: Database,
-    title: "Datos de SIESA",
-    body: "Los maestros del ERP, como productos y vendedores, se leen del datawarehouse, que se alimenta de SIESA. Se consultan aquí, sin exportar archivos.",
-  },
-  {
-    icon: Network,
-    title: "Una sola fuente",
-    body: "Todas las áreas trabajan sobre los mismos datos: lo que una actualiza, las demás lo ven igual y al mismo tiempo.",
-  },
-  {
-    icon: ChartColumn,
-    title: "Reportería",
-    body: "Tableros e indicadores sobre esos mismos datos. Hoy está el monitoreo del datawarehouse; los reportes de cada área se suman a medida que se construyen.",
-  },
-  {
-    icon: Workflow,
-    title: "Automatizaciones",
-    body: "Tareas que corren solas, como la sincronización programada con el datawarehouse. Cada proceso repetitivo que se automatice queda aquí.",
-  },
-];
+const PILLAR_ICONS: Record<DattaGoPillarKey, LucideIcon> = {
+  siesa: Database,
+  fuente: Network,
+  reporteria: ChartColumn,
+  automatizaciones: Workflow,
+};
+
+// The copy is shared with the intranet's `/datta-go` page.
+const PILLARS = DATTA_GO_PILLARS.map((pillar) => ({ ...pillar, icon: PILLAR_ICONS[pillar.key] }));
 
 const NAVIGATION: { title: string; body: string }[] = [
   {

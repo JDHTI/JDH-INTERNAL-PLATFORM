@@ -26,8 +26,15 @@ export interface MainNavItem {
   children?: NavLink[]
   /** Trailing link after a separator in the dropdown. */
   childrenFooter?: NavLink
-  /** Heading of the panel the children open in (title + one sentence). */
-  panel?: { title: string; description: string }
+  /**
+   * Heading of the panel the children open in (title + one sentence). With a
+   * `logo` (an ink-ready image), the logo stands in for the title text.
+   */
+  panel?: {
+    title: string
+    description: string
+    logo?: { src: string; width: number; height: number }
+  }
   /** Rendered muted + non-interactive, with a tooltip reason. */
   disabled?: boolean
   disabledReason?: string

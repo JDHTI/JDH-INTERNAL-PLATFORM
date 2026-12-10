@@ -8,6 +8,7 @@ import { ChevronRight } from "lucide-react";
 import { useAreas } from "@/features/areas/hooks/use-areas";
 import type { Area } from "@/features/areas/types/area.types";
 import { findModuleByPath } from "@/shared/config/areas.config";
+import { DATTA_GO } from "@/shared/config/datta-go";
 import { WORKSPACE_PATH } from "@/shared/config/general.config";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbStore } from "@/shared/store/use-breadcrumb-store";
@@ -83,25 +84,26 @@ export default function Breadcrumbs() {
   return (
     <nav aria-label="Ruta de navegación" className="flex min-w-0 flex-1 items-center gap-1.5">
       <ol className="flex min-w-0 items-center gap-2 overflow-hidden">
-        {/* The mark opens every trail and is a real link home, not an
-            ornament parked in front of the crumbs. */}
+        {/* The workspace is DATTA GO: its logo opens every trail and links
+            to the workspace's own start (`/workspace`), not to the intranet,
+            which the sidebar footer already offers. White on the sidebar
+            surface the header carries, in both themes. */}
         <li className={cn("flex shrink-0 items-center", inArea && "max-md:hidden")}>
           <Link
-            href="/"
-            aria-label="Inicio"
+            href={WORKSPACE_PATH}
+            aria-label={`${DATTA_GO.name}, espacio de trabajo`}
             className="flex items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground"
           >
-            {/* Sized at what it actually renders, not at the source's
-                1024px: the declared width is what drives the srcset, so
-                intrinsic dimensions here would ship a 2048px PNG for a 20px
-                mark. The link carries the label, so the image is decorative. */}
+            {/* An SVG, so `unoptimized`: there is no srcset to build. The
+                link carries the label, so the image is decorative. */}
             <Image
-              src="/logos/mark-white.png"
+              src={DATTA_GO.logo.onDark}
               alt=""
-              width={26}
-              height={26}
+              width={Math.round(28 * DATTA_GO.logo.ratio)}
+              height={28}
+              unoptimized
               priority
-              className="size-6.5"
+              className="h-7 w-auto"
             />
           </Link>
         </li>
