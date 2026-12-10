@@ -13,12 +13,37 @@ export type DecimalText = string;
  * the validator has to load them into SIESA. cargada: the validator confirmed
  * it is loaded. In pendiente_carga and cargada nothing changes any more (409).
  * `list_action` says whether the customer's list is written over or a new one
- * created. The offer goes to the customer by hand, from its PDF or Excel.
+ * created.
+ *
+ * A customer quotation follows the customer first (API #185, 2026-12-10): the advisor
+ * downloads the offer, sends it by hand and marks it `enviada` (prices and offer frozen);
+ * then records the answer, `aceptada` or `rechazada`. Only an accepted one goes to a list
+ * (`/confirm`). Sent, accepted or rejected, it can be corrected (`en_correccion`, edited like
+ * a draft and sent again) or finished (`finalizada`: read and downloaded only, never deleted).
+ * A list update never takes these states.
  */
-export type QuotationStatus = "borrador" | "pendiente_validacion" | "pendiente_carga" | "cargada";
+export type QuotationStatus =
+  | "borrador"
+  | "enviada"
+  | "aceptada"
+  | "rechazada"
+  | "en_correccion"
+  | "finalizada"
+  | "pendiente_validacion"
+  | "pendiente_carga"
+  | "cargada";
 
-/** Validated or loaded: prices, quantities, offer, lines, center and refresh answer 409. */
-export const isClosed = (status: QuotationStatus) => status === "pendiente_carga" || status === "cargada";
+/** Where prices, lines, the offer and the refresh can change. */
+export const isEditableStatus = (status: QuotationStatus) => status === "borrador" || status === "en_correccion";
+
+/** Out with the customer: the offer they got is frozen until it is corrected. */
+export const isWithCustomer = (status: QuotationStatus) => status === "enviada" || status === "aceptada" || status === "rechazada";
+
+/** Validated, loaded or finished: nothing changes any more; 409 to every edit. */
+export const isLocked = (status: QuotationStatus) => status === "pendiente_carga" || status === "cargada" || status === "finalizada";
+
+/** The customer's answer; `sin_respuesta` only when a sent one is finished unanswered. */
+export type CustomerResponse = "aceptada" | "rechazada" | "sin_respuesta";
 
 /**
  * `cotizacion`: a customer quotation (module `cotizador`). `lista`: the update of
@@ -540,6 +565,18 @@ export interface QuotationSummary {
   /** A list update: started from a customer's list (`cliente`) or from the list itself. */
   source: "cliente" | "lista" | null;
   price_list_name: string | null;
+  /** The last time the advisor marked it sent to the customer; the follow-up counts from here. */
+  sent_at?: string | null;
+  sent_by?: string | null;
+  /** How many times it was sent (corrected and sent again adds one). */
+  send_count?: number;
+  customer_response?: CustomerResponse | null;
+  customer_response_label?: string | null;
+  responded_at?: string | null;
+  responded_by?: string | null;
+  response_note?: string | null;
+  finished_at?: string | null;
+  finished_by?: string | null;
 }
 
 /** `changed`: the lines with a new price (local ones included). `all`: every active line with a price to offer. */

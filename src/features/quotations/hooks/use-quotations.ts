@@ -10,13 +10,16 @@ import { useQuotationKind } from "../lib/kind";
 import {
   addLines,
   addLocalLine,
+  answerQuotation,
   compareCostCenters,
   confirmQuotation,
+  correctQuotation,
   createListUpdate,
   createGroupQuotation,
   createQuotation,
   createTemporaryQuotation,
   deleteQuotation,
+  finishQuotation,
   getLastSalesStatus,
   getQuotation,
   getQuotationPermissions,
@@ -30,6 +33,7 @@ import {
   removeLine,
   removeLines,
   returnQuotation,
+  sendQuotation,
   updateCostCenters,
   updateLines,
   updateOffer,
@@ -327,6 +331,39 @@ export function useConfirmQuotation(id: string) {
   const store = useStoreQuotation();
   return useMutation({
     mutationFn: ({ version, options }: { version: number; options: ConfirmOptions }) => confirmQuotation(id, version, options),
+    onSuccess: store,
+  });
+}
+
+export function useSendQuotation(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: (version: number) => sendQuotation(id, version),
+    onSuccess: store,
+  });
+}
+
+export function useAnswerQuotation(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: ({ version, answer, note }: { version: number; answer: "aceptada" | "rechazada"; note: string | null }) =>
+      answerQuotation(id, version, answer, note),
+    onSuccess: store,
+  });
+}
+
+export function useCorrectQuotation(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: (version: number) => correctQuotation(id, version),
+    onSuccess: store,
+  });
+}
+
+export function useFinishQuotation(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: ({ version, note }: { version: number; note: string | null }) => finishQuotation(id, version, note),
     onSuccess: store,
   });
 }

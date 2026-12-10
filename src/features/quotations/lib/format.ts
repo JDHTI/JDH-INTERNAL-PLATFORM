@@ -178,10 +178,33 @@ export function samePrice(a: string | null | undefined, b: string | null | undef
 /** Labels for the status filter; the badge itself uses the API's `status_label`. */
 export const STATUS_LABELS: Record<QuotationStatus, string> = {
   borrador: "Borrador",
+  enviada: "Enviada al cliente",
+  aceptada: "Aceptada por el cliente",
+  rechazada: "Rechazada por el cliente",
+  en_correccion: "En corrección",
+  finalizada: "Finalizada",
   pendiente_validacion: "Pendiente de validación",
   pendiente_carga: "Pendiente de carga",
   cargada: "Cargada",
 };
+
+/** The states a list update can be in: it never goes to a customer. */
+export const LIST_STATUSES: readonly QuotationStatus[] = ["borrador", "pendiente_validacion", "pendiente_carga", "cargada"];
+
+/** Whole days in Bogotá from an instant to today: 0 the same day. */
+export function daysSince(instant: string): number {
+  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(date);
+  const from = Date.parse(`${day(new Date(instant))}T00:00:00Z`);
+  const to = Date.parse(`${day(new Date())}T00:00:00Z`);
+  return Math.max(0, Math.round((to - from) / 86_400_000));
+}
+
+/** "Enviada hoy", "Enviada hace 3 días", plus the send number from the second on. */
+export function sentAgoText(sentAt: string, sendCount = 1): string {
+  const days = daysSince(sentAt);
+  const when = days === 0 ? "hoy" : days === 1 ? "ayer" : `hace ${days} días`;
+  return `Enviada ${when}${sendCount > 1 ? ` · ${sendCount}.º envío` : ""}`;
+}
 
 /** Validated, waiting to be loaded or already loaded: the Excel and the flat file can be downloaded. */
 export const isValidated = (status: QuotationStatus) => status === "pendiente_carga" || status === "cargada";

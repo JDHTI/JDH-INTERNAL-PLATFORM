@@ -1,15 +1,38 @@
-import { AlertTriangle, CheckCircle2, CircleSlash, Clock, FileCheck2, FileUp, Hourglass, PencilLine, TrendingDown } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleSlash,
+  Clock,
+  FileCheck2,
+  FileUp,
+  Hourglass,
+  Lock,
+  PencilLine,
+  RotateCcw,
+  Send,
+  ThumbsDown,
+  ThumbsUp,
+  TrendingDown,
+} from "lucide-react";
 
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/lib/utils";
 
 import { DELETE_SOON_DAYS, daysUntil, deletionText } from "../lib/auto-delete";
-import { COMPLIANCE_LABELS, formatDay } from "../lib/format";
-import type { Compliance, QuotationStatus } from "../types/quotations.types";
+import { COMPLIANCE_LABELS, daysSince, formatDateTime, formatDay, sentAgoText } from "../lib/format";
+import type { Compliance, QuotationStatus, QuotationSummary } from "../types/quotations.types";
 
 const STATUS_LOOK: Record<QuotationStatus, { tone: BadgeTone; icon: typeof CheckCircle2 }> = {
   // Nothing wrong with a draft: neutral.
   borrador: { tone: "neutral", icon: PencilLine },
+  // With the customer, waiting for an answer.
+  enviada: { tone: "info", icon: Send },
+  aceptada: { tone: "success", icon: ThumbsUp },
+  rechazada: { tone: "danger", icon: ThumbsDown },
+  // Being edited again after it went out: a step back, so amber.
+  en_correccion: { tone: "warning", icon: RotateCcw },
+  // Closed for good, nothing left to do: neutral, with a lock.
+  finalizada: { tone: "neutral", icon: Lock },
   // Waiting on someone else: amber, like the validator's pending orders.
   pendiente_validacion: { tone: "warning", icon: Hourglass },
   // Validated, the files have to go into SIESA: still a step left, so not green yet.
@@ -55,6 +78,38 @@ export function DeletionNotice({ deletedOn, inline = false }: { deletedOn: strin
       <Clock className={cn("mt-0.5 size-4 shrink-0", soon ? "text-warning" : "text-text-secondary")} aria-hidden="true" />
       <span>{text}</span>
     </p>
+  );
+}
+
+/** From this many days without an answer, the follow-up turns amber. */
+const FOLLOW_UP_DAYS = 8;
+
+/**
+ * The follow-up of a quotation with the customer, in one short line under its status: how long
+ * since it was sent while it waits, or the answer once there is one (the note a hover away).
+ * Nothing for a quotation that never went out.
+ */
+export function CustomerFollowUp({ item }: { item: QuotationSummary }) {
+  if (item.status === "enviada" && item.sent_at) {
+    const late = daysSince(item.sent_at) >= FOLLOW_UP_DAYS;
+    return (
+      <span
+        title={`Enviada el ${formatDateTime(item.sent_at)}${item.sent_by ? ` por ${item.sent_by}` : ""}`}
+        className={cn("inline-flex items-center gap-1 text-xs", late ? "font-medium text-warning" : "text-text-secondary")}
+      >
+        <Clock className="size-3.5" aria-hidden="true" />
+        {sentAgoText(item.sent_at, item.send_count)}
+      </span>
+    );
+  }
+  if (!item.customer_response_label) return null;
+  // The answer says itself in the badge while it is the status; then only its note follows.
+  const answerShown = item.status === "aceptada" || item.status === "rechazada";
+  if (answerShown && !item.response_note) return null;
+  return (
+    <span title={item.response_note ?? undefined} className="block max-w-64 truncate text-xs text-text-secondary">
+      {answerShown ? item.response_note : `Respuesta: ${item.customer_response_label}${item.response_note ? `. ${item.response_note}` : ""}`}
+    </span>
   );
 }
 

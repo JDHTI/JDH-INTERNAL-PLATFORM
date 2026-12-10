@@ -17,9 +17,9 @@ import { cn } from "@/shared/lib/utils";
 
 import { useQuotationPermissions, useQuotations } from "../hooks/use-quotations";
 import { KIND_COPY, useQuotationKind } from "../lib/kind";
-import { STATUS_LABELS, formatCount, formatDateTime } from "../lib/format";
+import { LIST_STATUSES, STATUS_LABELS, formatCount, formatDateTime } from "../lib/format";
 import { type QuotationStatus, type QuotationSummary, isListKind } from "../types/quotations.types";
-import { DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
+import { CustomerFollowUp, DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
 import NewListUpdateDialog from "./new-list-update-dialog";
 import NewQuotationDialog from "./new-quotation-dialog";
 import { QuotationLoadError } from "./quotations-gate";
@@ -27,9 +27,12 @@ import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 
 const PAGE_SIZE = 20;
 
-const STATUS_FILTERS: { value: QuotationStatus | ""; label: string }[] = [
+/** A list update never goes to a customer, so its filter keeps to its own four states. */
+const statusFilters = (isList: boolean): { value: QuotationStatus | ""; label: string }[] => [
   { value: "", label: "Todos los estados" },
-  ...(Object.entries(STATUS_LABELS) as [QuotationStatus, string][]).map(([value, label]) => ({ value, label })),
+  ...(Object.entries(STATUS_LABELS) as [QuotationStatus, string][])
+    .filter(([value]) => !isList || LIST_STATUSES.includes(value))
+    .map(([value, label]) => ({ value, label })),
 ];
 
 /**
@@ -112,7 +115,7 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
           </div>
           <Dropdown
             aria-label="Filtrar por estado"
-            options={STATUS_FILTERS}
+            options={statusFilters(isList)}
             value={status}
             onValueChange={(next) => reset(() => setStatus(next as QuotationStatus | ""))}
             className="w-full sm:w-56"
@@ -262,6 +265,9 @@ export function QuotationTable({
                     <DeletionNotice deletedOn={item.deleted_on} inline />
                   </span>
                 )}
+                <span className="mt-0.5 block">
+                  <CustomerFollowUp item={item} />
+                </span>
               </td>
               <td className="px-3 py-2 text-right tabular-nums">{formatCount(item.line_count)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{formatCount(item.changed_count)}</td>
@@ -447,6 +453,7 @@ export function QuotationCards({
                 <span className="font-semibold tabular-nums text-danger">{formatCount(item.below_rule_count)} no cumplen la regla</span>
               )}
               <DeletionNotice deletedOn={item.deleted_on} inline />
+              <CustomerFollowUp item={item} />
             </span>
           </Link>
         </li>

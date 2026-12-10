@@ -19,15 +19,19 @@ import {
   HandCoins,
   Hourglass,
   Loader2,
+  Lock,
   MessageSquareWarning,
   MoreHorizontal,
   PackageOpen,
   PackagePlus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Send,
   Sheet,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Undo2,
   X,
@@ -43,7 +47,6 @@ import { InfoPopover } from "@/shared/components/ui/info-popover";
 import { Input } from "@/shared/components/ui/input";
 import { Menu, MenuItem } from "@/shared/components/ui/menu";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
-import { Switch } from "@/shared/components/ui/switch";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useStoredPreference } from "@/shared/hooks/use-stored-preference";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
@@ -60,20 +63,27 @@ import {
   useLastSalesRetry,
   useQuotation,
   useUpdateCostCenters,
-  useUpdateOffer,
   useQuotationPermissions,
   useRefreshQuotation,
   useRemoveLine,
 } from "../hooks/use-quotations";
 import { useLineNote, useReviewLines, useStockTotals } from "../hooks/use-list-review";
-import { formatCount, formatDateTime, formatDay, isValidated } from "../lib/format";
+import { formatCount, formatDateTime, formatDay, isValidated, sentAgoText } from "../lib/format";
 import { KIND_COPY } from "../lib/kind";
 import { INDICATORS, type Indicator, type Sort, distinctValues, sortLines, supplierOf } from "../lib/line-status";
 import { ACTIVATION_PASSED_TEXT, activationPassed } from "../lib/activation";
 import { LIST_FILTERS, type ListFilter } from "../lib/list-review";
-import { offerTotals } from "../lib/offer";
+import { offerLines, offerTotals } from "../lib/offer";
 import { downloadLinesTemplate, downloadQuotationExcel, downloadQuotationFlatFile } from "../services/quotations.service";
-import { type ImportResult, type Quotation, type QuotationLine, type ReviewStatus, isClosed, isListKind } from "../types/quotations.types";
+import {
+  type ImportResult,
+  type Quotation,
+  type QuotationLine,
+  type ReviewStatus,
+  isEditableStatus,
+  isListKind,
+} from "../types/quotations.types";
+import { useOfferDownloads } from "../hooks/use-offer-downloads";
 import { ListFilters } from "./list-review-controls";
 import MoreFilters from "./more-filters";
 import CustomizeFilters from "./customize-filters";
@@ -93,11 +103,11 @@ import { LinesList, LinesTable, type LineSelection, type ReviewControl } from ".
 import LocalProductDialog from "./local-product-dialog";
 import RemoveSelected from "./remove-selected";
 import { TotalsTable } from "./offer-document";
-import OfferSection from "./offer-section";
 import { DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
 import QuotationIndicators from "./quotation-indicators";
 import { QuotationLoadError, QuotationRulesLink } from "./quotations-gate";
-import { ConfirmDialog, ContinueDialog } from "./confirm-wizard";
+import { ConfirmDialog } from "./confirm-wizard";
+import ContinueDialog, { hasNextStep } from "./continue-process";
 import { ReturnDialog, UploadedDialog, ValidateDialog } from "./review-dialogs";
 import SupportRequestDialog, { canAskSupport } from "./support-request-dialog";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
@@ -310,11 +320,17 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   // one, with its invoice number (decided 2026-11-26).
   const marginHints = canValidate;
   const pendingReview = quotation.status === "pendiente_validacion";
-  // Validated or loaded: nothing changes any more, the API answers 409 to every edit.
-  const closed = isClosed(quotation.status);
-  const editable = canManage && !pendingReview && !closed;
-  // Quantities and the offer still change while BI validates, never once it is validated.
-  const offerEditable = canManage && !closed;
+  // Prices, lines and refresh change only in a draft or a quotation in correction; sent to the
+  // customer, validated, loaded or finished, the API answers 409.
+  const editable = canManage && isEditableStatus(quotation.status);
+  // Quantities and the offer too, and while BI validates one that never went to a customer
+  // (from before the customer states); never once validated or finished.
+  const offerEditable = canManage && (isEditableStatus(quotation.status) || (pendingReview && !quotation.sent_at));
+  // Which version of the customer's offer was downloaded last, from the top bar or «Continuar
+  // proceso»: marking it sent needs a file of the current version.
+  const [downloadedVersion, setDownloadedVersion] = useState<number | null>(null);
+  const offerFiles = useOfferDownloads(quotation, setDownloadedVersion);
+  const offerEmpty = useMemo(() => offerLines(quotation).length === 0, [quotation]);
 
   const editor = useLineEditor(quotation);
   // The DWH's missing last sales: the notice goes away by itself once the API's retry reads them.
@@ -787,11 +803,65 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end">
           {/* The save state leads the actions, left of «Refrescar», instead of between two buttons. */}
           {(editable || (offerEditable && !isList && quotation.quote_quantities)) && <AutosaveIndicator editor={editor} />}
+          {/* Refresh and save are icons: the labels are their tooltips and accessible names. */}
           {editable && (
-            <Button variant="outline" onClick={runRefresh} disabled={busy} className="max-md:h-11">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={runRefresh}
+              disabled={busy}
+              aria-label={refresh.isPending ? "Refrescando" : "Refrescar"}
+              title={
+                isList
+                  ? "Refrescar con la lista, los costos, la última venta y los apoyos de hoy"
+                  : "Refrescar con las ventas, los costos y los apoyos de hoy"
+              }
+              className="max-md:size-11"
+            >
               <RefreshCw className={cn(refresh.isPending && "animate-spin")} aria-hidden="true" />
-              {refresh.isPending ? "Refrescando…" : "Refrescar"}
             </Button>
+          )}
+          {editable && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void saveDraft()}
+              disabled={savingDraft}
+              aria-label="Guardar borrador"
+              title="Guardar borrador"
+              className="max-md:size-11"
+            >
+              {savingDraft ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
+            </Button>
+          )}
+          {/* The customer's files, in every status: what the customer got stays downloadable. */}
+          {!isList && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => void offerFiles.download("pdf")}
+                disabled={offerFiles.pending !== null || offerEmpty}
+                title={offerEmpty ? "La oferta no tiene ítems con precio" : undefined}
+                className="max-md:h-11"
+              >
+                {offerFiles.pending === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                PDF cliente
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void offerFiles.download("excel")}
+                disabled={offerFiles.pending !== null || offerEmpty}
+                title={offerEmpty ? "La oferta no tiene ítems con precio" : undefined}
+                className="max-md:h-11"
+              >
+                {offerFiles.pending === "excel" ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileSpreadsheet aria-hidden="true" />
+                )}
+                Excel cliente
+              </Button>
+            </>
           )}
           {canValidate && (
             <Button
@@ -837,11 +907,6 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
               <Undo2 aria-hidden="true" /> Retirar de validación
             </Button>
           )}
-          {editable && (
-            <Button variant="outline" onClick={() => void saveDraft()} disabled={savingDraft} className="max-md:h-11">
-              {savingDraft ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />} Guardar borrador
-            </Button>
-          )}
           {/* Only a list update (not the main lists): take references out with its template. */}
           {quotation.kind === "lista" && (
             <ListTemplateMenu quotation={quotation} canUpload={canManage && quotation.status === "borrador" && !busy} />
@@ -862,13 +927,14 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
               <Send aria-hidden="true" /> Enviar a validación
             </Button>
           )}
-          {/* Ask for a list update or creation (BI validates); the offer goes out by hand from its PDF or Excel. */}
-          {canManage && !isList && (
+          {/* The one way forward: send it to the customer, record the answer, then a list or the end. */}
+          {canManage && hasNextStep(quotation) && (
             <Button onClick={() => setDialog("continue")} disabled={busy} className="max-md:h-11">
               <ArrowRight aria-hidden="true" /> Continuar proceso
             </Button>
           )}
-          {canManage && (
+          {/* A finished quotation is kept for good: it is never deleted (the API answers 409). */}
+          {canManage && quotation.status !== "finalizada" && (
             <Menu
               align="end"
               trigger={<MoreHorizontal className="size-4" aria-hidden="true" />}
@@ -895,8 +961,6 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       <ReviewBanner quotation={quotation} canManage={canManage} canValidate={canValidate} />
       {/* A draft never sent to validation is deleted 30 days after it was created; the API says when. */}
       <DeletionNotice deletedOn={quotation.deleted_on} />
-      {/* The offer is there from the draft on: preview, adjust and download it before sending it. */}
-      {!isList && <OfferSection quotation={quotation} basePath={basePath} canEdit={offerEditable} />}
       <Warnings quotation={quotation} />
 
       {quotation.lines.length > 0 && perItemReview && (
@@ -996,7 +1060,6 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
             {/* Shows only while references are selected (it renders nothing otherwise). */}
             {editable && <RemoveSelected quotation={quotation} selected={selected} onSelectionChange={setSelected} disabled={busy} />}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-              {!isList && offerEditable && <QuantitiesToggle quotation={quotation} disabled={busy} />}
               {supportCandidates > 0 && (
                 <Button variant="outline" onClick={() => setAskingSupport(true)} disabled={busy} className="max-md:h-11">
                   <HandCoins aria-hidden="true" /> Solicitar margen autorizado
@@ -1085,7 +1148,16 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         </div>
       )}
 
-      {!isList && <ContinueDialog quotation={quotation} open={dialog === "continue"} onOpenChange={(open) => !open && closeDialog()} />}
+      {!isList && (
+        <ContinueDialog
+          quotation={quotation}
+          basePath={basePath}
+          open={dialog === "continue"}
+          onOpenChange={(open) => !open && closeDialog()}
+          downloaded={downloadedVersion === quotation.version}
+          onDownloaded={setDownloadedVersion}
+        />
+      )}
       {isList && !perItemReview && (
         <ConfirmDialog quotation={quotation} open={dialog === "confirm"} onOpenChange={(open) => !open && closeDialog()} />
       )}
@@ -1163,35 +1235,6 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         Los precios nuevos de {title} se pierden; los archivos ya descargados no cambian.
       </ConfirmDeleteDialog>
     </div>
-  );
-}
-
-/**
- * Quote with quantities, beside the actions that add lines: it changes the
- * table (a quantity per line, the consolidation), so it lives with the table,
- * not in the offer. Saved at once (`PATCH /offer`); it never touches prices.
- */
-function QuantitiesToggle({ quotation, disabled }: { quotation: Quotation; disabled: boolean }) {
-  const update = useUpdateOffer(quotation.id);
-  const id = useId();
-  return (
-    <span className="inline-flex min-h-9 items-center gap-2 max-md:min-h-11">
-      <Switch
-        checked={quotation.quote_quantities}
-        disabled={disabled || update.isPending}
-        onCheckedChange={(next) =>
-          update.mutate(
-            { version: quotation.version, settings: { quote_quantities: next } },
-            { onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }) }
-          )
-        }
-        aria-labelledby={`${id}-label`}
-      />
-      <span id={`${id}-label`} className="text-sm font-medium">
-        Cotizar con cantidades
-      </span>
-      {update.isPending && <Loader2 className="size-3.5 animate-spin text-text-secondary" aria-hidden="true" />}
-    </span>
   );
 }
 
@@ -1472,6 +1515,25 @@ function QuotationHistory({ quotation }: { quotation: Quotation }) {
   const events: [string, string][] = [
     ["Armada", formatDateTime(quotation.built_at)],
     ...(quotation.cost_cut_date ? [["Costo al corte", formatDay(quotation.cost_cut_date)] as [string, string]] : []),
+    ...(quotation.sent_at
+      ? [
+          [
+            (quotation.send_count ?? 1) > 1 ? `Enviada al cliente (${quotation.send_count} envíos)` : "Enviada al cliente",
+            `${formatDateTime(quotation.sent_at)}${by(quotation.sent_by ?? null)}`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(quotation.responded_at && quotation.customer_response_label
+      ? [
+          [`Respuesta: ${quotation.customer_response_label.toLowerCase()}`, `${formatDateTime(quotation.responded_at)}${by(quotation.responded_by ?? null)}`] as [
+            string,
+            string,
+          ],
+        ]
+      : []),
+    ...(quotation.finished_at
+      ? [["Finalizada", `${formatDateTime(quotation.finished_at)}${by(quotation.finished_by ?? null)}`] as [string, string]]
+      : []),
     ...(quotation.confirmed_at
       ? [["Lista solicitada", `${formatDateTime(quotation.confirmed_at)}${by(quotation.confirmed_by)}`] as [string, string]]
       : []),
@@ -1518,6 +1580,75 @@ function ReviewBanner({ quotation, canManage, canValidate }: { quotation: Quotat
         <MessageSquareWarning className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
         <p>
           <strong>Devuelta a borrador:</strong> {quotation.review_note}
+        </p>
+      </div>
+    );
+  }
+  const answerNote = quotation.response_note ? ` Nota: ${quotation.response_note}` : "";
+  if (quotation.status === "enviada") {
+    return (
+      <div role="status" className="flex items-start gap-2 rounded-lg bg-info-surface px-4 py-3 text-sm">
+        <Send className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
+        <p>
+          <strong>
+            {quotation.sent_at ? `${sentAgoText(quotation.sent_at, quotation.send_count)} (${formatDateTime(quotation.sent_at)})` : "Enviada al cliente"}.
+          </strong>{" "}
+          Los precios y la oferta quedan como los recibió el cliente.
+          {canManage && " Cuando responda, registra su respuesta en «Continuar proceso»; para cambiar algo antes, corrígela desde ahí."}
+        </p>
+      </div>
+    );
+  }
+  if (quotation.status === "aceptada") {
+    return (
+      <div role="status" className="flex items-start gap-2 rounded-lg bg-success-surface px-4 py-3 text-sm">
+        <ThumbsUp className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+        <p>
+          <strong>Aceptada por el cliente{quotation.responded_at ? ` el ${formatDateTime(quotation.responded_at)}` : ""}.</strong>
+          {answerNote}
+          {quotation.review_note && <span className="mt-1 block">Devuelta por el área BI: {quotation.review_note}</span>}
+          {canManage && (
+            <span className="mt-1 block">En «Continuar proceso» llevas los precios a una lista de SIESA, la corriges o la finalizas.</span>
+          )}
+        </p>
+      </div>
+    );
+  }
+  if (quotation.status === "rechazada") {
+    return (
+      <div role="status" className="flex items-start gap-2 rounded-lg bg-danger-surface px-4 py-3 text-sm">
+        <ThumbsDown className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
+        <p>
+          <strong>Rechazada por el cliente{quotation.responded_at ? ` el ${formatDateTime(quotation.responded_at)}` : ""}.</strong>
+          {answerNote}
+          {canManage && <span className="mt-1 block">En «Continuar proceso» la corriges para enviarla de nuevo, o la finalizas.</span>}
+        </p>
+      </div>
+    );
+  }
+  if (quotation.status === "en_correccion") {
+    return (
+      <div role="status" className="flex items-start gap-2 rounded-lg bg-warning-surface px-4 py-3 text-sm">
+        <RotateCcw className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+        <p>
+          <strong>En corrección.</strong> Edítala y envíala de nuevo desde «Continuar proceso».
+          {quotation.customer_response_label && ` Respuesta anterior del cliente: ${quotation.customer_response_label.toLowerCase()}.`}
+          {answerNote}
+        </p>
+      </div>
+    );
+  }
+  if (quotation.status === "finalizada") {
+    return (
+      <div role="status" className="flex items-start gap-2 rounded-lg bg-canvas-subtle px-4 py-3 text-sm">
+        <Lock className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+        <p>
+          <strong>
+            Finalizada{quotation.finished_at ? ` el ${formatDateTime(quotation.finished_at)}` : ""}
+            {quotation.finished_by ? ` por ${quotation.finished_by}` : ""}.
+          </strong>
+          {quotation.customer_response_label && ` Respuesta del cliente: ${quotation.customer_response_label.toLowerCase()}.`}
+          {answerNote} Queda para consultar y descargar; no se edita ni se borra.
         </p>
       </div>
     );

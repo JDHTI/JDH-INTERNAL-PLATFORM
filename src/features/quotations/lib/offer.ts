@@ -1,3 +1,4 @@
+import { saveBlob } from "@/shared/lib/api-client";
 import { toNumber } from "@/shared/lib/format";
 
 import type { Quotation, QuotationLine } from "../types/quotations.types";
@@ -93,6 +94,15 @@ export function offerTotals(quotation: Quotation): OfferTotals | null {
   const subtotal = vatGroups.reduce((sum, group) => sum + group.base, 0);
   const vat = vatGroups.reduce((sum, group) => sum + group.vat, 0);
   return { itemCount, subtotal, vatGroups, liquorTax, total: subtotal + vat + liquorTax };
+}
+
+/**
+ * Draws the offer's PDF in the browser and saves it. The PDF library loads here, on the first
+ * download, never with the editor.
+ */
+export async function downloadOfferPdf(quotation: Quotation): Promise<void> {
+  const { renderOfferPdf } = await import("../components/offer-pdf");
+  saveBlob(await renderOfferPdf(quotation), `${offerFileName(quotation)}.pdf`);
 }
 
 /** A file name the customer can keep: "Cotizacion Supermercado La Esquina 2026-11-09". */

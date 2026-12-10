@@ -18,6 +18,7 @@ export interface OfferDraft {
   scope: OfferScope;
   includeSeller: boolean;
   includeVariation: boolean;
+  quoteQuantities: boolean;
   conditions: string[];
 }
 
@@ -26,6 +27,7 @@ export const draftFrom = (quotation: Quotation): OfferDraft => ({
   scope: quotation.offer_scope,
   includeSeller: quotation.include_seller,
   includeVariation: quotation.include_variation,
+  quoteQuantities: quotation.quote_quantities,
   conditions: quotation.conditions,
 });
 
@@ -43,6 +45,7 @@ export function draftToSettings(draft: OfferDraft, quotation: Quotation): { sett
   if (draft.scope !== quotation.offer_scope) settings.offer_scope = draft.scope;
   if (draft.includeSeller !== quotation.include_seller) settings.include_seller = draft.includeSeller;
   if (draft.includeVariation !== quotation.include_variation) settings.include_variation = draft.includeVariation;
+  if (draft.quoteQuantities !== quotation.quote_quantities) settings.quote_quantities = draft.quoteQuantities;
   if (conditions.join("\n") !== quotation.conditions.join("\n")) settings.conditions = conditions;
   return { settings };
 }
@@ -153,6 +156,22 @@ export function OfferSettingsStep({
           onCheckedChange={(next) => onChange({ ...draft, includeVariation: next })}
           aria-label="Incluir la variación"
           aria-describedby={`${id}-variation-hint`}
+          className="mt-0.5"
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-4 rounded-md border border-border-control p-3">
+        <div className="min-w-0 space-y-0.5">
+          <span className="block text-sm font-medium">Cotizar con cantidades</span>
+          <span id={`${id}-quantities-hint`} className="block text-[13px] text-text-secondary">
+            La tabla pide una cantidad por referencia, y el PDF y el Excel suman el total con el IVA de cada tarifa.
+          </span>
+        </div>
+        <Switch
+          checked={draft.quoteQuantities}
+          onCheckedChange={(next) => onChange({ ...draft, quoteQuantities: next })}
+          aria-label="Cotizar con cantidades"
+          aria-describedby={`${id}-quantities-hint`}
           className="mt-0.5"
         />
       </div>
