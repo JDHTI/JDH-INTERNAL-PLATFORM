@@ -3,7 +3,6 @@ import Link from "next/link"
 
 import { JdhCard } from "@/intranet/components/cards/jdh-card"
 import { JdhButton } from "@/intranet/components/common/jdh-button"
-import { StatusBadge } from "@/intranet/components/common/status-badge"
 
 import { formatNoticiaDate, zonaLabel } from "../noticias.config"
 import type { Noticia } from "../types"
@@ -26,9 +25,12 @@ import type { Noticia } from "../types"
  * ya documentado en `.claude/ARCHITECTURE.md` (2026-07-29) para ganarle a un
  * selector de variante por especificidad/orden en vez de por cascada simple.
  *
- * Sin rótulo encima del título (2026-12-10, pedido del usuario): el lugar
- * bajo «Todo lo que pasa en JDH» ya dice que es la destacada. El botón dice
- * «comunicado» o «noticia» según el `tipo` de la entrada fijada.
+ * 2026-12-10, pedido del usuario: sin rótulo encima del título (el lugar
+ * bajo «Todo lo que pasa en JDH» ya dice que es la destacada), la foto
+ * limpia, sin chips encima (la sede y «Lectura obligatoria» pasan a la línea
+ * de datos) y más grande: título y resumen un paso arriba, imagen al 45%, y
+ * el alto lo fija `HomeView` para que la primera pantalla termine en ella.
+ * El botón dice «comunicado» o «noticia» según el `tipo` de la entrada.
  *
  * Devuelve `null` si no hay entrada (CMS vacío o caído: `queries.ts`
  * degrada a `null` en vez de tumbar la página): al estar en su propia fila,
@@ -54,28 +56,27 @@ export function NoticiaDestacada({
       <JdhCard.Media
         src={noticia.coverImage}
         alt=""
-        className="hidden sm:block lg:group-data-[media-position=start]/card:w-[38%]"
-      >
-        <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-          <StatusBadge variant="region">{zonaLabel(noticia.zona)}</StatusBadge>
-          {noticia.mandatory ? (
-            <StatusBadge variant="region">Lectura obligatoria</StatusBadge>
-          ) : null}
-        </div>
-      </JdhCard.Media>
-      <JdhCard.Body className="justify-center">
-        <JdhCard.Title as="h2" className="max-w-3xl text-xl sm:text-2xl">
+        className="hidden sm:block lg:group-data-[media-position=start]/card:w-[45%]"
+      />
+      <JdhCard.Body className="justify-center gap-3 lg:px-10">
+        <JdhCard.Title as="h2" className="max-w-3xl text-2xl text-balance sm:text-3xl">
           {noticia.title}
         </JdhCard.Title>
-        <JdhCard.Description className="max-w-3xl">
+        <JdhCard.Description className="max-w-3xl text-base">
           {noticia.excerpt}
         </JdhCard.Description>
         <JdhCard.Meta>
-          {formatNoticiaDate(noticia.publishedAt, "long")} ·{" "}
-          {noticia.readingTimeMin} min de lectura
+          {[
+            zonaLabel(noticia.zona),
+            noticia.mandatory ? "Lectura obligatoria" : null,
+            formatNoticiaDate(noticia.publishedAt, "long"),
+            `${noticia.readingTimeMin} min de lectura`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </JdhCard.Meta>
         <JdhCard.Footer>
-          <JdhButton asChild variant="primary-on-ink" size="sm">
+          <JdhButton asChild variant="primary-on-ink">
             <Link href={`/noticias/${noticia.slug}`}>
               {esComunicado ? "Leer comunicado" : "Leer noticia"}
               <ArrowRight aria-hidden />

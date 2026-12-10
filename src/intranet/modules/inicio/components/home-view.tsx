@@ -106,7 +106,14 @@ export function HomeView({
             plataforma.
           </p>
         </div>
-        <NoticiaDestacada noticia={noticiaDestacada} />
+        {/* Desde `lg:` llena lo que queda de la primera pantalla bajo el
+            hero y el titular: con las mismas cuentas de `HomeHero` (258px de
+            chrome, aires y titular), es `--home-card-h`, o `100svh − 498px`
+            cuando el hero está en su mínimo de 240px. */}
+        <NoticiaDestacada
+          noticia={noticiaDestacada}
+          className="lg:min-h-[min(var(--home-card-h),calc(100svh_-_498px))]"
+        />
       </section>
 
       {/* Contenido semanal (2 de 3 columnas) + columna derecha (1 de 3).
