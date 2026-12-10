@@ -59,7 +59,13 @@ export function NoticiaDestacada({
         className="hidden sm:block lg:group-data-[media-position=start]/card:w-[45%]"
       />
       <JdhCard.Body className="justify-center gap-3 lg:px-10">
-        <JdhCard.Title as="h2" className="max-w-3xl text-2xl text-balance sm:text-3xl">
+        {/* El tamaño va con el mismo selector de variante que usa
+            `CardTitle` (`group-data-[size=lg]/card:text-xl`): un `text-*`
+            plano pierde por especificidad. */}
+        <JdhCard.Title
+          as="h2"
+          className="max-w-3xl font-bold text-balance group-data-[size=lg]/card:text-2xl sm:group-data-[size=lg]/card:text-3xl"
+        >
           {noticia.title}
         </JdhCard.Title>
         <JdhCard.Description className="max-w-3xl text-base">
