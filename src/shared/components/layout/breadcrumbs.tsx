@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 
 import { useAreas } from "@/features/areas/hooks/use-areas";
 import type { Area } from "@/features/areas/types/area.types";
@@ -109,14 +110,10 @@ export default function Breadcrumbs() {
 
         {crumbs.map((crumb) => (
           <li key={crumb.href} className={cn("flex min-w-0 items-center gap-2", !crumb.phone && "max-md:hidden")}>
-            {/* A thin slash, not a chevron: next to the DATTA GO logo the
-                arrow read as part of a second mark. */}
-            <span
-              className={cn("shrink-0 text-base text-sidebar-muted select-none", crumb.leadsOnPhone && "max-md:hidden")}
+            <ChevronRight
+              className={cn("size-4 shrink-0 text-sidebar-muted", crumb.leadsOnPhone && "max-md:hidden")}
               aria-hidden="true"
-            >
-              /
-            </span>
+            />
 
             {crumb.isLast ? (
               <span

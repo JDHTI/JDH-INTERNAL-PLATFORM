@@ -176,7 +176,9 @@ export const SIG_MODULOS: readonly SigModulo[] = [
       {
         kind: "contenido",
         slug: "seguridad-y-salud",
-        label: "Seguridad y salud en el trabajo",
+        // «SST» y no el nombre completo (2026-12-10): ocupaba demasiado en las
+        // pestañas y el menú. La descripción del grupo lo explica.
+        label: "SST",
         cmsValue: "sst_seguridad_salud",
         layout: "lista",
         empty: "Aún no hay documentos de seguridad y salud en el trabajo.",
