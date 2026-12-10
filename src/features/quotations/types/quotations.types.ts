@@ -831,8 +831,10 @@ export interface LocalLineInput {
 export interface Quotation extends QuotationSummary {
   /**
    * Whether this person may edit it, the API's own rule: its owner, whoever validates its kind,
-   * the main lists' managers. False for a coordinator, director or Call Center leader on their
-   * team's: they read it. Not about the status. Missing on older API builds.
+   * the main lists' managers and, since API #185, a coordinator on what their salespeople created
+   * (temporary and empty ones too). False for a director or Call Center leader on their team's:
+   * they read it. Not about the status: the UI decides every action from this, never from
+   * `created_by`. Missing on older API builds.
    */
   can_edit?: boolean;
   channel_code: string | null;
