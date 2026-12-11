@@ -10,18 +10,30 @@ import { cn } from "@/shared/lib/utils";
 /** From this many options on, the panel gets a search box: scanning a long list by eye is slow. */
 const SEARCH_FROM = 8;
 
+const count = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * A dropdown of checkboxes. Nothing ticked means "all": the filter is off, and
  * the trigger says so. The panel is a group of real checkboxes, so Tab, Space
  * and screen readers work as they do anywhere else; Escape and a click outside
  * close it (`useDismissablePanel`).
+ *
+ * With `onExcludedChange` it also works the other way round: «Marcar todos»
+ * ticks every option and from then on unticking one leaves it out («todos
+ * menos estos»), which is the short list to send when only a few go.
  */
 export function MultiSelect({
   label,
   allLabel,
+  allWord = "todas",
   options,
   value,
   onValueChange,
+  excluded = null,
+  onExcludedChange,
+  counts,
   className,
   disabled,
 }: {
@@ -29,27 +41,81 @@ export function MultiSelect({
   label: string;
   /** The trigger's text when nothing is ticked: "Todas las categorías". */
   allLabel: string;
+  /** "todos" or "todas", as the options' noun asks: «Ver todos», «se ven todas». */
+  allWord?: "todos" | "todas";
   options: string[];
   value: string[];
   onValueChange: (value: string[]) => void;
+  /** The options left out, once every one was ticked; `null` when the filter is not in that mode. */
+  excluded?: string[] | null;
+  /** Turns on «Marcar todos» and the exclusion mode; `null` turns it off. */
+  onExcludedChange?: (excluded: string[] | null) => void;
+  /** How many items each option has under the other filters, shown beside it. */
+  counts?: ReadonlyMap<string, number>;
   className?: string;
   disabled?: boolean;
 }) {
   const panelId = React.useId();
   const { containerRef, triggerRef, isOpen, setIsOpen } = useDismissablePanel<HTMLDivElement>();
   const [query, setQuery] = React.useState("");
+  const excluding = onExcludedChange !== undefined && excluded !== null;
   const selected = new Set(value);
+  const left = new Set(excluded ?? []);
   const q = query.trim().toLowerCase();
   const shown = q === "" ? options : options.filter((option) => option.toLowerCase().includes(q));
+  const isChecked = (option: string) => (excluding ? !left.has(option) : selected.has(option));
 
   const toggle = (option: string) => {
+    // Keep the options' order, not the clicking order.
+    if (excluding) {
+      const next = new Set(left);
+      if (!next.delete(option)) next.add(option);
+      onExcludedChange(options.filter((item) => next.has(item)));
+      return;
+    }
     const next = new Set(selected);
     if (!next.delete(option)) next.add(option);
-    // Keep the options' order, not the clicking order.
     onValueChange(options.filter((item) => next.has(item)));
   };
+  const reset = () => {
+    if (excluding) onExcludedChange(null);
+    else onValueChange([]);
+  };
+  const markAll = () => {
+    if (value.length > 0) onValueChange([]);
+    onExcludedChange?.([]);
+  };
 
-  const summary = value.length === 0 ? allLabel : value.length === 1 ? value[0] : `${label}: ${value.length}`;
+  const leftOut = excluded ?? [];
+  const active = excluding ? leftOut.length > 0 : value.length > 0;
+  const summary = excluding
+    ? leftOut.length === 0
+      ? allLabel
+      : // The count, not the name: supplier names are long and the trigger is narrow. The title names them.
+        `${capitalize(allWord)} menos ${leftOut.length}`
+    : value.length === 0
+      ? allLabel
+      : value.length === 1
+        ? value[0]
+        : `${label}: ${value.length}`;
+  const title = excluding
+    ? leftOut.length > 0
+      ? `Sin ${leftOut.join(", ")}`
+      : undefined
+    : value.length > 1
+      ? value.join(", ")
+      : undefined;
+  const status = excluding
+    ? leftOut.length === 0
+      ? allWord === "todos"
+        ? "Todos marcados"
+        : "Todas marcadas"
+      : `${capitalize(allWord)} menos ${leftOut.length}`
+    : value.length === 0
+      ? `Sin filtro: se ven ${allWord}`
+      : `${value.length} de ${options.length}`;
+  const link =
+    "rounded-sm font-medium text-text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11";
 
   return (
     <div ref={containerRef} className={cn("relative", className)}>
@@ -63,14 +129,14 @@ export function MultiSelect({
           setQuery("");
           setIsOpen(!isOpen);
         }}
-        title={value.length > 1 ? value.join(", ") : undefined}
+        title={title}
         className={cn(
           "flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-2.5 text-left text-sm",
           "transition-colors duration-150 hover:bg-canvas-subtle max-md:h-11",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           "disabled:pointer-events-none disabled:opacity-50",
           // A filter that is on reads as on: the primary border, like a pressed chip.
-          value.length > 0 ? "border-primary font-medium" : "border-border-control"
+          active ? "border-primary font-medium" : "border-border-control"
         )}
       >
         <span className="min-w-0 truncate">
@@ -102,34 +168,46 @@ export function MultiSelect({
             </div>
           )}
           <div className="flex items-center justify-between gap-2 px-2 py-1 text-[13px] text-text-secondary">
-            <span className="tabular-nums" aria-live="polite">
-              {value.length === 0 ? "Sin filtro: se ven todas" : `${value.length} de ${options.length}`}
+            <span className="tabular-nums" aria-live="polite">{status}</span>
+            <span className="flex items-center gap-3">
+              {/* «Marcar todos» means every option, so it hides while a search narrows the list. */}
+              {onExcludedChange && !excluding && q === "" && (
+                <button type="button" onClick={markAll} className={link}>
+                  Marcar {allWord}
+                </button>
+              )}
+              {/* With every option ticked and none left out the filter is already off: nothing to undo. */}
+              {active && (
+                <button type="button" onClick={reset} className={link}>
+                  Ver {allWord}
+                </button>
+              )}
             </span>
-            {value.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onValueChange([])}
-                className="rounded-sm font-medium text-text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
-              >
-                Ver todas
-              </button>
-            )}
           </div>
           <ul className="max-h-64 overflow-y-auto">
-            {shown.map((option) => (
-              <li key={option}>
-                <label className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 text-sm hover:bg-canvas-subtle max-md:min-h-11">
-                  <input
-                    type="checkbox"
-                    checked={selected.has(option)}
-                    onChange={() => toggle(option)}
-                    className="size-4 shrink-0 accent-[var(--primary)]"
-                  />
-                  <span className="min-w-0 flex-1 truncate" title={option}>{option}</span>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 && <li className="px-2 py-2 text-sm text-text-secondary">Ninguna coincide con «{query.trim()}».</li>}
+            {shown.map((option) => {
+              const n = counts?.get(option);
+              return (
+                <li key={option}>
+                  <label className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 text-sm hover:bg-canvas-subtle max-md:min-h-11">
+                    <input
+                      type="checkbox"
+                      checked={isChecked(option)}
+                      onChange={() => toggle(option)}
+                      className="size-4 shrink-0 accent-[var(--primary)]"
+                    />
+                    <span className="min-w-0 flex-1 truncate" title={option}>{option}</span>
+                    {n !== undefined && (
+                      <span className="shrink-0 text-xs tabular-nums text-text-secondary">
+                        {count.format(n)}
+                        <span className="sr-only"> {n === 1 ? "elemento" : "elementos"}</span>
+                      </span>
+                    )}
+                  </label>
+                </li>
+              );
+            })}
+            {shown.length === 0 && <li className="px-2 py-2 text-sm text-text-secondary">{allWord === "todos" ? "Ninguno coincide" : "Ninguna coincide"} con «{query.trim()}».</li>}
           </ul>
         </div>
       )}

@@ -7,6 +7,7 @@ import { ApiError } from "@/shared/lib/api-client";
 
 import {
   applyBoardPrices,
+  getBoardFacets,
   getBoardOverview,
   getBoardRows,
   reviewBoardRows,
@@ -41,8 +42,11 @@ export function useBoardOverview() {
   const now = syncing(query.data?.sync?.status);
   if (now !== wasSyncing) {
     setWasSyncing(now);
-    // The sync just finished: the rows changed under the table.
-    if (!now) void client.invalidateQueries({ queryKey: [...boardKeys.all, "rows"] });
+    // The sync just finished: the rows, and with them the filters' options, changed under the table.
+    if (!now) {
+      void client.invalidateQueries({ queryKey: [...boardKeys.all, "rows"] });
+      void client.invalidateQueries({ queryKey: [...boardKeys.all, "facets"] });
+    }
   }
   return query;
 }
@@ -59,6 +63,20 @@ export function useBoardRows(filters: BoardFilters, page: number, size: number, 
   return useQuery({
     queryKey: boardKeys.rows(filters, page, size),
     queryFn: () => getBoardRows(filters, page, size),
+    placeholderData: keepPreviousData,
+    retry: retryTransient,
+    enabled,
+  });
+}
+
+/**
+ * The supplier and category options under the filter. The order of the table does not change
+ * them, so it stays out of the key. While a new filter is read, the last options stay on.
+ */
+export function useBoardFacets(filters: BoardFilters, enabled = true) {
+  return useQuery({
+    queryKey: [...boardKeys.all, "facets", { ...filters, sort: null, desc: null }] as const,
+    queryFn: () => getBoardFacets(filters),
     placeholderData: keepPreviousData,
     retry: retryTransient,
     enabled,

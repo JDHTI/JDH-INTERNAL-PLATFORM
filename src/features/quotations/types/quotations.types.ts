@@ -300,7 +300,14 @@ export interface BoardFilters {
   lists: string[];
   q: string;
   suppliers: string[];
+  /**
+   * «Todos menos estos»: `null` when the supplier filter is not in that mode; `[]` when every
+   * supplier is ticked on purpose. Never sent together with `suppliers`.
+   */
+  excludeSuppliers: string[] | null;
   categories: string[];
+  /** As `excludeSuppliers`, for categories. */
+  excludeCategories: string[] | null;
   /**
    * Warehouse codes (API #140): only the lists that have one of them; with `inStock`, only rows
    * with stock in them, and the stock figures become their sum.
@@ -323,6 +330,22 @@ export interface BoardFilters {
   inStock: boolean;
   sort: BoardSort;
   desc: boolean;
+}
+
+/** A filter option with how many board rows it has under the other filters. */
+export interface BoardFacet {
+  value: string;
+  count: number;
+}
+
+/**
+ * The supplier and category options under the active filters (GET /main/facets): each one is
+ * read with every filter but its own, so the suppliers left are the ones the chosen categories
+ * have, and the other way round.
+ */
+export interface BoardFacets {
+  suppliers: BoardFacet[];
+  categories: BoardFacet[];
 }
 
 export interface BoardPage {
