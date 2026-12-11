@@ -15,7 +15,7 @@ ENV_FILE=${PLATFORM_UI_ENV:-$HOME/apps/platform/ui.env}
 if [[ -f $ENV_FILE ]]; then
   set -a; . "$ENV_FILE"; set +a
 fi
-export PUBLIC_HOST=${PUBLIC_HOST:-intranet.jdh.com.co}
+export PUBLIC_HOST=${PUBLIC_HOST:-pipol.jdh.com.co}
 export EDGE_NETWORK=${EDGE_NETWORK:-intranet-jdh_default}
 # TLS for *.jdh.com.co ends at the infrastructure proxy, which forwards plain
 # HTTP to this server's Caddy: the check takes that same hop.

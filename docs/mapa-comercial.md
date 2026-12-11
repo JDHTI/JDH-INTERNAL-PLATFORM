@@ -112,7 +112,7 @@ Lee los woff2 de `public/fonts/` y escribe los cuatro pesos que usa el estilo. P
 - `src/proxy.ts` excluye `.pmtiles` y `.pbf` de su matcher: son estáticos y no necesitan sesión.
 
 Comprobación tras desplegar, por el dominio público para pasar también por el proxy de
-infraestructura: `curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-1023' https://intranet.jdh.com.co/mapas/colombia.pmtiles`
+infraestructura: `curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-1023' https://pipol.jdh.com.co/mapas/colombia.pmtiles`
 responde `206`. Un `200` significa que algún proxy ignora el rango y el mapa bajaría el
 archivo completo.
 
