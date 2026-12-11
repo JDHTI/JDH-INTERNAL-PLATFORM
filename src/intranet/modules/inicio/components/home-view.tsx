@@ -10,6 +10,7 @@ import type {
 } from "../types"
 import { hoy as hoyEnColombia } from "../inicio.config"
 import { ContenidoSemanal } from "./contenido-semanal"
+import { HomeGreeting } from "./home-greeting"
 import { HomeHero } from "./home-hero"
 import { QuinqueniosCarousel } from "./quinquenios-carousel"
 
@@ -41,8 +42,8 @@ interface HomeViewProps {
  * `.claude/ARCHITECTURE.md` 2026-07-30).
  *
  * Orden de la página, de arriba a abajo:
- * 1. Hero full-bleed con el saludo y la frase motivacional flotando sobre la
- *    foto (ver `HomeHero`).
+ * 1. Hero full-bleed con el saludo y la frase motivacional sobre dos banners
+ *    que se turnan (ver `HomeHero`).
  * 2. Rótulo «Todo lo que pasa en JDH» y, debajo, la noticia destacada (la
  *    "Fijada" en el CMS), a ancho completo.
  * 3. Contenido semanal (2/3) + columna derecha (1/3): cumpleaños de la
@@ -84,11 +85,13 @@ export function HomeView({
           `HomeHero` cuenta con ese espacio (ver los 258px que resta allí):
           si cambia, hay que cambiar ese número. */}
       <div className="-mt-8">
-        <HomeHero
-          nombreUsuario={nombreUsuario}
-          nowIso={nowIso}
-          frase={fraseMotivacional}
-        />
+        <HomeHero>
+          <HomeGreeting
+            nombreUsuario={nombreUsuario}
+            nowIso={nowIso}
+            frase={fraseMotivacional}
+          />
+        </HomeHero>
       </div>
 
       {/* El titular de la intranet abre el contenido editorial: título de

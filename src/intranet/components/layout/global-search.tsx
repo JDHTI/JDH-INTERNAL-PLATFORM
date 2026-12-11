@@ -12,8 +12,6 @@ import type { ModuleDefinition } from "@/intranet/lib/modules"
 import { cn } from "@/intranet/lib/utils"
 import { foldText } from "@/shared/lib/utils"
 
-import { inkPanel, inkPanelRow, inkPanelRowActive } from "./ink-panel"
-
 interface Seccion {
   href: `/${string}`
   label: string
@@ -28,7 +26,9 @@ interface Seccion {
  * persona no lo ve, tampoco la ve a ella.
  */
 function seccionesPara(visibles: ModuleDefinition[]): Seccion[] {
-  const secciones: Seccion[] = [{ href: "/", label: "Inicio" }]
+  const secciones: Seccion[] = [
+    { href: "/", label: "Inicio", description: "La portada de PIPOL." },
+  ]
   for (const mod of visibles) {
     const label = nombreDe(mod)
     secciones.push({ href: mod.href, label, description: mod.description })
@@ -68,6 +68,9 @@ function buscar(secciones: Seccion[], query: string): Seccion[] {
 const LISTBOX_ID = "global-search-results"
 const optionId = (index: number) => `global-search-option-${index}`
 
+/** Tres filas de tres: lo que cabe sin desplazar. El resto se acota escribiendo. */
+const MAX_RESULTADOS = 9
+
 /**
  * Búsqueda del header negro. Por ahora encuentra las secciones de la vista
  * general (los módulos que la persona puede ver, sus subpáginas, Inicio), no
@@ -80,8 +83,15 @@ const optionId = (index: number) => `global-search-option-${index}`
  * la compañía son Windows.
  *
  * El panel solo aparece cuando hay texto: enfocar el campo (o Ctrl K) no
- * despliega nada. Es ink como el header (`ink-panel.ts`), así que se lee como
- * parte de la barra y no como un popover blanco encima de ella.
+ * despliega nada. Cuelga del borde inferior del header a todo el ancho, igual
+ * que los paneles del menú (`NavPanel`): a la izquierda lo buscado y cuántas
+ * secciones hay, a la derecha cada resultado bajo una línea superior, el
+ * nombre en negrita y debajo dónde está o qué es. La opción activa lleva la
+ * línea en blanco, como la página actual en el menú. Antes era una lista
+ * flotante bajo el campo, y se leía pegada encima de la página.
+ *
+ * El root no es `relative` a propósito: el panel se posiciona contra el
+ * header (`relative` en `AppHeader`) para tomar todo su ancho.
  */
 export function GlobalSearch({ className }: { className?: string }) {
   const router = useRouter()
@@ -98,10 +108,11 @@ export function GlobalSearch({ className }: { className?: string }) {
     [permissions]
   )
   const hayTexto = query.trim() !== ""
-  const resultados = React.useMemo(
+  const encontrados = React.useMemo(
     () => (hayTexto ? buscar(secciones, query) : []),
     [secciones, query, hayTexto]
   )
+  const resultados = encontrados.slice(0, MAX_RESULTADOS)
   const visible = open && hayTexto
 
   React.useEffect(() => {
@@ -156,11 +167,13 @@ export function GlobalSearch({ className }: { className?: string }) {
 
   const expanded = visible && resultados.length > 0
   const activa = Math.min(active, Math.max(resultados.length - 1, 0))
+  const cuantas =
+    encontrados.length === 1 ? "1 sección" : `${encontrados.length} secciones`
 
   return (
     <div
       ref={rootRef}
-      className={cn("relative w-full max-w-[440px]", className)}
+      className={cn("w-full max-w-[520px]", className)}
       onBlur={(event) => {
         if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
           setOpen(false)
@@ -193,61 +206,69 @@ export function GlobalSearch({ className }: { className?: string }) {
       />
 
       {visible ? (
-        <div
-          className={cn(
-            "absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-lg",
-            inkPanel
-          )}
-        >
-          {resultados.length > 0 ? (
-            <ul
-              id={LISTBOX_ID}
-              role="listbox"
-              aria-label="Secciones"
-              className="max-h-[min(420px,70vh)] overflow-y-auto overscroll-contain p-1"
-            >
-              {resultados.map((seccion, index) => (
-                <li
-                  key={seccion.href}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={index === activa}
-                  // mousedown, no click: el blur del campo cerraría el panel
-                  // antes de que llegue el click.
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                    abrir(seccion)
-                  }}
-                  onMouseMove={() => setActive(index)}
-                  className={cn(
-                    "flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-sm",
-                    index === activa ? inkPanelRowActive : inkPanelRow
-                  )}
-                >
-                  <span className="min-w-0 truncate font-medium">{seccion.label}</span>
-                  {seccion.parent ? (
-                    <span className="shrink-0 text-xs text-[var(--color-on-ink-muted)]">
-                      {seccion.parent}
+        <div className="absolute inset-x-0 top-full z-[var(--z-dropdown)] max-h-[80vh] overflow-y-auto overscroll-contain border-b border-[var(--color-ink-border)] bg-[var(--color-ink)] text-[var(--color-on-ink)] [color-scheme:dark]">
+          <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[var(--color-on-ink-muted)]">
+                Buscar en PIPOL
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight break-words">
+                «{query.trim()}»
+              </p>
+              <p className="mt-3 max-w-[40ch] text-sm text-[var(--color-on-ink-muted)]">
+                {encontrados.length === 0
+                  ? "Por ahora la búsqueda encuentra secciones, no noticias ni documentos."
+                  : encontrados.length > resultados.length
+                    ? `${cuantas}; aquí van las ${resultados.length} primeras. Escribe más para acotar.`
+                    : `${cuantas}. Flechas para moverse, Enter para abrir.`}
+              </p>
+            </div>
+
+            {resultados.length > 0 ? (
+              <ul
+                id={LISTBOX_ID}
+                role="listbox"
+                aria-label="Secciones"
+                className="grid content-start gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3"
+              >
+                {resultados.map((seccion, index) => (
+                  <li
+                    key={seccion.href}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === activa}
+                    // mousedown, no click: el blur del campo cerraría el panel
+                    // antes de que llegue el click.
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      abrir(seccion)
+                    }}
+                    onMouseMove={() => setActive(index)}
+                    className={cn(
+                      "flex cursor-pointer flex-col gap-1 border-t pt-3 pb-3 transition-colors",
+                      index === activa
+                        ? "border-[var(--color-on-ink)]"
+                        : "border-[var(--color-ink-border)]"
+                    )}
+                  >
+                    <span className="truncate text-base font-bold">{seccion.label}</span>
+                    <span className="line-clamp-2 text-sm text-[var(--color-on-ink-muted)]">
+                      {seccion.parent ? `En ${seccion.parent}` : seccion.description}
                     </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-3 text-sm text-[var(--color-on-ink-muted)]">
-              Ninguna sección se llama «{query.trim()}». Por ahora la búsqueda
-              encuentra secciones, no noticias ni documentos.
-            </p>
-          )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="border-t border-[var(--color-ink-border)] pt-3 text-base">
+                Ninguna sección se llama «{query.trim()}».
+              </p>
+            )}
+          </div>
         </div>
       ) : null}
 
       <p role="status" className="sr-only">
-        {visible
-          ? resultados.length === 1
-            ? "1 sección"
-            : `${resultados.length} secciones`
-          : ""}
+        {visible ? cuantas : ""}
       </p>
     </div>
   )

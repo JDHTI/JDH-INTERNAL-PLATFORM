@@ -43,10 +43,6 @@ export function AppHeader() {
           <MegaMenu />
           <ThemeSwitcher variant="on-ink" />
           {notificacionesModule.enabled === false ? null : <NotificationsPopover />}
-          <span
-            aria-hidden
-            className="mx-1 hidden h-7 w-px bg-[var(--color-ink-border)] sm:block"
-          />
           <UserMenu />
         </div>
       </div>

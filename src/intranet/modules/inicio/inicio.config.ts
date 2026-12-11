@@ -6,6 +6,26 @@
  */
 export const TIME_ZONE = "America/Bogota"
 
+/**
+ * Banners del hero de la home (2026-12-11), en el orden en que rotan. Los dos
+ * son 1920×510 con la persona a la derecha y el texto encima en blanco.
+ * `fondo` es el token con el color del borde izquierdo de la imagen, el que
+ * llena el ancho que sobra a su izquierda.
+ *
+ * `velo`: el hero 2 se aclara hacia el centro (la ventana), y en pantallas
+ * altas la foto crece hasta quedar bajo el texto: en 1680×1050 el saludo
+ * blanco bajaba a 2.3:1. Lleva un velo ink detrás de la columna del texto
+ * (ver `HomeHero`). Se pidió texto negro para este banner, pero sobre su
+ * borde oscuro daba 1:1; se acordó blanco (2026-12-11).
+ */
+export const HOME_HERO_BANNERS = [
+  { src: "/photos/hero-1.png", fondo: "var(--color-home-hero-1-fill)", velo: false },
+  { src: "/photos/hero-2.png", fondo: "var(--color-home-hero-2-fill)", velo: true },
+] as const
+
+/** Cada cuánto cambia el banner del hero. */
+export const HOME_HERO_INTERVALO_MS = 8000
+
 /** Cuántas noticias corporativas trae el carrusel de la home. */
 export const NOTICIAS_LIMIT = 6
 

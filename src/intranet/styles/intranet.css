@@ -102,11 +102,12 @@
   --color-on-ink-muted: var(--overlay-on-dark-64);
   --color-ink-border: var(--overlay-on-dark-12);
 
-  /* Fondo del hero de la home a la izquierda del banner: el color del borde
-     izquierdo de public/photos/hero-home.jpg (promedio muestreado), así el
-     banner sin recorte continúa sin costura. Fijo en los dos temas, como la
-     foto. Ink encima: 8.9:1. Si cambia el banner, se vuelve a muestrear. */
-  --color-home-hero-fill: #b6bebf;
+  /* Fondo del hero de la home a la izquierda de cada banner: el color del
+     borde izquierdo de public/photos/hero-1.png y hero-2.png (muestreado), así
+     el banner sin recorte continúa sin costura. Fijos en los dos temas, como
+     las fotos. Si cambia un banner, se vuelve a muestrear. */
+  --color-home-hero-1-fill: #010101;
+  --color-home-hero-2-fill: #121211;
 
   /* Dorado de los quinquenios: el de la pieza gráfica mensual, solo como
      texto sobre ink (el bloque de quinquenios de la home). Sobre ink

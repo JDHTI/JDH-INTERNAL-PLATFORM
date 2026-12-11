@@ -4,7 +4,7 @@ import type { Route } from "next"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, LayoutGrid, LogOut, User } from "lucide-react"
+import { ChevronDown, IdCard, LayoutGrid, LogOut, User } from "lucide-react"
 
 import { WORKSPACE_PATH } from "@/shared/config/general.config"
 import { logoutSession } from "@/shared/lib/api-client"
@@ -14,34 +14,45 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/intranet/components/ui/dropdown-menu"
 import { useCurrentUser } from "@/intranet/hooks/use-current-user"
 import { useMiCumpleanos } from "@/intranet/hooks/use-mi-cumpleanos"
+import { cn } from "@/intranet/lib/utils"
 import { empleadoHref } from "@/intranet/modules/directorio"
 
+import { inkPanel } from "./ink-panel"
+
 /**
- * Header profile menu: avatar (enlace directo al perfil PÚBLICO de
- * directorio) + name/jobTitle/chevron (trigger del dropdown), on ink. Son dos
- * elementos interactivos separados a propósito: un `<a>` no puede anidarse
- * dentro del `<button>` del `DropdownMenuTrigger`, y "clic en la foto navega,
- * clic en el resto abre el menú" es el patrón que ya usan Slack/GitHub para
- * el mismo caso.
+ * Header trigger sits in the middle of the 68px bar (44px tall), so 12px
+ * below it is the bar's bottom edge and 1px more clears its border.
+ */
+const BORDE_DEL_HEADER = 13
+
+const itemClass =
+  "gap-3 rounded-md px-2 py-2 text-sm text-[var(--color-on-ink-muted)] focus:bg-[var(--overlay-on-dark-08)] focus:text-[var(--color-on-ink)] not-data-[variant=destructive]:focus:**:text-[var(--color-on-ink)]"
+
+/**
+ * Menú de la persona en el header. Un solo control, con la misma forma que
+ * los otros del header (44px, hover en blanco al 8%, abierto al 12%): la
+ * foto y el nombre, y el chevron. El cargo ya no va en la barra; va en el
+ * panel, con el correo.
  *
- * El ítem "Mi perfil" del dropdown, en cambio, va a `/perfil` — la zona
- * PRIVADA de configuración (`src/modules/perfil`), distinta del perfil
- * público al que enlaza el avatar. El tema vive solo en el `ThemeSwitcher`
- * del header (`AppHeader`), no aquí. Sin props: lee la sesión directamente
- * (`useCurrentUser`), preservando el diseño "sin props cruzan la frontera
- * RSC" de `AppHeader`.
+ * El panel cuelga del borde inferior del header, en ink y sin esquinas
+ * superiores, como los paneles del menú y los resultados del buscador: se lee
+ * como parte de la barra y no como una tarjeta blanca encima de la página.
+ * Sin animación de entrada (MOTION 1). Es un `DropdownMenu` de Radix, así que
+ * flechas, Enter y Escape funcionan como en cualquier menú.
  *
- * Avatar en 32px (`sm`), no 36: más discreto en la barra de 68px y con aire
- * para el marco de globos el día del cumpleaños (`useMiCumpleanos`).
+ * Antes la foto era un enlace aparte al perfil público; ahora ese destino es
+ * el primer ítem («Ver mi ficha en el directorio») y la foto abre el menú
+ * junto con el nombre: dos destinos pegados en la barra se confundían.
+ * «Mi perfil» sigue yendo a `/perfil`, la configuración privada. El tema vive
+ * solo en el `ThemeSwitcher` del header.
  *
- * "Mi espacio de trabajo" abre la guía `/workspace`; las áreas se eligen en el
- * selector de la barra lateral.
+ * Avatar de 32px en la barra, con aire para el marco de globos el día del
+ * cumpleaños (`useMiCumpleanos`).
  */
 export function UserMenu() {
   const { user, isPending } = useCurrentUser()
@@ -62,90 +73,101 @@ export function UserMenu() {
     ? (empleadoHref(user.employeeId) as Route)
     : null
 
-  const avatar = (
-    <InitialsAvatar
-      name={user.name}
-      src={user.photoUrl ?? undefined}
-      size="sm"
-      tone="ink"
-      birthday={cumpleanosHoy}
-      surface="ink"
-    />
-  )
-
   return (
-    <div className="flex items-center gap-1">
-      {profileHref ? (
-        <Link
-          href={profileHref}
-          aria-label="Ver mi perfil"
-          title="Ver mi perfil"
-          className="rounded-full transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)]"
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Menú de ${user.name}`}
+          className="flex h-11 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-left transition-colors outline-none hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)] data-[state=open]:bg-[var(--overlay-on-dark-12)]"
         >
-          {avatar}
-        </Link>
-      ) : (
-        avatar
-      )}
+          <InitialsAvatar
+            name={user.name}
+            src={user.photoUrl ?? undefined}
+            size="sm"
+            tone="ink"
+            birthday={cumpleanosHoy}
+            surface="ink"
+          />
+          <span className="hidden max-w-[16ch] truncate text-sm font-medium text-[var(--color-on-ink)] sm:block">
+            {user.name}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className="size-4 text-[var(--color-on-ink-muted)] transition-transform in-data-[state=open]:rotate-180"
+          />
+        </button>
+      </DropdownMenuTrigger>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex h-11 items-center gap-2 rounded-lg px-1.5 text-left transition-colors outline-none hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)]"
-          >
-            <span className="hidden min-w-0 flex-col leading-tight sm:flex">
-              <span className="truncate text-sm font-medium text-[var(--color-on-ink)]">
-                {user.name}
-              </span>
-              {user.jobTitle ? (
-                <span className="truncate text-xs text-[var(--color-on-ink-muted)]">
-                  {user.jobTitle}
-                </span>
-              ) : null}
-            </span>
-            <ChevronDown className="size-4 text-[var(--color-on-ink-muted)]" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[250px]">
-          <DropdownMenuLabel>
-            <span className="block text-sm font-medium text-foreground">
-              {user.name}
-            </span>
-            <span className="block text-xs font-normal text-muted-foreground">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={BORDE_DEL_HEADER}
+        className={cn(
+          "w-[300px] rounded-t-none rounded-b-lg border-t-0 p-2 data-open:animate-none data-closed:animate-none",
+          inkPanel
+        )}
+      >
+        <div className="flex items-center gap-3 px-2 pt-2 pb-3">
+          <InitialsAvatar
+            name={user.name}
+            src={user.photoUrl ?? undefined}
+            size="lg"
+            tone="ink"
+            surface="ink"
+          />
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold">{user.name}</p>
+            {user.jobTitle ? (
+              <p className="truncate text-sm text-[var(--color-on-ink-muted)]">
+                {user.jobTitle}
+              </p>
+            ) : null}
+            <p className="truncate text-sm text-[var(--color-on-ink-muted)]">
               {user.email}
-            </span>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/perfil">
-              <User />
-              Mi perfil
+            </p>
+          </div>
+        </div>
+
+        <DropdownMenuSeparator className="mx-0 bg-[var(--color-ink-border)]" />
+
+        {profileHref ? (
+          <DropdownMenuItem asChild className={itemClass}>
+            <Link href={profileHref}>
+              <IdCard />
+              Ver mi ficha en el directorio
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href={WORKSPACE_PATH}>
-              <LayoutGrid />
-              Mi espacio de trabajo
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => {
-              void logoutSession()
-                .catch(() => undefined)
-                .finally(() => {
-                  queryClient.clear()
-                  router.replace("/login")
-                })
-            }}
-          >
-            <LogOut />
-            Cerrar sesión
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+        ) : null}
+        <DropdownMenuItem asChild className={itemClass}>
+          <Link href="/perfil">
+            <User />
+            Mi perfil
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={itemClass}>
+          <Link href={WORKSPACE_PATH}>
+            <LayoutGrid />
+            Mi espacio de trabajo
+          </Link>
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator className="mx-0 bg-[var(--color-ink-border)]" />
+
+        <DropdownMenuItem
+          className={itemClass}
+          onSelect={() => {
+            void logoutSession()
+              .catch(() => undefined)
+              .finally(() => {
+                queryClient.clear()
+                router.replace("/login")
+              })
+          }}
+        >
+          <LogOut />
+          Cerrar sesión
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

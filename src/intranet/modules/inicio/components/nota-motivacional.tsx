@@ -5,8 +5,7 @@ import type { FraseMotivacional } from "../types"
  * saludo del hero (`HomeGreeting`), como su continuación.
  *
  * Solo texto entre comillas tipográficas, sin ícono ni tarjeta. Un escalón
- * por debajo del saludo: 18–20px, peso medio, el color del hero al 85% (ink
- * sobre la pared clara del banner, blanco sobre ink en mobile).
+ * por debajo del saludo: 18–20px, peso medio, el blanco del hero al 85%.
  *
  * Se omite por completo si no hay frase (CMS sin sembrar o caído), igual que
  * el resto de bloques de la home: el saludo queda solo.
