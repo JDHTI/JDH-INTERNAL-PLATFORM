@@ -35,7 +35,7 @@ import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import SupportDetail from "@/features/supports/components/support-detail";
 
-import { useBoardApply, useBoardNote, useBoardOverview, useBoardPrices, useBoardReview, useBoardRows, useSyncBoard } from "../hooks/use-board";
+import { useBoardApply, useBoardFacets, useBoardNote, useBoardOverview, useBoardPrices, useBoardReview, useBoardRows, useSyncBoard } from "../hooks/use-board";
 import { useQuotationPermissions } from "../hooks/use-quotations";
 import { formatCount, formatDateTime, formatDay, formatMargin, formatMoney, formatShortDay, formatVariation } from "../lib/format";
 import { lastPriceStanding } from "../lib/line-status";
@@ -44,6 +44,7 @@ import { getBoardKeys } from "../services/board.service";
 import type {
   BoardActionResult,
   BoardChip,
+  BoardFacet,
   BoardFilters,
   BoardKey,
   BoardList,
@@ -88,6 +89,18 @@ const ALL_TRENDS = "todas";
 /** " (1.234)" after an option's label, once the API sent its count. */
 const counted = (count: number | undefined) => (count === undefined ? "" : ` (${formatCount(count)})`);
 
+/**
+ * A filter's options under the other filters (GET /main/facets), with their row counts. What is
+ * already ticked or left out stays listed even at 0, so it can be unticked. Without the facets
+ * (an API that does not have them yet, or still reading) the overview's full list.
+ */
+function facetOptions(facet: BoardFacet[] | undefined, fallback: string[], keep: string[]) {
+  if (!facet) return { options: fallback, counts: undefined };
+  const counts = new Map(facet.map((item) => [item.value, item.count]));
+  for (const value of keep) if (!counts.has(value)) counts.set(value, 0);
+  return { options: [...counts.keys()].sort((a, b) => a.localeCompare(b, "es")), counts };
+}
+
 const keyOf = (key: BoardKey) => `${key.quotation_id}|${key.sku}`;
 const quantity = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 
@@ -119,7 +132,9 @@ export default function MainListsBoard() {
     lists: params.getAll("lista"),
     q: "",
     suppliers: [],
+    excludeSuppliers: null,
     categories: [],
+    excludeCategories: null,
     warehouses: params.getAll("bodega"),
     chip: null,
     trend: null,
@@ -139,6 +154,7 @@ export default function MainListsBoard() {
   const lists = overview.data?.lists ?? [];
   const built = lists.some((item) => item.quotation_id !== null);
   const rows = useBoardRows(effective, page, PAGE_SIZE, built);
+  const facets = useBoardFacets(effective, built);
   const note = useBoardNote();
   const review = useBoardReview();
   // A row's review changes on its own chip, in the table or in its detail; never in bulk.
@@ -172,7 +188,9 @@ export default function MainListsBoard() {
     filters.lists.length > 0 ||
     q !== "" ||
     filters.suppliers.length > 0 ||
+    (filters.excludeSuppliers?.length ?? 0) > 0 ||
     filters.categories.length > 0 ||
+    (filters.excludeCategories?.length ?? 0) > 0 ||
     filters.warehouses.length > 0 ||
     filters.chip !== null ||
     filters.trend !== null ||
@@ -184,7 +202,9 @@ export default function MainListsBoard() {
     change({
       lists: [],
       suppliers: [],
+      excludeSuppliers: null,
       categories: [],
+      excludeCategories: null,
       warehouses: [],
       chip: null,
       trend: null,
@@ -203,6 +223,17 @@ export default function MainListsBoard() {
   const listOptions = lists.map(listLabel);
   const byLabel = new Map(lists.map((item) => [listLabel(item), item.code]));
   const warehouseOptions = overview.data?.warehouses ?? [];
+  // «Todos menos estos» only once the API answered the facets: an API without them would ignore
+  // the exclusion and show every supplier while the filter says otherwise.
+  const excludable = facets.data !== undefined;
+  const supplierFilter = facetOptions(facets.data?.suppliers, overview.data?.suppliers ?? [], [
+    ...filters.suppliers,
+    ...(filters.excludeSuppliers ?? []),
+  ]);
+  const categoryFilter = facetOptions(facets.data?.categories, overview.data?.categories ?? [], [
+    ...filters.categories,
+    ...(filters.excludeCategories ?? []),
+  ]);
   const page_ = rows.data;
   const pageRows = page_?.items ?? [];
   const pageKeys = pageRows.map((row) => ({ quotation_id: row.quotation_id, sku: row.sku }));
@@ -256,9 +287,13 @@ export default function MainListsBoard() {
               <MultiSelect
                 label="Proveedores"
                 allLabel="Todos los proveedores"
-                options={overview.data?.suppliers ?? []}
+                allWord="todos"
+                options={supplierFilter.options}
+                counts={supplierFilter.counts}
                 value={filters.suppliers}
-                onValueChange={(next) => change({ suppliers: next })}
+                onValueChange={(next) => change({ suppliers: next, excludeSuppliers: null })}
+                excluded={filters.excludeSuppliers}
+                onExcludedChange={excludable ? (next) => change({ excludeSuppliers: next, suppliers: [] }) : undefined}
                 className="min-w-0 @3xl:flex-1"
               />
             )}
@@ -266,9 +301,12 @@ export default function MainListsBoard() {
               <MultiSelect
                 label="Categorías"
                 allLabel="Todas las categorías"
-                options={overview.data?.categories ?? []}
+                options={categoryFilter.options}
+                counts={categoryFilter.counts}
                 value={filters.categories}
-                onValueChange={(next) => change({ categories: next })}
+                onValueChange={(next) => change({ categories: next, excludeCategories: null })}
+                excluded={filters.excludeCategories}
+                onExcludedChange={excludable ? (next) => change({ excludeCategories: next, categories: [] }) : undefined}
                 className="min-w-0 @3xl:flex-1"
               />
             )}

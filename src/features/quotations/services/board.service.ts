@@ -2,6 +2,7 @@ import { apiFetch } from "@/shared/lib/api-client";
 
 import type {
   BoardActionResult,
+  BoardFacets,
   BoardFilters,
   BoardKey,
   BoardOverview,
@@ -30,8 +31,11 @@ function filterQuery(filters: BoardFilters) {
   return {
     lists: filters.lists,
     q: filters.q.trim() || undefined,
-    suppliers: filters.suppliers,
-    categories: filters.categories,
+    // A list to keep or a list to leave out, never both: an exclusion with nothing left out is no filter.
+    suppliers: filters.excludeSuppliers === null ? filters.suppliers : [],
+    exclude_suppliers: filters.excludeSuppliers ?? [],
+    categories: filters.excludeCategories === null ? filters.categories : [],
+    exclude_categories: filters.excludeCategories ?? [],
     warehouses: filters.warehouses,
     chip: filters.chip ?? undefined,
     trend: filters.trend ?? undefined,
@@ -47,6 +51,11 @@ export function getBoardRows(filters: BoardFilters, page: number, size: number):
   return apiFetch<BoardPage>(`${BASE}/rows`, {
     query: { ...filterQuery(filters), sort: filters.sort, desc: filters.desc ? "true" : undefined, page, size },
   });
+}
+
+/** The supplier and category options under the filter, each read without its own filter, with their row counts. */
+export function getBoardFacets(filters: BoardFilters): Promise<BoardFacets> {
+  return apiFetch<BoardFacets>(`${BASE}/facets`, { query: filterQuery(filters) });
 }
 
 /** Every row of the filter (at most 10,000), to act on all of them. */
