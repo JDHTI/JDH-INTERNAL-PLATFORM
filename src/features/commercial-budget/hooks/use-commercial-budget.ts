@@ -15,6 +15,8 @@ import {
   getBudgetPermissions,
   getBudgetSync,
   getVendorMasterStatus,
+  hideSalesperson,
+  showSalesperson,
   listBudgetChanges,
   listBudgetPeriods,
   listVendorMasterUploads,
@@ -90,6 +92,19 @@ export function useUploadBudget(period: Period) {
     onSuccess: (report) => {
       if (report.applied) void client.invalidateQueries({ queryKey: budgetKeys.month(period) });
     },
+  });
+}
+
+/**
+ * Hiding or showing a rep. The list is the same every month, so every month cached is read
+ * again, whatever the answer.
+ */
+export function useHiddenRep() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { action: "hide"; code: string; note?: string } | { action: "show"; code: string }) =>
+      input.action === "hide" ? hideSalesperson(input.code, input.note).then(() => undefined) : showSalesperson(input.code),
+    onSettled: () => client.invalidateQueries({ queryKey: [...budgetKeys.all, "month"] }),
   });
 }
 

@@ -20,7 +20,7 @@ import { cn } from "@/shared/lib/utils";
 import { formatDate, labelOf, personName, statusTone } from "../lib/format";
 import type { Project, ProjectFolder } from "../types/project.types";
 import PresenceAvatars from "./presence-avatars";
-import { ColorDot } from "./project-color";
+import { ColorDot } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 export interface ProjectRowActions {

@@ -76,6 +76,21 @@ export interface RepRow {
   /** Null until a field is filled. */
   budget: RepBudget | null;
   derived: Derived;
+  /**
+   * On the hidden list (API #191). Inside `rows` it is a hidden rep who moved this month (sold,
+   * had a return or got a budget): it counts everywhere. Absent before #191.
+   */
+  hidden?: boolean;
+  hidden_by?: string | null;
+  hidden_at?: string | null;
+}
+
+/** PUT /commercial-budget/hidden/{code}: one list for everyone and every month. */
+export interface HiddenRep {
+  salesperson_code: string;
+  hidden_by: string;
+  hidden_at: string;
+  note: string | null;
 }
 
 /** Sums; the real margin weighted by sale and the budget margin by budget, as BI's workbook. */
@@ -115,6 +130,11 @@ export interface BudgetBoard {
   window: { current: Period; previous: Period[]; last_year: Period };
   totals: Totals;
   rows: RepRow[];
+  /**
+   * Hidden reps with no movement in the month, already out of `rows`, the totals, the groups and
+   * the options; they follow the filters. `[]` in a closed month; absent before API #191.
+   */
+  hidden_rows?: RepRow[];
   groups: Partial<Record<Grouping, GroupTotals[]>>;
   /** One subtotal per (regional, team), by regional then team, blanks last: the table's team rows. */
   team_groups: TeamGroupTotals[];

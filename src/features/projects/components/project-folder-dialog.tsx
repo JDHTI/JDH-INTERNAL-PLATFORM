@@ -11,7 +11,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 
 import { useCreateFolder, useUpdateFolder } from "../hooks/use-projects";
 import type { ProjectFolder } from "../types/project.types";
-import { ColorSwatches } from "./project-color";
+import { ColorSwatches } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 /** Create when `folder` is null, edit when it is given. */

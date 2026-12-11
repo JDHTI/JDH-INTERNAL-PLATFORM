@@ -4,16 +4,29 @@ import { Check } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 
-import { PROJECT_COLORS } from "../types/project.types";
-
 /*
- * A project or folder color is a palette key. It resolves to a
- * `--project-<key>` token (globals.css), never a hex in the component, and it
+ * A palette color is a key, not a hex. It resolves to a `--project-<key>`
+ * token (globals.css, DESIGN.md §3.8), never a hex in the component, and it
  * paints with the tag recipe (DESIGN.md §7.7): solid dot, low tint, text left
  * at --text-primary. "default" (or a key this build does not know) is no color.
  */
-export function hasColor(color: string | null | undefined): color is string {
-  return !!color && color !== "default" && (PROJECT_COLORS as readonly string[]).includes(color);
+export const PALETTE_KEYS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
+export type PaletteKey = (typeof PALETTE_KEYS)[number];
+
+export const PALETTE_LABELS: Record<PaletteKey, string> = {
+  gray: "Gris",
+  brown: "Marrón",
+  orange: "Naranja",
+  yellow: "Amarillo",
+  green: "Verde",
+  blue: "Azul",
+  purple: "Morado",
+  pink: "Rosado",
+  red: "Rojo",
+};
+
+export function hasColor(color: string | null | undefined): color is PaletteKey {
+  return !!color && (PALETTE_KEYS as readonly string[]).includes(color);
 }
 
 export function colorStyle(color: string | null | undefined) {

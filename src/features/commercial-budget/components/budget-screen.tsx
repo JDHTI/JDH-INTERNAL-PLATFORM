@@ -1,32 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CloudOff, Eraser, Lock, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, CloudOff, Eraser, Lock, RefreshCw, Search } from "lucide-react";
 
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
+import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
-import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 import { useBudgetBoard, useBudgetPeriods, useBudgetPermissions } from "../hooks/use-commercial-budget";
-import {
-  defaultPeriod,
-  formatChange,
-  formatCount,
-  formatMoment,
-  formatPercent,
-  formatPesos,
-  formatPoints,
-  formatSignedCount,
-  periodLabel,
-} from "../lib/format";
-import type { BudgetBoard, BudgetFilters, BudgetPeriod, BudgetPermissions, Period } from "../types/commercial-budget.types";
+import { useTeamColors, type TeamColors } from "../hooks/use-team-colors";
+import { defaultPeriod, formatMoment, periodLabel } from "../lib/format";
+import type { BudgetBoard, BudgetFilters, BudgetPeriod, BudgetPermissions, Period, RepRow } from "../types/commercial-budget.types";
 import BudgetActions from "./budget-actions";
-import BudgetTable from "./budget-table";
+import BudgetKpis from "./budget-kpis";
+import BudgetTable, { foldKeys, useFolding, type Folding } from "./budget-table";
+import { HiddenReps, HideRepDialog } from "./hidden-reps";
 
 const NO_FILTERS: BudgetFilters = { regional: [], business_unit: [], team: [], salesperson: [], q: "" };
 
@@ -133,6 +126,10 @@ function MonthView({
 }) {
   const board = useBudgetBoard(month.period, filters);
   const closed = month.status === "cerrado";
+  const folding = useFolding();
+  const teamColors = useTeamColors();
+  const [hiding, setHiding] = useState<RepRow | null>(null);
+  const canHide = permissions.can_manage && !closed;
 
   return (
     <div className="space-y-4">
@@ -169,12 +166,22 @@ function MonthView({
       ) : (
         <>
           <MissingMonths board={board.data} canSync={permissions.can_manage} />
-          <Kpis board={board.data} />
+          <BudgetKpis board={board.data} />
           <Filters board={board.data} filters={filters} onChange={onFilters} />
-          <div className={cn("transition-opacity duration-150", board.isPlaceholderData && "opacity-60")} aria-busy={board.isPlaceholderData}>
+          <ViewControls board={board.data} folding={folding} teamColors={teamColors} />
+          <div className={cn("space-y-4 transition-opacity duration-150", board.isPlaceholderData && "opacity-60")} aria-busy={board.isPlaceholderData}>
             {/* While another month or filter loads, the previous answer stays dimmed and read-only. */}
-            <BudgetTable board={board.data} editable={permissions.can_manage && !closed && !board.isPlaceholderData} />
+            <BudgetTable
+              board={board.data}
+              editable={permissions.can_manage && !closed && !board.isPlaceholderData}
+              canHide={canHide && !board.isPlaceholderData}
+              folding={folding}
+              teamColors={teamColors}
+              onHide={setHiding}
+            />
+            <HiddenReps board={board.data} canManage={canHide && !board.isPlaceholderData} />
           </div>
+          <HideRepDialog row={hiding} onClose={() => setHiding(null)} />
           {board.data.sales_loaded_at && (
             <p className="text-xs text-text-secondary">Ventas copiadas del DWH el {formatMoment(board.data.sales_loaded_at)}.</p>
           )}
@@ -199,43 +206,31 @@ function MissingMonths({ board, canSync }: { board: BudgetBoard; canSync: boolea
   );
 }
 
-function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "success" | "danger" }) {
+/** How the table reads, not what it holds: fold every group at once and the team colors. */
+function ViewControls({ board, folding, teamColors }: { board: BudgetBoard; folding: Folding; teamColors: TeamColors }) {
+  const keys = foldKeys(board);
+  // With the filters applied, «everything open» is about the groups on screen now.
+  const allOpen = keys.every((key) => !folding.folded.has(key));
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-surface px-4 py-3">
-      <p className="truncate text-[13px] text-text-secondary">{label}</p>
-      <p className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{value}</p>
-      {hint && <p className="mt-0.5 truncate text-xs text-text-secondary" title={hint}>{hint}</p>}
+    <div role="group" aria-label="Vista de la tabla" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+      <label className="flex cursor-pointer items-center gap-2 text-sm max-md:min-h-11">
+        <Switch checked={teamColors.enabled} onCheckedChange={teamColors.setEnabled} aria-describedby="team-colors-hint" />
+        Colores de equipo
+        <span id="team-colors-hint" className="sr-only">
+          Pinta el subtotal de cada equipo y el borde de sus vendedores. Se guarda en este navegador.
+        </span>
+      </label>
+      <Button
+        variant="outline"
+        size="sm"
+        className="max-md:h-11"
+        disabled={keys.length === 0}
+        onClick={() => (allOpen ? folding.foldAll(keys) : folding.expandAll())}
+      >
+        {allOpen ? <ChevronsDownUp aria-hidden="true" /> : <ChevronsUpDown aria-hidden="true" />}
+        {allOpen ? "Colapsar todo" : "Expandir todo"}
+      </Button>
     </div>
-  );
-}
-
-const toneOf = (value: number | null, good: (number: number) => boolean) => (value === null ? undefined : good(value) ? "success" : "danger");
-
-/** One block of figures, from the filtered totals. */
-function Kpis({ board }: { board: BudgetBoard }) {
-  const { totals } = board;
-  const compliance = toNumber(totals.derived.compliance);
-  const marginGap = toNumber(totals.derived.margin_gap);
-  const customersGap = toNumber(totals.derived.customers_gap);
-  return (
-    <section aria-label="Cifras del mes" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      <Kpi label="Venta del mes" value={formatPesos(totals.current.net)} hint={`Ppto ${formatPesos(totals.budget_sales)}`} />
-      <Kpi label="Cumplimiento" value={formatPercent(totals.derived.compliance)} tone={toneOf(compliance, (value) => value >= 1)} hint="Venta / presupuesto de venta" />
-      <Kpi
-        label="Margen vs ppto"
-        value={formatPoints(totals.derived.margin_gap)}
-        tone={toneOf(marginGap, (value) => value >= 0)}
-        hint={`${formatPercent(totals.current.margin)} · ppto ${formatPercent(totals.budget_margin)}`}
-      />
-      <Kpi
-        label="Clientes vs ppto"
-        value={formatSignedCount(totals.derived.customers_gap)}
-        tone={toneOf(customersGap, (value) => value >= 0)}
-        hint={`${formatCount(totals.current.customers)} · ppto ${formatCount(totals.budget_customers)}`}
-      />
-      <Kpi label="Ppto recaudo" value={formatPesos(totals.budget_collection)} />
-      <Kpi label="% var. venta LY" value={formatChange(totals.derived.variation)} hint={`Ppto contra ${formatPesos(totals.last_year.net)}`} />
-    </section>
   );
 }
 
@@ -257,7 +252,9 @@ function Filters({ board, filters, onChange }: { board: BudgetBoard; filters: Bu
     filters.regional.length + filters.business_unit.length + filters.team.length + filters.salesperson.length > 0 || filters.q.trim() !== "";
 
   return (
-    <div role="group" aria-label="Filtros" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)_auto]">
+    // Container widths, not the viewport's: the sidebar open or folded changes the room by 190px.
+    <div className="@container">
+    <div role="group" aria-label="Filtros" className="grid gap-2 @xl:grid-cols-2 @5xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)_auto]">
       <MultiSelect
         label="Regionales"
         allLabel="Todas las regionales"
@@ -308,6 +305,7 @@ function Filters({ board, filters, onChange }: { board: BudgetBoard; filters: Bu
       >
         <Eraser aria-hidden="true" /> Limpiar filtros
       </Button>
+    </div>
     </div>
   );
 }

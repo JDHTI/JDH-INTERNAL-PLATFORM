@@ -56,7 +56,7 @@ import {
 import EpicDialog from "./epic-dialog";
 import LiveStatus from "./live-status";
 import PresenceAvatars from "./presence-avatars";
-import { colorStyle, colorTint, ColorDot, hasColor } from "./project-color";
+import { colorStyle, colorTint, ColorDot, hasColor } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 import { deleteError, persistentError } from "./projects-shell";
 import PullFromBacklogDialog from "./pull-from-backlog-dialog";

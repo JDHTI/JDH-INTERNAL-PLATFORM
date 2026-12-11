@@ -13,7 +13,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { useCreateEpic, useUpdateEpic } from "../hooks/use-projects";
 import type { ProjectEpic } from "../types/project.types";
 import { dateRangeError } from "./editable-fields";
-import { ColorSwatches } from "./project-color";
+import { ColorSwatches } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 /**

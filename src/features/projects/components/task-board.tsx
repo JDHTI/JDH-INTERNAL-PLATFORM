@@ -9,7 +9,7 @@ import { cn } from "@/shared/lib/utils";
 
 import { dateRange, isOverdue, labelOf, personName } from "../lib/format";
 import type { CatalogOption, ProjectEpic, ProjectTask } from "../types/project.types";
-import { ColorDot } from "./project-color";
+import { ColorDot } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 export interface TaskBoardActions {
