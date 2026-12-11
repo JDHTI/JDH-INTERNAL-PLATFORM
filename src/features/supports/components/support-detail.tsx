@@ -17,6 +17,8 @@ import {
   formatPct,
   formatSupplierValue,
   supportValueText,
+  supplierMinimumText,
+  GUARANTEED_VALUE_LABEL,
   formatWhen,
   humanize,
   marginListLabel,
@@ -133,13 +135,20 @@ function Body({
         <Row label="Clase de apoyo">{kindLabel(support.kind)}</Row>
         <Row label="Financia">{support.funding ? choiceLabel("funding", support.funding) : "—"}</Row>
         {/* No program or external reference: nobody fills them (decided 2026-11-20). */}
-        <Row label={support.calc_method === "precio_neto" ? "Margen garantizado" : "Valor del proveedor"} tabular>
+        <Row label={support.calc_method === "precio_neto" ? GUARANTEED_VALUE_LABEL : "Valor del proveedor"} tabular>
           {supportValueText(support)}
           {support.value_unit && support.calc_method !== "precio_neto" ? ` (${support.value_unit})` : ""}
         </Row>
-        {/* The supplier's floor: the supported price is cost / (1 − it) and the support, fixed, makes up the rest. */}
+        {/*
+          The supplier's floor: the supported price is cost / (1 − it) and the support, fixed, makes up
+          the rest. Since API #187 it may be the support's own or, left empty, the general one.
+        */}
         {support.calc_method === "precio_neto" && (
-          <Row label="Margen mínimo garantizado proveedor" tabular>{formatPct(support.supplier_min_margin_pct ?? null)}</Row>
+          <Row label="Mínimo proveedor" tabular>
+            {derived?.supplier_min_margin_pct !== undefined
+              ? supplierMinimumText(derived.supplier_min_margin_pct, derived.supplier_min_margin_source)
+              : formatPct(support.supplier_min_margin_pct ?? null)}
+          </Row>
         )}
         <Row label={SUPPORTED_MARGIN_LABEL} tabular>{formatPct(authorizedMargin(support))}</Row>
         {/* Kept as history: since rules v2 they no longer move the figures. */}

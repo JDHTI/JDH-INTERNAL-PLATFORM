@@ -10,7 +10,7 @@ import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
 import { useCreateSupport, useFormSchema, useKindLabel, useProfile, useSupportCatalogs } from "../hooks/use-supports";
-import { GUARANTEED_EXCEPTION_HELP, supportValueText } from "../lib/format";
+import { GUARANTEED_EXCEPTION_HELP, supplierMinimumHint, supportValueText } from "../lib/format";
 import {
   draftFromDefaults,
   fieldErrorsFrom,
@@ -21,7 +21,7 @@ import {
   withoutKey,
   type Draft,
 } from "../lib/form-values";
-import { guaranteedMinError } from "../lib/guaranteed-margin";
+import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
 import { overlapsOf } from "../lib/overlaps";
 import type {
   SupplierSupport,
@@ -56,10 +56,10 @@ const EMPTY: FormState = { draft: {}, touched: [], fromProfile: [] };
 const CREATE_FIELDS: { name: string; section: "Apoyo" | "Alcance"; label?: string }[] = [
   { name: "kind", section: "Apoyo" },
   { name: "calc_method", section: "Apoyo" },
+  // In «% Margen Garantizado» the value is the guaranteed optimal margin (API #187): the API keeps
+  // `target_margin_pct` equal to it, so it is no longer asked apart.
   { name: "supplier_value", section: "Apoyo" },
-  // Only «% Margen Garantizado» asks for it: its value is the price and this is the margin.
-  { name: "target_margin_pct", section: "Apoyo" },
-  // And the supplier's minimum under it, which may be 0 or negative.
+  // Only «% Margen Garantizado» shows it: the supplier's minimum, optional, 0 or negative too.
   { name: "supplier_min_margin_pct", section: "Apoyo" },
   { name: "value_unit", section: "Apoyo" },
   { name: "supported_margin_pct", section: "Apoyo" },
@@ -94,9 +94,6 @@ const HELP: Record<string, string> = {
   customer_group: "Crea un apoyo por cada cliente activo del grupo.",
   product_sku: "Vacío, el SKU del proveedor lo identifica.",
 };
-
-/** Fields whose help the API writes for the form itself (the formula behind it): it is kept as is. */
-const API_HELP = new Set(["supplier_min_margin_pct"]);
 
 /**
  * New support, in a modal over the master. The supplier comes first: its
@@ -232,9 +229,15 @@ function CreateForm({
     if (hasGroup && CUSTOMER_FIELDS.includes(name)) return [];
     if (name === "customer_branch_id" && !asksBranch) return [];
     if (hasCustomer && name === "customer_group") return [];
-    // Beside the guaranteed margin and the supplier's minimum, the JDH exception says how it differs from both.
-    const help = name === "supported_margin_pct" && method === "precio_neto" ? GUARANTEED_EXCEPTION_HELP : HELP[name];
-    const shown = { ...spec, group: section, label: label ?? spec.label, help: help ?? (API_HELP.has(name) ? spec.help : "") };
+    // Beside the guaranteed margin and the supplier's minimum, the JDH exception says how it differs from both;
+    // the supplier's minimum says what an empty one takes (the API's help speaks about the bulk file).
+    const help =
+      name === "supported_margin_pct" && method === "precio_neto"
+        ? GUARANTEED_EXCEPTION_HELP
+        : name === "supplier_min_margin_pct"
+          ? supplierMinimumHint(catalogs?.supplier_minimum)
+          : HELP[name];
+    const shown = { ...spec, group: section, label: label ?? spec.label, help: help ?? "" };
     // Only the rules v2 classes are created, each with its own types.
     if (name === "kind" && catalogs?.active_kinds) return [{ ...shown, choices: catalogs.active_kinds }];
     if (name === "calc_method") return [{ ...shown, choices: methodsFor(kind) ?? spec.choices }];
@@ -272,7 +275,6 @@ function CreateForm({
     (!kind || !method) && "la clase y el tipo",
     rule && rule.value_kind !== "none" && typed.values.supplier_value === undefined && "el valor",
     isException && typed.values.supported_margin_pct === undefined && "el margen mínimo autorizado",
-    isGuaranteed && typed.values.supplier_min_margin_pct === undefined && "el margen mínimo del proveedor",
   ].filter((part): part is string => Boolean(part));
   const previewBody: SupportCreateBody | null =
     supplier && missing.length === 0 && Object.keys(typed.errors).length === 0 ? toBody(typed.values, supplier.value) : null;
@@ -359,8 +361,12 @@ function CreateForm({
     if (typeof values.valid_from === "string" && typeof values.valid_to === "string" && values.valid_to < values.valid_from) {
       found.valid_to = "La fecha fin no puede ser anterior a la fecha de inicio.";
     }
-    const supplierMin = guaranteedMinError(values.supplier_min_margin_pct, values.target_margin_pct);
-    if (supplierMin && !found.supplier_min_margin_pct) found.supplier_min_margin_pct = supplierMin;
+    if (isGuaranteed) {
+      const supplierMin = guaranteedMinError(values.supplier_min_margin_pct, values.supplier_value);
+      if (supplierMin && !found.supplier_min_margin_pct) found.supplier_min_margin_pct = supplierMin;
+      const value = guaranteedValueError(values.supplier_value, values.supplier_min_margin_pct, catalogs?.supplier_minimum);
+      if (value && !found.supplier_value) found.supplier_value = value;
+    }
     setErrors(found);
     if (Object.keys(found).length > 0) {
       setFormError(`Revisa ${Object.keys(found).length === 1 ? "el campo marcado" : `los ${Object.keys(found).length} campos marcados`}.`);

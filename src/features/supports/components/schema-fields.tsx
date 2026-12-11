@@ -10,6 +10,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { cn } from "@/shared/lib/utils";
 
 import { useBusinessGroups, useCalcMethodLabel } from "../hooks/use-supports";
 import { choiceLabel, toOptions } from "../lib/format";
@@ -95,6 +96,8 @@ function hintFor(spec: FormFieldSpec, rule: CalcMethodRule | undefined): string 
   if (spec.name === "calc_method" && rule?.help) return rule.help;
   // The API's help for this field speaks about the bulk file, not about typing it here.
   if (spec.name === "supplier_value") {
+    // «% Margen Garantizado»: the value is the margin the supplier guarantees (API #187).
+    if (rule?.value_label) return "En porcentaje: 18 es 18 %. El margen con el apoyo que el proveedor garantiza.";
     return rule?.value_kind === "percent" ? "En porcentaje: 4,8 es 4,8 %." : "En pesos, sin separador de miles: 12500 o 12500,50.";
   }
   if (spec.type === "fraction") return spec.help || "En porcentaje: 5 es 5 %.";
@@ -103,7 +106,9 @@ function hintFor(spec: FormFieldSpec, rule: CalcMethodRule | undefined): string 
 
 function labelFor(spec: FormFieldSpec, rule: CalcMethodRule | undefined): string {
   if (spec.name !== "supplier_value") return spec.label;
-  return `${spec.label} (${rule?.value_kind === "percent" ? "%" : "$"})`;
+  const unit = rule?.value_kind === "percent" ? "%" : "$";
+  // A type whose value is something else says what (API #187: «Margen garantizado óptimo»).
+  return rule?.value_label ? `${spec.label}: ${rule.value_label.toLowerCase()} (${unit})` : `${spec.label} (${unit})`;
 }
 
 function SchemaField({
@@ -133,7 +138,8 @@ function SchemaField({
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const common = { id, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy };
   const field = (control: React.ReactNode, wide = false, shownHint = hint) => (
-    <div className={wide ? "sm:col-span-2" : undefined}>
+    // min-w-0: a long choice (a warehouse's name) is cut inside its control, never widening the column on a phone.
+    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
       <Field label={labelFor(spec, rule)} htmlFor={id} optional={!isRequired} hint={shownHint} error={error}>
         {control}
       </Field>
@@ -149,6 +155,30 @@ function SchemaField({
   }
   if (spec.name === "customer_branch_id" && customerNit !== "") {
     return field(<NitBranchField {...common} nit={customerNit} value={text} onChange={onChange} />);
+  }
+  // «Bodega»: one of the master's warehouses by code (API #187); typed by hand on an API without them.
+  if (spec.name === "warehouse" && (catalogs?.warehouses?.length ?? 0) > 0) {
+    return field(
+      <Dropdown
+        {...common}
+        value={text}
+        onValueChange={onChange}
+        searchable
+        searchPlaceholder="Código, nombre o C.O."
+        emptyMessage="Ninguna bodega coincide."
+        options={[
+          { value: "", label: "Sin restricción" },
+          ...(catalogs?.warehouses ?? []).map((warehouse) => ({
+            value: warehouse.code,
+            label: `${warehouse.code} · ${warehouse.name}${warehouse.co ? ` · C.O. ${warehouse.co}` : ""}`,
+          })),
+          // A stored code the master no longer lists still shows, rather than an empty control.
+          ...(text && !(catalogs?.warehouses ?? []).some((warehouse) => warehouse.code === text) ? [{ value: text, label: text }] : []),
+        ]}
+      />,
+      false,
+      hint ?? "Vacía, todas las bodegas."
+    );
   }
 
   switch (spec.type) {

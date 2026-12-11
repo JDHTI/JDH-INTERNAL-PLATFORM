@@ -10,7 +10,7 @@ import { Input } from "@/shared/components/ui/input";
 import { errorMessage } from "@/shared/lib/api-client";
 
 import { useUpdateParameters } from "../hooks/use-cost-settings";
-import { formatDay, formatParameter, formatRange, fromInputText, parameterError, toInputText } from "../lib/format";
+import { formatDay, formatParameter, formatRange, fromInputText, parameterError, readsAsPercent, toInputText } from "../lib/format";
 import type { CostParameter } from "../types/cost-settings.types";
 
 /**
@@ -148,6 +148,8 @@ function ParameterCard({
   const typed = text !== undefined ? fromInputText(text) : null;
   const edited = typed !== null && !error && typed !== Number(parameter.value);
   const range = `${formatRange(parameter)}.`;
+  // An increment and a margin level (the supplier minimum) are typed as a percentage, with a «%» in the box.
+  const percent = readsAsPercent(parameter.unit, parameter.key);
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
@@ -156,7 +158,7 @@ function ParameterCard({
         <p className="text-[13px] text-text-secondary">{parameter.description}</p>
       </div>
       <div className="mt-auto space-y-1.5">
-        <p className="text-lg font-semibold tabular-nums">{formatParameter(parameter.value, parameter.unit)}</p>
+        <p className="text-lg font-semibold tabular-nums">{formatParameter(parameter.value, parameter.unit, parameter.key)}</p>
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
           {parameter.is_default ? (
             <Badge tone="neutral" className="px-1.5 py-0 text-xs">Por defecto</Badge>
@@ -166,12 +168,16 @@ function ParameterCard({
               {parameter.updated_at ? ` el ${formatDay(parameter.updated_at)}` : ""}
             </span>
           )}
-          {!parameter.is_default && <span>· por defecto {formatParameter(parameter.default, parameter.unit)}</span>}
+          {!parameter.is_default && <span>· por defecto {formatParameter(parameter.default, parameter.unit, parameter.key)}</span>}
         </p>
         {canManage && (
           <div className="space-y-1">
             <label htmlFor={inputId} className="block text-[13px] font-medium">
-              {parameter.unit === "incremento" ? "Nuevo incremento, en porcentaje" : "Nuevo margen, en puntos"}
+              {parameter.unit === "incremento"
+                ? "Nuevo incremento, en porcentaje"
+                : percent
+                  ? "Nuevo margen, en porcentaje"
+                  : "Nuevo margen, en puntos"}
             </label>
             <div className="relative">
               <Input
@@ -182,16 +188,16 @@ function ParameterCard({
                 disabled={disabled}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={`${inputId}-help`}
-                className={parameter.unit === "incremento" ? "pr-7 tabular-nums max-md:h-11" : "tabular-nums max-md:h-11"}
+                className={percent ? "pr-7 tabular-nums max-md:h-11" : "tabular-nums max-md:h-11"}
               />
-              {parameter.unit === "incremento" && (
+              {percent && (
                 <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-text-secondary" aria-hidden="true">
                   %
                 </span>
               )}
             </div>
             <p id={`${inputId}-help`} className={error ? "text-[13px] text-danger" : "text-[13px] text-text-secondary"}>
-              {error ?? (edited ? `Quedará en ${formatParameter(typed, parameter.unit)}. ${range}` : range)}
+              {error ?? (edited ? `Quedará en ${formatParameter(typed, parameter.unit, parameter.key)}. ${range}` : range)}
             </p>
           </div>
         )}

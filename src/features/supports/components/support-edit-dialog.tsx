@@ -12,10 +12,17 @@ import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
-import { useCalcMethodLabel, useUpdateSupport } from "../hooks/use-supports";
-import { GUARANTEED_EXCEPTION_HELP, PERCENT_METHODS, SUPPORTED_MARGIN_HELP, SUPPORTED_MARGIN_LABEL } from "../lib/format";
+import { useCalcMethodLabel, useSupportCatalogs, useUpdateSupport } from "../hooks/use-supports";
+import {
+  GUARANTEED_EXCEPTION_HELP,
+  GUARANTEED_VALUE_LABEL,
+  PERCENT_METHODS,
+  SUPPORTED_MARGIN_HELP,
+  SUPPORTED_MARGIN_LABEL,
+  supplierMinimumHint,
+} from "../lib/format";
 import { NUMBER_ERROR, toDecimal, toInput } from "../lib/form-values";
-import { guaranteedMinError } from "../lib/guaranteed-margin";
+import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
 import { overlapsOf } from "../lib/overlaps";
 import type { SupplierSupport, SupportOverlap, SupportPatch, SupportTier, ValueUnit } from "../types/support.types";
 import OverlapDialog from "./overlap-dialog";
@@ -59,8 +66,11 @@ const isException = (support: SupplierSupport) => support.calc_method === "marge
 
 function draftOf(support: SupplierSupport): Draft {
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
+  // «% Margen Garantizado»: the value is the guaranteed optimal margin; a row older than API #187
+  // may only have it in target_margin_pct.
+  const value = support.calc_method === "precio_neto" ? (support.supplier_value ?? support.target_margin_pct) : support.supplier_value;
   return {
-    supplier_value: toInput(support.supplier_value, valuePercent),
+    supplier_value: toInput(value, valuePercent),
     // A margin exception keeps its margin in min_margin_pct (what the quoter and the validator read).
     supported_margin_pct: toInput(isException(support) ? support.min_margin_pct : support.supported_margin_pct, true),
     valid_from: support.valid_from ?? "",
@@ -170,8 +180,9 @@ function EditForm({
   const [crossing, setCrossing] = useState<{ overlaps: SupportOverlap[]; error: string | null } | null>(null);
 
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
-  // «% Margen Garantizado»: the guaranteed margin (target_margin_pct) is the support itself.
+  // «% Margen Garantizado»: the value is the guaranteed optimal margin (API #187 keeps target_margin_pct equal to it).
   const guaranteed = support.calc_method === "precio_neto";
+  const generalMinimum = useSupportCatalogs().data?.supplier_minimum;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const setTier = (index: number, patch: Partial<TierDraft>) =>
     set("tiers", draft.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)));
@@ -179,11 +190,21 @@ function EditForm({
   const patch = buildPatch(support, initial, draft);
   const dirty = Object.keys(patch).length > 1;
   // Typed but unreadable, or not below the guaranteed margin: said under the field, and it does not save.
+  const typedMin = toDecimal(draft.supplier_min_margin_pct, true);
+  const typedValue = toDecimal(draft.supplier_value, true);
   const supplierMinError = !guaranteed
     ? null
-    : draft.supplier_min_margin_pct.trim() !== "" && toDecimal(draft.supplier_min_margin_pct, true) === null
+    : draft.supplier_min_margin_pct.trim() !== "" && typedMin === null
       ? NUMBER_ERROR
-      : guaranteedMinError(toDecimal(draft.supplier_min_margin_pct, true), toDecimal(draft.target_margin_pct, true));
+      : guaranteedMinError(typedMin, typedValue);
+  // The guaranteed optimal margin: required, readable, and above the general minimum when there is no own one.
+  const valueError = !guaranteed
+    ? null
+    : draft.supplier_value.trim() === ""
+      ? "Escribe el margen garantizado óptimo."
+      : typedValue === null
+        ? NUMBER_ERROR
+        : guaranteedValueError(typedValue, typedMin ?? undefined, generalMinimum);
 
   const save = async (body: SupportPatch) => {
     setError(null);
@@ -214,7 +235,7 @@ function EditForm({
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (supplierMinError) return;
+    if (supplierMinError || valueError) return;
     void save(patch);
   };
 
@@ -230,16 +251,29 @@ function EditForm({
     <form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         {guaranteed ? (
-          // The supplier guarantees a margin at any selling price: that margin is the support, there is no value.
+          // The supplier guarantees a margin at any selling price: that margin is the value (API #187).
           <>
-            <Field label="Margen garantizado (%)" htmlFor={`${id}-target`} hint="El proveedor pone lo que falte para llegar a este margen, se venda al precio que se venda.">
-              <Input id={`${id}-target`} inputMode="decimal" value={draft.target_margin_pct} onChange={(e) => set("target_margin_pct", e.target.value)} />
+            <Field
+              label={`Valor apoyo: ${GUARANTEED_VALUE_LABEL.toLowerCase()} (%)`}
+              htmlFor={`${id}-value`}
+              hint="El proveedor pone lo que falte para llegar a este margen, se venda al precio que se venda."
+              error={valueError}
+            >
+              <Input
+                id={`${id}-value`}
+                inputMode="decimal"
+                value={draft.supplier_value}
+                onChange={(e) => set("supplier_value", e.target.value)}
+                aria-invalid={valueError ? true : undefined}
+                aria-describedby={valueError ? `${id}-value-error` : `${id}-value-hint`}
+              />
             </Field>
             <Field
               label="Margen mínimo garantizado proveedor (%)"
               htmlFor={`${id}-supplier-min`}
-              hint="Puede ser 0 o negativo, y menor que el garantizado. Precio apoyado = costo / (1 − este margen)."
+              hint={supplierMinimumHint(generalMinimum)}
               error={supplierMinError}
+              optional
             >
               {/* The full keyboard: the decimal pad has no minus sign on iOS. */}
               <Input
@@ -369,7 +403,7 @@ function EditForm({
         <Button variant="outline" onClick={onClose} disabled={update.isPending}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={!dirty || update.isPending || supplierMinError !== null}>
+        <Button type="submit" disabled={!dirty || update.isPending || supplierMinError !== null || valueError !== null}>
           {update.isPending ? "Guardando" : "Guardar cambios"}
         </Button>
       </div>

@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
+import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
@@ -21,8 +22,9 @@ import {
   useFormSchema,
   useKindLabel,
   useProfile,
+  useSupportCatalogs,
 } from "../hooks/use-supports";
-import { formatDay, formatPublishFrom, formatSupplierValue } from "../lib/format";
+import { formatDay, formatPct, formatPublishFrom, formatSupplierValue } from "../lib/format";
 import { downloadBulkErrors, downloadBulkExport, downloadBulkTemplate } from "../services/supports.service";
 
 import type { BulkLoadInput, BulkReport, BulkRowAction, ColumnMap, FormFieldSpec } from "../types/support.types";
@@ -60,6 +62,8 @@ export default function BulkLoad({ area }: { area: string }) {
   const id = useId();
   useBreadcrumbLabel(`/${area}/apoyos/carga`, "Carga masiva");
   const schema = useFormSchema().data;
+  // The general «Mínimo apoyado por proveedor», for the template's hint (API #187).
+  const generalMinimum = toNumber(useSupportCatalogs().data?.supplier_minimum ?? null);
   const bulk = useBulkLoad();
   const keepMapping = useAddColumnsToProfile();
 
@@ -272,8 +276,15 @@ export default function BulkLoad({ area }: { area: string }) {
                 {/* Margin columns are read in points; a cell formatted as % as it shows (API #170). */}
                 <p>
                   Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %. En la plantilla esas columnas ya
-                  tienen formato %: revisa que el porcentaje que ves sea el margen. En el % Margen Garantizado, el Margen mínimo
-                  garantizado proveedor puede ser 0 o negativo y debe quedar por debajo del Margen garantizado.
+                  tienen formato %: revisa que el porcentaje que ves sea el margen.
+                </p>
+                {/* API #187: the guaranteed margin is the value; its own column is gone and the supplier minimum is optional. */}
+                <p>
+                  En el % Margen Garantizado, el Valor apoyo es el margen garantizado óptimo (18 es 18 %); ya no hay columna
+                  «Margen garantizado». El Margen mínimo garantizado proveedor es opcional: vacío toma el Mínimo apoyado por
+                  proveedor del Ajuste de criterios
+                  {generalMinimum !== null ? ` (${formatPct(generalMinimum)})` : ""}. Puede ser 0 o negativo y debe quedar por
+                  debajo del margen garantizado óptimo.
                 </p>
               </div>
             )}

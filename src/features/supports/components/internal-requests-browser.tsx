@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import { formatDay, formatMargin, formatMoney, parseMarginInput, parseSupplierMarginInput } from "@/features/quotations/lib/format";
@@ -10,9 +10,10 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { DatePicker } from "@/shared/components/ui/date-picker";
 import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
-import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { ToggleChip } from "@/shared/components/ui/toggle-chip";
+import { ViewTab } from "@/shared/components/ui/view-tab";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
@@ -28,9 +29,12 @@ import DeleteRequestsDialog from "./delete-requests-dialog";
 import DiscardDialog from "./discard-dialog";
 import { dateTime } from "./jdh-support";
 
-const STATUSES = [
-  { value: "", label: "Todos los estados" },
-  { value: "pendiente", label: "Pendientes" },
+/**
+ * Two sections (decided 2026-12-10): what waits for a decision and what was decided. The API
+ * filters by one status at a time, so the history shows the approved or the rejected ones.
+ */
+type Section = "pendientes" | "historico";
+const DECIDED: { value: Exclude<RequestStatus, "pendiente">; label: string }[] = [
   { value: "aprobada", label: "Aprobadas" },
   { value: "rechazada", label: "Rechazadas" },
 ];
@@ -39,12 +43,16 @@ const th = "px-3 py-2.5 text-left text-xs font-semibold text-text-secondary";
 const td = "px-3 py-2.5 align-top";
 
 /**
- * BI reviews every request; whoever quotes sees their own. Every status at first, for both.
- * Whoever may delete (`can_delete`: BI's leader, superadmins) ticks requests and deletes them.
+ * BI reviews every request; whoever quotes sees their own. Two tabs: «Solicitudes pendientes»
+ * and «Histórico de excepciones» (approved or rejected). Whoever may delete (`can_delete`: BI's
+ * leader, superadmins) ticks requests and deletes them.
  */
 export default function InternalRequestsBrowser({ review }: { review: boolean }) {
+  const panelId = useId();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
+  const [section, setSection] = useState<Section>("pendientes");
+  const [decided, setDecided] = useState<(typeof DECIDED)[number]["value"]>("aprobada");
+  const status: RequestStatus = section === "pendientes" ? "pendiente" : decided;
   const [text, setText] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   // Ticked requests, kept across pages until deleted or cleared.
@@ -56,14 +64,28 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
   const me = useSession().data;
   const q = useDebouncedValue(text.trim());
   const query = useInternalRequests(
-    { page, size: 25, status: (status || undefined) as RequestStatus | undefined, q: q || undefined, mine: !review },
+    { page, size: 25, status, q: q || undefined, mine: !review },
     true,
     review ? "review" : "own"
   );
+  const chooseSection = (next: Section) => {
+    setSection(next);
+    setPage(1);
+    setTicked(new Set());
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div role="tablist" aria-label="Solicitudes de excepciones" className="flex gap-1 border-b border-border [&>button]:-mb-px max-md:[&>button]:min-h-11">
+        <ViewTab selected={section === "pendientes"} onSelect={() => chooseSection("pendientes")} controls={panelId}>
+          Solicitudes pendientes
+        </ViewTab>
+        <ViewTab selected={section === "historico"} onSelect={() => chooseSection("historico")} controls={panelId}>
+          Histórico de excepciones
+        </ViewTab>
+      </div>
+      <div id={panelId} role="tabpanel" className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Input
           aria-label="Buscar por cliente, proveedor o referencia"
           type="search"
@@ -75,15 +97,23 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
             setPage(1);
           }}
         />
-        <Dropdown
-          aria-label="Estado de la solicitud"
-          value={status}
-          options={STATUSES}
-          onValueChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-        />
+        {section === "historico" && (
+          <div role="group" aria-label="Decisión" className="flex shrink-0 gap-2">
+            {DECIDED.map((option) => (
+              <ToggleChip
+                key={option.value}
+                active={decided === option.value}
+                onClick={() => {
+                  setDecided(option.value);
+                  setPage(1);
+                  setTicked(new Set());
+                }}
+              >
+                {option.label}
+              </ToggleChip>
+            ))}
+          </div>
+        )}
       </div>
       {canDelete && ticked.size > 0 && (
         <div className="flex flex-wrap items-center gap-3" aria-live="polite">
@@ -108,11 +138,15 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
         </Alert>
       ) : query.data.items.length === 0 ? (
         <p className="text-sm text-text-secondary">
-          {status || q
-            ? "Ninguna solicitud coincide con estos filtros."
-            : review
-              ? "No hay solicitudes de apoyo interno. Llegan cuando alguien las pide desde una cotización."
-              : "Aún no has pedido apoyos internos. Se piden desde una cotización, en las referencias que quedan bajo el margen mínimo."}
+          {q
+            ? "Ninguna solicitud coincide con la búsqueda."
+            : section === "historico"
+              ? decided === "aprobada"
+                ? "Aún no hay excepciones aprobadas."
+                : "Aún no hay excepciones rechazadas."
+              : review
+                ? "No hay solicitudes pendientes. Llegan cuando alguien las pide desde una cotización o desde aquí."
+                : "No tienes solicitudes pendientes. Se piden desde una cotización, en las referencias que quedan bajo el margen mínimo."}
         </p>
       ) : (
         <>
@@ -200,6 +234,7 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
           <Pager page={query.data.page} size={query.data.size} total={query.data.total} count={query.data.items.length} onPageChange={setPage} />
         </>
       )}
+      </div>
       {openId && <InternalRequestDialog key={openId} id={openId} review={review} onClose={() => setOpenId(null)} />}
       <DeleteRequestsDialog
         ids={deleting ? [...ticked] : []}
