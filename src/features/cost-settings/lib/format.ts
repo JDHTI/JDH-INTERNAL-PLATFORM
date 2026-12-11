@@ -9,10 +9,20 @@ const plain = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 8, useGrou
 const tidy = (value: number) => Number(value.toFixed(8));
 
 /**
- * How a value reads. An increment is a fraction over the cost: 0.004 reads «+0,4 %», and 0
- * «0 % (costo estándar)». A margin is in points: «1 punto», «1,5 puntos».
+ * Margins that are a level, not a gap below a target: they read as a percentage («13 %»), not
+ * in points. «Mínimo apoyado por proveedor» (API #187) is the floor of a % Margen Garantizado.
  */
-export function formatParameter(value: string | number, unit: ParameterUnit): string {
+const MARGIN_LEVEL_KEYS = new Set(["minimo_apoyado_proveedor"]);
+
+/** Whether the parameter reads and is typed as a percentage («13 %») rather than in points. */
+export const readsAsPercent = (unit: ParameterUnit, key?: string) => unit === "incremento" || (key !== undefined && MARGIN_LEVEL_KEYS.has(key));
+
+/**
+ * How a value reads. An increment is a fraction over the cost: 0.004 reads «+0,4 %», and 0
+ * «0 % (costo estándar)». A margin is in points: «1 punto», «1,5 puntos»; a margin level (`key`
+ * in MARGIN_LEVEL_KEYS) as a percentage: «13 %».
+ */
+export function formatParameter(value: string | number, unit: ParameterUnit, key?: string): string {
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
   if (unit === "incremento") {
@@ -21,19 +31,20 @@ export function formatParameter(value: string | number, unit: ParameterUnit): st
     return `${pct > 0 ? "+" : "−"}${decimals(2).format(Math.abs(pct))} %`;
   }
   const points = tidy(number * 100);
+  if (key !== undefined && MARGIN_LEVEL_KEYS.has(key)) return `${decimals(3).format(points)} %`;
   return `${decimals(3).format(points)} ${Math.abs(points) === 1 ? "punto" : "puntos"}`;
 }
 
 /** A range bound without the «+» or the standard-cost note: «0 %», «10 %», «1 punto». */
-function formatBound(value: string | number, unit: ParameterUnit): string {
-  if (unit !== "incremento") return formatParameter(value, unit);
+function formatBound(value: string | number, unit: ParameterUnit, key?: string): string {
+  if (unit !== "incremento") return formatParameter(value, unit, key);
   const number = Number(value);
   return Number.isFinite(number) ? `${decimals(2).format(tidy(number * 100))} %` : "—";
 }
 
 /** «Entre 0 % y 10 %», for the card's help and the range error. */
 export function formatRange(parameter: CostParameter): string {
-  return `Entre ${formatBound(parameter.minimum, parameter.unit)} y ${formatBound(parameter.maximum, parameter.unit)}`;
+  return `Entre ${formatBound(parameter.minimum, parameter.unit, parameter.key)} y ${formatBound(parameter.maximum, parameter.unit, parameter.key)}`;
 }
 
 /** What the input shows: both units are typed ×100 (percent or points). */
@@ -54,7 +65,8 @@ export function fromInputText(text: string): number | null {
 export function parameterError(text: string, parameter: CostParameter): string | null {
   const value = fromInputText(text);
   if (value === null) {
-    return parameter.unit === "incremento" ? "Escribe el porcentaje, por ejemplo 0,4 o 0." : "Escribe los puntos, por ejemplo 1 o 0,5.";
+    if (parameter.unit === "incremento") return "Escribe el porcentaje, por ejemplo 0,4 o 0.";
+    return readsAsPercent(parameter.unit, parameter.key) ? "Escribe el porcentaje, por ejemplo 13 o 12,5." : "Escribe los puntos, por ejemplo 1 o 0,5.";
   }
   const min = Number(parameter.minimum);
   const max = Number(parameter.maximum);

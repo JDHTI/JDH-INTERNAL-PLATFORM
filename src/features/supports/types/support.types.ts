@@ -75,6 +75,12 @@ export interface SupportDerived {
    * support counts as 0 (net cost = cost, suggested price = list price).
    */
   support_above_cost?: boolean;
+  /**
+   * «% Margen Garantizado»: the supplier minimum in use (API #187), the support's own or, left
+   * empty, the general «Mínimo apoyado por proveedor» of the Ajuste de criterios; the source says which.
+   */
+  supplier_min_margin_pct?: Decimal | null;
+  supplier_min_margin_source?: "propio" | "general" | null;
 }
 
 /** Cost of the support's SKU in the DWH with the quoter's rule, from the daily job. */
@@ -389,6 +395,17 @@ export interface SupportCatalogs {
   business_units?: VocabularyEntry[];
   channels?: VocabularyEntry[];
   programs?: VocabularyEntry[];
+  /** The warehouses of the master (API #187): a support's «Bodega» is its code. */
+  warehouses?: SupportWarehouse[];
+  /** The general «Mínimo apoyado por proveedor» (fraction, "0.13"), the floor of a % Margen Garantizado left without its own. */
+  supplier_minimum?: Decimal | null;
+}
+
+export interface SupportWarehouse {
+  code: string;
+  name: string;
+  /** Its operation center; null when the master does not say. */
+  co: string | null;
 }
 
 /** Fields a manager can change; null clears one. Only changed fields are sent. */
@@ -442,6 +459,8 @@ export interface CalcMethodRule {
   requires_on_create?: string[];
   shows: string[];
   help: string;
+  /** What «Valor apoyo» is in this type when it is not plain money or percent: «Margen garantizado óptimo» (API #187). */
+  value_label?: string | null;
 }
 
 /** `GET /supplier-supports/form-schema`: the creation form describes itself. */

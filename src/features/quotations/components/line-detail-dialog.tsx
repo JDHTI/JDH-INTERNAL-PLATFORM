@@ -443,7 +443,7 @@ function Detail({
                     <Row label="Sobre el costo">{formatMargin(support.share_of_cost)}</Row>
                     {support.required_margin_pct !== null && <Row label="Margen que exige">{formatMargin(support.required_margin_pct)}</Row>}
                     {support.guaranteed_margin_pct != null && (
-                      <Row label="Margen garantizado">{formatMargin(support.guaranteed_margin_pct)}</Row>
+                      <Row label="Margen garantizado óptimo">{formatMargin(support.guaranteed_margin_pct)}</Row>
                     )}
                     {support.supplier_min_margin_pct != null && (
                       <Row label="Margen mínimo proveedor">{formatMargin(support.supplier_min_margin_pct)}</Row>

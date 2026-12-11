@@ -28,7 +28,7 @@ function describeValue(state: unknown, parameter: CostParameter | undefined): st
   const raw = wrapped ? wrapped.value : state;
   const text =
     (typeof raw === "string" || typeof raw === "number") && parameter
-      ? formatParameter(raw, parameter.unit)
+      ? formatParameter(raw, parameter.unit, parameter.key)
       : typeof raw === "object"
         ? JSON.stringify(raw)
         : String(raw);

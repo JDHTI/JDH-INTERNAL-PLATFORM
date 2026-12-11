@@ -56,8 +56,29 @@ export const PRIORITY_LABELS: Record<string, string> = {
   alta: "Alta",
 };
 
-/** Methods whose supplier value is a fraction, entered and shown as a percentage. */
-export const PERCENT_METHODS = ["pct_costo", "pct_precio_lista", "pct_ventas", "puntos_margen", "margen_minimo"];
+/**
+ * Methods whose supplier value is a fraction, entered and shown as a percentage. «% Margen
+ * Garantizado» joined them with API #187: its value is the guaranteed optimal margin.
+ */
+export const PERCENT_METHODS = ["pct_costo", "pct_precio_lista", "pct_ventas", "puntos_margen", "margen_minimo", "precio_neto"];
+
+/** What a «% Margen Garantizado»'s value is called everywhere (API #187's `value_label`). */
+export const GUARANTEED_VALUE_LABEL = "Margen garantizado óptimo";
+
+/**
+ * The supplier minimum's hint where it is typed: it is optional since API #187, and empty it
+ * takes the general «Mínimo apoyado por proveedor» of the Ajuste de criterios.
+ */
+export function supplierMinimumHint(general: Decimal | null | undefined): string {
+  const value = toNumber(general);
+  return `Opcional. Vacío = Mínimo apoyado por proveedor del Ajuste de criterios${value === null ? "" : ` (${formatPct(value)})`}. Puede ser 0 o negativo, y menor que el ${GUARANTEED_VALUE_LABEL.toLowerCase()}.`;
+}
+
+/** «13 % (general)» or «15 % (propio)»: the supplier minimum a «% Margen Garantizado» uses, and where it comes from. */
+export function supplierMinimumText(value: Decimal | null | undefined, source: "propio" | "general" | null | undefined): string {
+  if (toNumber(value) === null) return "—";
+  return source ? `${formatPct(value ?? null)} (${source})` : formatPct(value ?? null);
+}
 
 /**
  * Names of the calc methods ("Tipo apoyo"), the same the API publishes in
@@ -170,7 +191,7 @@ export const SUPPORTED_MARGIN_HELP =
  * pricing), and the supplier's amount does not change.
  */
 export const GUARANTEED_EXCEPTION_HELP =
-  "Opcional, la decide JDH. Si la escribes, el precio apoyado mínimo sale con este margen y no con el garantizado: (costo − apoyo) / (1 − margen). Lo que pone el proveedor no cambia.";
+  "Opcional, la decide JDH. Si la escribes, el precio apoyado mínimo sale con este margen y no con el margen mínimo del proveedor: (costo − apoyo) / (1 − margen). Lo que pone el proveedor no cambia.";
 
 /** What wrote a support's current version (`last_origin`). */
 export const ORIGIN_LABELS: Record<string, string> = {
@@ -225,13 +246,13 @@ export function formatSupplierValue(
     case "pct_precio_lista":
     case "pct_ventas":
     case "margen_minimo":
+    case "precio_neto":
       return formatPct(value);
     case "puntos_margen":
       return `${plain.format(value * 100)} pp`;
     case "valor_unidad":
     case "valor_precio_lista":
     case "costo_neto":
-    case "precio_neto":
       return formatCop(value);
     default:
       return formatNumber(value);
@@ -239,8 +260,8 @@ export function formatSupplierValue(
 }
 
 /**
- * A support's value as people read it. «% Margen Garantizado» has no supplier
- * value: the supplier guarantees a margin at any selling price, so that margin is its value.
+ * A support's value as people read it. In a «% Margen Garantizado» the value is the guaranteed
+ * optimal margin (API #187 keeps `target_margin_pct` equal to it; older rows only had that one).
  */
 export function supportValueText(support: {
   calc_method: string | null;
@@ -248,7 +269,8 @@ export function supportValueText(support: {
   target_margin_pct: Decimal | null;
 }): string {
   if (support.calc_method === "precio_neto") {
-    return toNumber(support.target_margin_pct) === null ? "—" : `${formatPct(support.target_margin_pct)} garantizado`;
+    const margin = toNumber(support.supplier_value) !== null ? support.supplier_value : support.target_margin_pct;
+    return toNumber(margin) === null ? "—" : `${formatPct(margin)} garantizado óptimo`;
   }
   return formatSupplierValue(support.calc_method, support.supplier_value);
 }

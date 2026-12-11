@@ -291,3 +291,20 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
   - Sale solo si el reporte trae `has_errors_file`. El archivo dura un día.
   - `runBulkLoad` agrega `job_id` al reporte para poder pedirlo.
   - La tabla de la pantalla se corta en 500 errores; el archivo los trae todos.
+
+## % Margen Garantizado: el valor es el margen garantizado óptimo (API #187, 2026-12-10)
+
+- **Valor apoyo:** en el % Margen Garantizado el «Valor apoyo» es el margen garantizado óptimo, en porcentaje (18 es 18 %). `form-schema` lo marca con `value_kind: "percent"`, `requires: ["supplier_value"]` y `value_label: "Margen garantizado óptimo"`. El campo se llama «Valor apoyo: margen garantizado óptimo (%)».
+  - Ya no se pide «Margen garantizado» (`target_margin_pct`) aparte: el API lo mantiene igual al valor.
+  - En la edición el campo edita `supplier_value`; una fila anterior al #187 que solo tenga `target_margin_pct` lo muestra desde ahí.
+  - En la tabla, el detalle y el cotizador se dice «garantizado óptimo» («18 % garantizado óptimo», «Margen garantizado óptimo»).
+- **Margen mínimo garantizado proveedor:** pasa a opcional y puede ser 0 o negativo. La ayuda dice «Vacío = Mínimo apoyado por proveedor del Ajuste de criterios (13 %)», con el valor de `catalogs.supplier_minimum`.
+  - Validación en la UI, igual que el API: el mínimo va entre -100 % y el margen garantizado óptimo. El valor va de 0 a 99,99 % y, sin mínimo propio, debe quedar por encima del mínimo general. El 422 del API con `field: "supplier_value"` se marca en ese campo.
+  - El detalle muestra «Mínimo proveedor: 13 % (general)» o «15 % (propio)», de `derived.supplier_min_margin_pct` y `derived.supplier_min_margin_source`.
+- **Opciones del alcance:** `GET /supplier-supports/catalogs` trae las regionales, unidades de negocio y canales desde los maestros (no solo los ya usados); los MultiSelect los leen sin cambios. «Bodega» (`warehouse`) pasa de texto a un selector con búsqueda sobre `catalogs.warehouses`: muestra «CODE · nombre · C.O.», envía el código y deja «Sin restricción». Si el API no trae bodegas, se escribe a mano como antes.
+- **Carga masiva:** la ayuda de la plantilla dice que el Valor apoyo es el margen garantizado óptimo, que ya no hay columna «Margen garantizado» y que el mínimo del proveedor es opcional (vacío = el mínimo general).
+- **Ajuste de criterios:** el parámetro «Mínimo apoyado por proveedor» (`minimo_apoyado_proveedor`, unidad margen) se lee y se escribe en porcentaje («13 %»), no en puntos (`readsAsPercent` en `cost-settings/lib/format.ts`).
+
+## Excepciones de margen: pendientes e histórico (2026-12-10)
+
+La pantalla de solicitudes se divide en dos pestañas: «Solicitudes pendientes» (`status=pendiente`) e «Histórico de excepciones». El API filtra por un solo estado, así que el histórico tiene dos filtros, «Aprobadas» y «Rechazadas», en vez de mostrar las dos juntas. Cambiar de pestaña o de filtro vuelve a la página 1 y quita la selección para eliminar.
