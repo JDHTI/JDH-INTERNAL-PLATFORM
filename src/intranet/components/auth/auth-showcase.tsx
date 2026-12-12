@@ -1,4 +1,4 @@
-import { Logo } from "@/intranet/components/common/logo"
+import { PipolLogo } from "@/intranet/components/common/pipol-logo"
 import { FadeIn } from "@/intranet/components/motion/fade-in"
 import { WordReveal } from "@/intranet/components/motion/word-reveal"
 import { siteConfig } from "@/intranet/config/site"
@@ -22,6 +22,12 @@ import { ShowcasePhotos } from "./showcase-photos"
  * The panel is ink in both themes, like the sidebar and the footer:
  * `--color-ink`/`--color-on-ink` are the tokens that stay fixed across themes
  * (see the note in `globals.css`).
+ *
+ * Opens with the PIPOL wordmark (white), where the JDH lockup was; the
+ * company signs at the top right of the form column instead (`LoginLayout`).
+ * No «Intranet corporativa» label and no mono type: everything is Centrale.
+ * The rule above the sedes is the tertiary blue, a line under white text
+ * (blue on ink is 2.25:1, never a text color here).
  */
 export function AuthShowcase() {
   return (
@@ -33,16 +39,10 @@ export function AuthShowcase() {
       <ShowcasePhotos />
 
       <FadeIn delay={0.05}>
-        <Logo variant="lockup" tone="white" height={30} priority />
+        <PipolLogo tone="white" height={40} />
       </FadeIn>
 
       <div className="flex flex-col gap-3 lg:gap-5">
-        <FadeIn delay={0.15} y={8}>
-          <p className="font-mono text-xs tracking-[0.08em] text-[var(--color-on-ink-muted)] uppercase">
-            Intranet corporativa
-          </p>
-        </FadeIn>
-
         <WordReveal
           as="h1"
           text="Movemos el alimento de Colombia."
@@ -57,8 +57,8 @@ export function AuthShowcase() {
         </FadeIn>
 
         <FadeIn delay={0.95} y={8} className="hidden lg:block">
-          <div className="mt-4 flex flex-col gap-2 border-t border-[var(--color-ink-border)] pt-5">
-            <p className="font-mono text-xs tracking-[0.08em] text-[var(--color-on-ink-muted)] uppercase">
+          <div className="mt-4 flex flex-col gap-2 border-t-2 border-[var(--color-tertiary)] pt-5">
+            <p className="text-sm font-medium text-[var(--color-on-ink)]">
               {siteConfig.sedes.length} sedes en Colombia
             </p>
             <p className="text-sm text-[var(--color-on-ink-muted)]">

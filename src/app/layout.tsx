@@ -56,13 +56,17 @@ export const viewport: Viewport = {
  * The public PQRSF form is always light: it is the company's face to
  * customers, not a workspace, so it does not follow the platform's theme. Its
  * popups render in portals outside the page, which is why the theme is decided
- * here for the whole document and not on a wrapper.
+ * here for the whole document and not on a wrapper. The sign-in screen
+ * (`/login` and its cookie policy) is always light too (2026-12-11); arriving
+ * there without a full load (signing out) is covered by `LightThemeLock`.
  */
 const themeScript = `
 (function () {
   try {
     var path = window.location.pathname;
-    var alwaysLight = path === '/pqrsf' || path.indexOf('/pqrsf/') === 0;
+    var alwaysLight =
+      path === '/pqrsf' || path.indexOf('/pqrsf/') === 0 ||
+      path === '/login' || path.indexOf('/login/') === 0;
     var stored = localStorage.getItem('jdh-theme');
     var mode = alwaysLight
       ? 'light'
