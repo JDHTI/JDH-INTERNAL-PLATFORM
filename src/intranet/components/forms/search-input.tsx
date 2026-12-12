@@ -17,8 +17,10 @@ export interface SearchInputProps extends Omit<
 
 /**
  * Search field with a leading magnifier icon and an optional shortcut hint.
- * `light` (44px) is for content surfaces (directory, etc.); `dark` (40px) is
- * the global search in the black header, styled with on-ink overlays.
+ * `light` (44px) is for content surfaces (directory, etc.); `dark` (44px too)
+ * is the global search in the black header: a 12% white fill and a white
+ * magnifier so it reads as the bar's main control, ink again while typing.
+ * Placeholder (64% white) on that fill: 5.9:1.
  */
 export function SearchInput({
   variant = "light",
@@ -34,7 +36,7 @@ export function SearchInput({
         aria-hidden
         className={cn(
           "pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2",
-          isDark ? "text-[var(--color-on-ink-muted)]" : "text-muted-foreground"
+          isDark ? "text-[var(--color-on-ink)]" : "text-muted-foreground"
         )}
       />
       <input
@@ -44,7 +46,7 @@ export function SearchInput({
           // pr-20 deja sitio a una pista como «Ctrl K», más ancha que «⌘K».
           kbdHint ? "pr-20" : "pr-3",
           isDark
-            ? "h-10 border border-[var(--color-ink-border)] bg-[var(--overlay-on-dark-08)] text-[var(--color-on-ink)] placeholder:text-[var(--color-on-ink-muted)] focus-visible:border-[var(--color-on-ink)]"
+            ? "h-11 border border-[var(--overlay-on-dark-16)] bg-[var(--overlay-on-dark-12)] text-[var(--color-on-ink)] placeholder:text-[var(--color-on-ink-muted)] hover:border-[var(--overlay-on-dark-38)] focus-visible:border-[var(--color-on-ink)] focus-visible:bg-[var(--color-ink)]"
             : "h-11 border border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           className
         )}

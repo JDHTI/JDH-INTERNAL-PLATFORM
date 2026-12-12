@@ -15,8 +15,8 @@ const formatter = new Intl.DateTimeFormat("es-CO", {
  * Texto normal con la inicial en mayúscula («Miércoles, 9 de diciembre de
  * 2026»), no la mono en versalitas de antes: en 12px, espaciada y en
  * mayúsculas costaba leerla, y su gris (`muted-foreground`, neutral-500) no
- * llegaba a 4.5:1. Toma el color del hero (`currentColor`) al 75%: ink sobre
- * la pared clara del banner (~7:1) o blanco sobre ink en mobile (~10:1).
+ * llegaba a 4.5:1. Toma el blanco del hero (`currentColor`) al 75%: sobre el
+ * borde oscuro de los banners o sobre ink, por encima de 9:1.
  *
  * Server Component (ya no lleva intervalo ni estado): la página raíz es
  * dinámica (`requireUser()` la fuerza a `ƒ`), así que se re-renderiza en cada

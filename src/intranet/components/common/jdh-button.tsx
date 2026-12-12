@@ -23,8 +23,10 @@ const jdhButtonVariants = cva(
   {
     variants: {
       variant: {
+        // Hover in the tertiary blue with white text (7.5:1), on both
+        // primaries: the one flash of color a black-and-white page gets.
         primary:
-          "bg-primary text-primary-foreground hover:bg-[var(--color-ink-hover)] dark:border-[var(--color-ink-border)]",
+          "bg-primary text-primary-foreground hover:bg-[var(--color-tertiary)] hover:text-[var(--color-on-tertiary)] dark:border-[var(--color-ink-border)]",
         secondary:
           "border-[var(--color-border-strong)] text-foreground hover:border-foreground hover:bg-accent",
         ghost: "text-foreground hover:bg-accent",
@@ -32,7 +34,7 @@ const jdhButtonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20",
         "primary-on-ink":
-          "bg-[var(--color-on-ink)] text-[var(--color-ink)] ring-offset-transparent hover:bg-[var(--color-on-ink-muted)] focus-visible:ring-[var(--color-focus-on-ink)]",
+          "bg-[var(--color-on-ink)] text-[var(--color-ink)] ring-offset-transparent hover:bg-[var(--color-tertiary)] hover:text-[var(--color-on-tertiary)] focus-visible:ring-[var(--color-focus-on-ink)]",
         "outline-on-ink":
           "border-[var(--color-ink-border)] text-[var(--color-on-ink)] ring-offset-transparent hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-[var(--color-focus-on-ink)]",
       },

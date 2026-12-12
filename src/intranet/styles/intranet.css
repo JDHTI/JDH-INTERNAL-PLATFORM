@@ -102,11 +102,25 @@
   --color-on-ink-muted: var(--overlay-on-dark-64);
   --color-ink-border: var(--overlay-on-dark-12);
 
-  /* Fondo del hero de la home a la izquierda del banner: el color del borde
-     izquierdo de public/photos/hero-home.jpg (promedio muestreado), así el
-     banner sin recorte continúa sin costura. Fijo en los dos temas, como la
-     foto. Ink encima: 8.9:1. Si cambia el banner, se vuelve a muestrear. */
-  --color-home-hero-fill: #b6bebf;
+  /* Fondo del hero de la home a la izquierda de cada banner: el color del
+     borde izquierdo de public/photos/hero-1.png y hero-2.png (muestreado), así
+     el banner sin recorte continúa sin costura. Fijos en los dos temas, como
+     las fotos. Si cambia un banner, se vuelve a muestrear. */
+  --color-home-hero-1-fill: #010101;
+  --color-home-hero-2-fill: #121211;
+
+  /* Azul terciario de marca (habilitado 2026-12-11): el negro y el blanco
+     predominan; el azul es un destello: el hover y los desplegables abiertos
+     de la barra del menú, la opción activa del buscador, la página actual de
+     los paneles y de «Explorar todo», el botón de un desplegable abierto, las
+     líneas bajo los títulos de «Explorar todo» y el hover de los botones
+     primarios. Fijo en los dos temas.
+     Medido: blanco sobre azul 7.5:1, blanco al 85% sobre azul 5.96:1, azul
+     sobre blanco 7.5:1. Azul sobre ink: 2.25:1, así que sobre negro va solo
+     como RELLENO con texto blanco, nunca como texto ni como única línea que
+     marque un estado. */
+  --color-tertiary: #28568c;
+  --color-on-tertiary: var(--neutral-0);
 
   /* Dorado de los quinquenios: el de la pieza gráfica mensual, solo como
      texto sobre ink (el bloque de quinquenios de la home). Sobre ink
