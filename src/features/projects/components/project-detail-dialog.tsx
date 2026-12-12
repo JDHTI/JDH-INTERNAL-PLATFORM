@@ -23,7 +23,7 @@ import {
 } from "./editable-fields";
 import OwnerSelect from "./owner-select";
 import PresenceAvatars from "./presence-avatars";
-import { ColorSwatches } from "./project-color";
+import { ColorSwatches } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 /**

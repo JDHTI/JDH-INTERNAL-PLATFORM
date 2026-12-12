@@ -21,7 +21,7 @@ import { cn } from "@/shared/lib/utils";
 import { byPosition } from "../lib/format";
 import type { ProjectFolder } from "../types/project.types";
 import PresenceAvatars from "./presence-avatars";
-import { ColorDot } from "./project-color";
+import { ColorDot } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 /**

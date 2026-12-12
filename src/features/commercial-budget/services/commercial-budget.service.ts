@@ -8,6 +8,7 @@ import type {
   BudgetPeriod,
   BudgetPermissions,
   BudgetUploadReport,
+  HiddenRep,
   Period,
   RepBudget,
   SyncRun,
@@ -74,6 +75,19 @@ export function closeBudgetPeriod(period: Period): Promise<BudgetPeriod> {
 
 export function reopenBudgetPeriod(period: Period): Promise<BudgetPeriod> {
   return apiFetch<BudgetPeriod>(`${month(period)}/reopen`, { method: "POST" });
+}
+
+/**
+ * Puts a rep on the hidden list (every month, everyone): needs `can_manage`. 403 out of scope,
+ * 400 for a code that is not in the master; hiding twice keeps the first.
+ */
+export function hideSalesperson(code: string, note?: string): Promise<HiddenRep> {
+  return apiFetch<HiddenRep>(`${BASE}/hidden/${encodeURIComponent(code)}`, { method: "PUT", body: { note: note?.trim() || undefined } });
+}
+
+/** 404 when the rep was not hidden. */
+export function showSalesperson(code: string): Promise<void> {
+  return apiFetch<void>(`${BASE}/hidden/${encodeURIComponent(code)}`, { method: "DELETE" });
 }
 
 /** BI's template shape: groups by regional and team with their totals, with the same filters. */

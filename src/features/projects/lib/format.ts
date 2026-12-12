@@ -1,4 +1,5 @@
 import type { BadgeTone } from "@/shared/components/ui/badge";
+import { PALETTE_LABELS } from "@/shared/components/ui/palette-color";
 
 import type { CatalogOption, Person, Project } from "../types/project.types";
 
@@ -29,15 +30,7 @@ export const TASK_STATUS_LABELS: Record<string, string> = {
 
 export const COLOR_LABELS: Record<string, string> = {
   default: "Predeterminado",
-  gray: "Gris",
-  brown: "Marrón",
-  orange: "Naranja",
-  yellow: "Amarillo",
-  green: "Verde",
-  blue: "Azul",
-  purple: "Morado",
-  pink: "Rosado",
-  red: "Rojo",
+  ...PALETTE_LABELS,
 };
 
 /** The catalog's options, or the built-in labels while it loads or if it fails. */

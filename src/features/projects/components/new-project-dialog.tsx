@@ -15,7 +15,7 @@ import { useCreateProject } from "../hooks/use-projects";
 import { todayIso } from "../lib/format";
 import type { Person, Project, ProjectFolder } from "../types/project.types";
 import OwnerSelect from "./owner-select";
-import { ColorSwatches } from "./project-color";
+import { ColorSwatches } from "@/shared/components/ui/palette-color";
 import { useProjectsContext } from "./projects-context";
 
 export default function NewProjectDialog({

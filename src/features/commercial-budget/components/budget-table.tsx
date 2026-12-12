@@ -1,15 +1,27 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { ChevronDown, History, Users } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
+import { ChevronDown, EyeOff, History, RotateCcw, Users } from "lucide-react";
 
 import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
+import {
+  ColorSwatches,
+  colorStyle,
+  colorTint,
+  hasColor,
+  PALETTE_KEYS,
+  PALETTE_LABELS,
+  type PaletteKey,
+} from "@/shared/components/ui/palette-color";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useUpdateBudgets } from "../hooks/use-commercial-budget";
+import type { TeamColors } from "../hooks/use-team-colors";
 import {
   formatChange,
   formatCount,
@@ -133,8 +145,23 @@ const rank = (order: string[], key: string) => {
   return index === -1 ? order.length : index;
 };
 
-/** Folded groups; everything starts open. */
-function useFoldedSet() {
+const regionalFold = (regional: string) => `r:${regional}`;
+const teamFold = (regional: string, team: string) => `t:${regional}|${team}`;
+
+/** Every group of the month as the filters leave it: what «Colapsar todo» folds. */
+export function foldKeys(board: BudgetBoard): string[] {
+  return buildTree(board).flatMap((regional) => [regionalFold(regional.key), ...regional.teams.map((team) => teamFold(regional.key, team.key))]);
+}
+
+export interface Folding {
+  folded: Set<string>;
+  toggle: (key: string) => void;
+  foldAll: (keys: string[]) => void;
+  expandAll: () => void;
+}
+
+/** Folded groups; everything starts open. It lives above the table, next to the filters. */
+export function useFolding(): Folding {
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const toggle = (key: string) =>
     setFolded((current) => {
@@ -142,7 +169,7 @@ function useFoldedSet() {
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  return { folded, toggle };
+  return { folded, toggle, foldAll: (keys) => setFolded(new Set(keys)), expandAll: () => setFolded(new Set()) };
 }
 
 /**
@@ -151,8 +178,23 @@ function useFoldedSet() {
  * the month, and the budget (editable for whoever fills it while the month is open); then the
  * variation against last year and the compliance. The rep column stays pinned when it scrolls.
  */
-export default function BudgetTable({ board, editable }: { board: BudgetBoard; editable: boolean }) {
-  const { folded, toggle } = useFoldedSet();
+export default function BudgetTable({
+  board,
+  editable,
+  canHide,
+  folding,
+  teamColors,
+  onHide,
+}: {
+  board: BudgetBoard;
+  editable: boolean;
+  /** Offer «Ocultar» on each rep: `can_manage` and an open month. */
+  canHide: boolean;
+  folding: Folding;
+  teamColors: TeamColors;
+  onHide: (row: RepRow) => void;
+}) {
+  const { folded, toggle } = folding;
   const [history, setHistory] = useState<RepRow | null>(null);
   const period = board.period.period;
 
@@ -205,7 +247,8 @@ export default function BudgetTable({ board, editable }: { board: BudgetBoard; e
             </tr>
           </thead>
           {tree.map((regional) => {
-            const regionalOpen = !folded.has(`r:${regional.key}`);
+            const regionalKey = regionalFold(regional.key);
+            const regionalOpen = !folded.has(regionalKey);
             return (
               <tbody key={regional.key} className="border-t border-border">
                 <GroupRow
@@ -213,22 +256,27 @@ export default function BudgetTable({ board, editable }: { board: BudgetBoard; e
                   label={regional.label}
                   totals={regional.totals}
                   open={regionalOpen}
-                  onToggle={() => toggle(`r:${regional.key}`)}
+                  onToggle={() => toggle(regionalKey)}
                   count={regional.teams.reduce((sum, team) => sum + team.rows.length, 0)}
                 />
                 {regionalOpen &&
                   regional.teams.map((team) => {
-                    const teamFold = `t:${regional.key}|${team.key}`;
-                    const teamOpen = !folded.has(teamFold);
+                    const teamKey = teamFold(regional.key, team.key);
+                    const teamOpen = !folded.has(teamKey);
+                    // Rows with no team take no color: «Sin equipo» is not a team.
+                    const teamName = team.key === NONE ? null : team.label;
+                    const color = teamColors.colorOf(teamName);
                     return (
-                      <Fragment key={teamFold}>
+                      <Fragment key={teamKey}>
                         <GroupRow
                           level="team"
                           label={team.label}
                           totals={team.totals}
                           open={teamOpen}
-                          onToggle={() => toggle(teamFold)}
+                          onToggle={() => toggle(teamKey)}
                           count={team.rows.length}
+                          color={color}
+                          colorControl={color && teamName ? <TeamColorPicker team={teamName} color={color} teamColors={teamColors} /> : null}
                         />
                         {teamOpen &&
                           team.rows.map((row) => (
@@ -237,7 +285,10 @@ export default function BudgetTable({ board, editable }: { board: BudgetBoard; e
                               row={row}
                               period={period}
                               editable={editable && row.salesperson_code !== NO_REP}
+                              canHide={canHide && row.salesperson_code !== NO_REP && !row.hidden}
+                              color={color}
                               onHistory={() => setHistory(row)}
+                              onHide={() => onHide(row)}
                             />
                           ))}
                       </Fragment>
@@ -280,6 +331,8 @@ function GroupRow({
   open,
   onToggle,
   count,
+  color = null,
+  colorControl = null,
 }: {
   level: "regional" | "team";
   label: string;
@@ -287,37 +340,80 @@ function GroupRow({
   open: boolean;
   onToggle: () => void;
   count: number;
+  /** A team's color: the row takes its tint (DESIGN.md §7.7); the figures stay in text color. */
+  color?: PaletteKey | null;
+  colorControl?: React.ReactNode;
 }) {
   const regional = level === "regional";
   return (
-    <tr className={cn(regional ? "bg-canvas-subtle font-semibold" : "font-medium", "border-t border-border")}>
-      <th scope="rowgroup" className={cn("sticky left-0 z-[1] border-r border-border px-2 py-1.5 text-left", regional ? "bg-canvas-subtle" : "bg-surface")}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className={cn(
-            "flex w-full min-w-0 items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11",
-            !regional && "pl-4"
-          )}
-        >
-          <ChevronDown className={cn("size-4 shrink-0 text-text-secondary transition-transform duration-150", !open && "-rotate-90")} aria-hidden="true" />
-          <span className="min-w-0 truncate" title={label}>{label}</span>
-          <span className="shrink-0 text-xs font-normal text-text-secondary tabular-nums">· {formatCount(count)}</span>
-        </button>
+    <tr
+      style={colorStyle(color)}
+      className={cn(regional ? "bg-canvas-subtle font-semibold" : "font-medium", color && colorTint, "border-t border-border")}
+    >
+      <th
+        scope="rowgroup"
+        className={cn(
+          "sticky left-0 z-[1] border-r border-border px-2 py-1.5 text-left",
+          regional ? "bg-canvas-subtle" : color ? colorTint : "bg-surface"
+        )}
+      >
+        <div className={cn("flex min-w-0 items-center gap-1", !regional && "pl-4")}>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
+          >
+            {/* On a tint only --text-primary is measured to pass AA (DESIGN.md §7.7). */}
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform duration-150", color ? "text-text-primary" : "text-text-secondary", !open && "-rotate-90")}
+              aria-hidden="true"
+            />
+            <span className="min-w-0 truncate" title={label}>{label}</span>
+            <span className={cn("shrink-0 text-xs font-normal tabular-nums", color ? "text-text-primary" : "text-text-secondary")}>· {formatCount(count)}</span>
+          </button>
+          {colorControl}
+        </div>
       </th>
       {totals ? <TotalCells totals={totals} /> : <td colSpan={15} />}
     </tr>
   );
 }
 
-function RepRowView({ row, period, editable, onHistory }: { row: RepRow; period: Period; editable: boolean; onHistory: () => void }) {
+const iconButton =
+  "flex size-7 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:bg-canvas-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-md:size-11";
+
+function RepRowView({
+  row,
+  period,
+  editable,
+  canHide,
+  color,
+  onHistory,
+  onHide,
+}: {
+  row: RepRow;
+  period: Period;
+  editable: boolean;
+  canHide: boolean;
+  /** The team's color, drawn as an edge on the rep's name cell. */
+  color: PaletteKey | null;
+  onHistory: () => void;
+  onHide: () => void;
+}) {
   const name = row.name ?? row.salesperson_code;
   const noRep = row.salesperson_code === NO_REP;
   const months = row.average.months;
   return (
     <tr className="group border-t border-border hover:bg-primary-subtle">
-      <th scope="row" className="sticky left-0 z-[1] border-r border-border bg-surface px-2 py-1 pl-9 text-left font-normal group-hover:bg-[image:linear-gradient(var(--primary-subtle),var(--primary-subtle))]">
+      <th
+        scope="row"
+        style={colorStyle(color)}
+        className={cn(
+          "sticky left-0 z-[1] border-r border-border bg-surface px-2 py-1 pl-9 text-left font-normal group-hover:bg-[image:linear-gradient(var(--primary-subtle),var(--primary-subtle))]",
+          color && "shadow-[inset_4px_0_0_var(--item-color)]"
+        )}
+      >
         <div className="flex min-w-0 items-center gap-1.5">
           <div className="min-w-0 flex-1">
             <span className="block truncate font-medium" title={name}>{name}</span>
@@ -328,15 +424,25 @@ function RepRowView({ row, period, editable, onHistory }: { row: RepRow; period:
                   Inactivo
                 </Badge>
               )}
+              {row.hidden && (
+                <Badge tone="neutral" className="px-1 py-0 text-[11px]" title="Está en la lista de ocultos, pero se movió este mes: cuenta en el presupuesto">
+                  Oculto
+                </Badge>
+              )}
             </span>
           </div>
+          {canHide && (
+            <button type="button" onClick={onHide} aria-label={`Ocultar a ${name}`} title="Ocultar vendedor" className={iconButton}>
+              <EyeOff className="size-4" aria-hidden="true" />
+            </button>
+          )}
           {!noRep && (
             <button
               type="button"
               onClick={onHistory}
               aria-label={`Historial del presupuesto de ${name}`}
               title="Historial del presupuesto"
-              className="flex size-7 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:bg-canvas-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-md:size-11"
+              className={iconButton}
             >
               <History className="size-4" aria-hidden="true" />
             </button>
@@ -358,6 +464,45 @@ function RepRowView({ row, period, editable, onHistory }: { row: RepRow; period:
       <td className={cn(num, groupStart)}>{formatChange(row.derived.variation)}</td>
       <td className={num}>{formatPercent(row.derived.compliance)}</td>
     </tr>
+  );
+}
+
+/** The swatch on a team's subtotal: pick its color from the palette, or go back to the automatic one. */
+function TeamColorPicker({ team, color, teamColors }: { team: string; color: PaletteKey; teamColors: TeamColors }) {
+  const custom = teamColors.isCustom(team);
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label={`Color del equipo ${team}: ${PALETTE_LABELS[color]}. Cambiar`}
+        title="Cambiar el color del equipo"
+        className="flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-canvas-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-md:size-11"
+      >
+        <span aria-hidden="true" style={colorStyle(color)} className="size-3 rounded-full bg-[var(--item-color)] ring-1 ring-border-control" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
+          <Popover.Popup className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface-raised p-4 text-left text-text-primary shadow-modal outline-none">
+            <Popover.Title className="truncate text-sm font-semibold">{team}</Popover.Title>
+            <Popover.Description className="mt-0.5 text-[13px] font-normal text-text-secondary">
+              Solo en tu navegador. {custom ? "Elegiste este color." : "Color automático, el mismo para todos."}
+            </Popover.Description>
+            <div className="mt-3 font-normal">
+              <ColorSwatches
+                legend="Color"
+                value={color}
+                onChange={(next) => hasColor(next) && teamColors.setColor(team, next)}
+                options={PALETTE_KEYS.map((key) => ({ value: key, label: PALETTE_LABELS[key] }))}
+              />
+            </div>
+            {custom && (
+              <Button variant="ghost" size="sm" className="mt-3 max-md:h-11" onClick={() => teamColors.reset(team)}>
+                <RotateCcw aria-hidden="true" /> Restablecer
+              </Button>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

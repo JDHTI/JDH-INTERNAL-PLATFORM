@@ -440,6 +440,12 @@ token `--project-<llave>` con un tono para claro y otro un escalón más luminos
 - **Organizan, no comunican estado.** El estado del proyecto va en su badge (§7.5). El color
   es una marca que el equipo pone para agrupar, y siempre va junto al nombre, nunca solo.
 - `default` no tiene token: la carpeta o el proyecto queda sin punto ni tinte.
+- **Los equipos del Presupuesto comercial usan la misma paleta** (`palette-color.tsx`, en
+  `shared`). Cada quien la activa en su navegador («Colores de equipo»). El subtotal del equipo
+  lleva el tinte y sus vendedores un borde de 4px en el color sólido. Las cifras, el contador y
+  la flecha del subtotal van en `--text-primary`, el único texto medido sobre el tinte. Cada
+  equipo recibe un color automático derivado de su nombre, y la persona puede elegir otro
+  de la paleta.
 
 ---
 
