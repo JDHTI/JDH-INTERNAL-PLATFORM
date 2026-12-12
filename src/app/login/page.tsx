@@ -61,7 +61,7 @@ export default async function LoginPage({
         <p className="text-xs text-[var(--color-text-secondary)]">
           Al iniciar sesión aceptas las cookies necesarias para mantener tu sesión abierta.{" "}
           <Link
-            href="/login/cookies"
+            href="/politica-de-cookies"
             className="font-medium text-[var(--color-tertiary)] underline underline-offset-2"
           >
             Ver la política de cookies
