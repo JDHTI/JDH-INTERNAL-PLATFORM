@@ -14,3 +14,16 @@
  */
 export const inkPanel =
   "border border-[var(--overlay-on-dark-16)] bg-[var(--color-ink)] text-[var(--color-on-ink)] shadow-none ring-0 [color-scheme:dark] [scrollbar-color:var(--overlay-on-dark-38)_transparent] [scrollbar-width:thin]"
+
+/**
+ * What is selected in a panel of the black chrome (the page you are on in
+ * «Explorar todo», an open dropdown's button): the tertiary blue as a fill
+ * with white text (7.5:1). Blue alone on ink is 2.25:1, so it is never a text
+ * color here, and a blue line never marks a state without white text.
+ */
+export const inkHighlight =
+  "bg-[var(--color-tertiary)] text-[var(--color-on-tertiary)]"
+
+/** A trigger whose dropdown is open (Radix `data-state=open`). */
+export const inkTriggerOpen =
+  "data-[state=open]:bg-[var(--color-tertiary)] data-[state=open]:text-[var(--color-on-tertiary)]"

@@ -30,12 +30,14 @@ import { inkPanel } from "./ink-panel"
  */
 const BORDE_DEL_HEADER = 13
 
+/** Under the pointer or the arrow keys: 8% white, white text. */
 const itemClass =
   "gap-3 rounded-md px-2 py-2 text-sm text-[var(--color-on-ink-muted)] focus:bg-[var(--overlay-on-dark-08)] focus:text-[var(--color-on-ink)] not-data-[variant=destructive]:focus:**:text-[var(--color-on-ink)]"
 
 /**
  * Menú de la persona en el header. Un solo control, con la misma forma que
- * los otros del header (44px, hover en blanco al 8%, abierto al 12%): la
+ * los otros del header (44px, hover en blanco al 8%, abierto en el azul
+ * terciario): la
  * foto y el nombre, y el chevron. El cargo ya no va en la barra; va en el
  * panel, con el correo.
  *
@@ -79,7 +81,7 @@ export function UserMenu() {
         <button
           type="button"
           aria-label={`Menú de ${user.name}`}
-          className="flex h-11 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-left transition-colors outline-none hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)] data-[state=open]:bg-[var(--overlay-on-dark-12)]"
+          className="flex h-11 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-left transition-colors outline-none hover:bg-[var(--overlay-on-dark-08)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-on-ink)] data-[state=open]:bg-[var(--color-tertiary)] [&[data-state=open]_svg]:text-[var(--color-on-tertiary)]"
         >
           <InitialsAvatar
             name={user.name}

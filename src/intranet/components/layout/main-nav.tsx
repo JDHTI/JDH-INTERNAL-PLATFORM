@@ -26,11 +26,15 @@ const itemBase =
 
 // El activo se distingue por el texto blanco y la barra inferior de 3px, no
 // solo por el color: se lee de un vistazo y también sin distinguir tonos de
-// gris. Sin fondo sombreado, ni en el activo ni en el hover (2026-12-09): el
-// hover solo aclara las letras.
+// gris. Sin fondo sombreado, ni en el activo ni en el hover (2026-12-09).
+// La barra del activo es blanca; el hover la pinta en el azul terciario
+// (2026-12-11), igual que un desplegable abierto (ver `NavPanel`). El azul
+// sobre ink da 2.25:1: es un destello que acompaña a las letras que se
+// aclaran, no lo que marca el estado.
 const itemActive = "border-[var(--color-on-ink)] text-[var(--color-on-ink)]"
 // on-ink-muted sobre ink: 7.6:1.
-const itemIdle = "text-[var(--color-on-ink-muted)] hover:text-[var(--color-on-ink)]"
+const itemIdle =
+  "text-[var(--color-on-ink-muted)] hover:border-[var(--color-tertiary)] hover:text-[var(--color-on-ink)]"
 
 /**
  * Horizontal main navigation under the header. Items come from the module

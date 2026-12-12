@@ -15,7 +15,7 @@ import type { ModuleDefinition } from "@/intranet/lib/modules"
 import { cn } from "@/intranet/lib/utils"
 import { DATTA_GO } from "@/shared/config/datta-go"
 
-import { inkPanel } from "./ink-panel"
+import { inkHighlight, inkPanel } from "./ink-panel"
 
 /**
  * «Explorar todo»: the full map of the intranet (see `mega-menu.config.ts`
@@ -86,8 +86,10 @@ export function MegaMenu() {
     cn(
       "block rounded-md px-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-focus-on-ink)]",
       sub ? "py-1 text-sm" : "py-1.5 text-[0.9375rem] font-medium",
+      // The page you are on: the tertiary blue fill with white text (7.5:1),
+      // the same blue that marks the section in the bar. Hover: 8% white.
       pathname === href
-        ? "bg-[var(--overlay-on-dark-12)] text-[var(--color-on-ink)]"
+        ? inkHighlight
         : sub
           ? "text-[var(--color-on-ink-muted)] hover:bg-[var(--overlay-on-dark-08)] hover:text-[var(--color-on-ink)]"
           : "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]"
@@ -105,7 +107,7 @@ export function MegaMenu() {
         className={cn(
           jdhButtonVariants({ variant: "ghost", size: "icon" }),
           "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]",
-          open && "bg-[var(--overlay-on-dark-12)]"
+          open && cn(inkHighlight, "hover:bg-[var(--color-tertiary)]")
         )}
       >
         <LayoutGrid />
@@ -125,9 +127,11 @@ export function MegaMenu() {
         <div className="mx-auto grid w-full max-w-[var(--container-wide)] gap-8 px-6 pt-8 pb-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6">
           {groups.map((group) => (
             <section key={group.id} aria-labelledby={`mega-${group.id}`}>
+              {/* Group titles over a tertiary blue rule: the blue as a line
+                  under gray text, never as the text color (2.25:1 on ink). */}
               <h2
                 id={`mega-${group.id}`}
-                className="mb-3 border-b border-[var(--color-ink-border)] px-2 pb-2 text-sm font-medium text-[var(--color-on-ink-muted)]"
+                className="mb-3 border-b-2 border-[var(--color-tertiary)] px-2 pb-2 text-sm font-medium text-[var(--color-on-ink-muted)]"
               >
                 {group.title}
               </h2>

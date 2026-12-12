@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/intranet/components/ui/dropdown-menu"
 import { useThemeTransition } from "@/intranet/hooks/use-theme-transition"
+import { inkPanel } from "@/intranet/components/layout/ink-panel"
 import { cn } from "@/intranet/lib/utils"
 
 import { jdhButtonVariants } from "./jdh-button"
@@ -36,6 +37,13 @@ export function ThemeSwitcher({
 }) {
   const { theme, setThemeWithTransition } = useThemeTransition()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const onInk = variant === "on-ink"
+  // On the header the menu is an ink panel attached to the bar's bottom edge
+  // (13px below the 44px trigger), like the user menu; the row under the
+  // pointer or the arrow keys gets 8% white.
+  const itemClass = onInk
+    ? "py-1.5 text-[var(--color-on-ink-muted)] focus:bg-[var(--overlay-on-dark-08)] focus:text-[var(--color-on-ink)] focus:**:text-[var(--color-on-ink)]"
+    : undefined
 
   return (
     <DropdownMenu>
@@ -47,7 +55,10 @@ export function ThemeSwitcher({
           className={cn(
             jdhButtonVariants({ variant: "ghost", size: "icon" }),
             variant === "on-ink" &&
-              "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]",
+              cn(
+                "text-[var(--color-on-ink)] hover:bg-[var(--overlay-on-dark-08)]",
+                "data-[state=open]:bg-[var(--color-tertiary)] data-[state=open]:text-[var(--color-on-tertiary)]"
+              ),
             className
           )}
         >
@@ -55,22 +66,31 @@ export function ThemeSwitcher({
           <Moon className="hidden dark:block" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={onInk ? 13 : undefined}
+        className={cn(
+          "w-40",
+          onInk &&
+            "rounded-t-none rounded-b-lg border-t-0 p-1.5 data-open:animate-none data-closed:animate-none " +
+              inkPanel
+        )}
+      >
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(value) =>
             setThemeWithTransition(value, triggerRef.current)
           }
         >
-          <DropdownMenuRadioItem value="light">
+          <DropdownMenuRadioItem value="light" className={itemClass}>
             <Sun />
             Claro
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">
+          <DropdownMenuRadioItem value="dark" className={itemClass}>
             <Moon />
             Oscuro
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">
+          <DropdownMenuRadioItem value="system" className={itemClass}>
             <Monitor />
             Sistema
           </DropdownMenuRadioItem>

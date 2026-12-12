@@ -101,7 +101,7 @@ export function NavPanel({
         }}
         className={cn(
           triggerClassName,
-          "group/trigger aria-expanded:text-[var(--color-on-ink)]"
+          "group/trigger aria-expanded:border-[var(--color-tertiary)] aria-expanded:text-[var(--color-on-ink)]"
         )}
       >
         {item.logo ? (
@@ -169,11 +169,13 @@ export function NavPanel({
                     href={link.href as Route}
                     aria-current={current ? "page" : undefined}
                     onClick={close}
+                    // The page you are on: the top rule in the tertiary blue,
+                    // like the active item of the bar. Hover: the rule in white.
                     className={cn(
                       "flex h-full flex-col gap-2 border-t pt-4 pb-2 transition-colors",
                       "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-focus-on-ink)]",
                       current
-                        ? "border-[var(--color-on-ink)]"
+                        ? "border-[var(--color-tertiary)]"
                         : "border-[var(--color-ink-border)] hover:border-[var(--color-on-ink)]"
                     )}
                   >

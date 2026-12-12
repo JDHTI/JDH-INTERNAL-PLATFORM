@@ -86,8 +86,9 @@ const MAX_RESULTADOS = 9
  * despliega nada. Cuelga del borde inferior del header a todo el ancho, igual
  * que los paneles del menú (`NavPanel`): a la izquierda lo buscado y cuántas
  * secciones hay, a la derecha cada resultado bajo una línea superior, el
- * nombre en negrita y debajo dónde está o qué es. La opción activa lleva la
- * línea en blanco, como la página actual en el menú. Antes era una lista
+ * nombre en negrita y debajo dónde está o qué es. La opción activa (puntero o
+ * flechas) lleva la línea en el azul terciario, como la sección actual en el
+ * menú. Antes era una lista
  * flotante bajo el campo, y se leía pegada encima de la página.
  *
  * El root no es `relative` a propósito: el panel se posiciona contra el
@@ -247,7 +248,7 @@ export function GlobalSearch({ className }: { className?: string }) {
                     className={cn(
                       "flex cursor-pointer flex-col gap-1 border-t pt-3 pb-3 transition-colors",
                       index === activa
-                        ? "border-[var(--color-on-ink)]"
+                        ? "border-[var(--color-tertiary)]"
                         : "border-[var(--color-ink-border)]"
                     )}
                   >
