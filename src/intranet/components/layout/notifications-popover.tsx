@@ -27,7 +27,7 @@ import {
  * `src/lib/mock/notifications.ts` (ya borrado).
  */
 export function NotificationsPopover() {
-  const { data } = useNotificaciones(1)
+  const { data, error } = useNotificaciones(1)
   const marcarLeida = useMarcarLeida()
   const marcarTodasLeidas = useMarcarTodasLeidas()
 
@@ -67,7 +67,12 @@ export function NotificationsPopover() {
           ) : null}
         </div>
         <ScrollArea className="max-h-80">
-          {notifications.length === 0 ? (
+          {/* Sin datos y con error: decirlo, no mostrar una lista vacía que parezca real. */}
+          {!data && error ? (
+            <p role="alert" className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {error.message}
+            </p>
+          ) : notifications.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
               No tienes notificaciones
             </p>

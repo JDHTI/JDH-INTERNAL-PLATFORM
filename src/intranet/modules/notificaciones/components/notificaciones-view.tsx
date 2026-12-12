@@ -13,7 +13,7 @@ import { FuenteIcono } from "./fuente-icono"
 
 /** Página "ver todas" — la campana del header sigue siendo la superficie principal. */
 export function NotificacionesView() {
-  const { data, isPending } = useNotificaciones(1)
+  const { data, isPending, error, refetch } = useNotificaciones(1)
   const marcarLeida = useMarcarLeida()
   const marcarTodasLeidas = useMarcarTodasLeidas()
 
@@ -36,6 +36,17 @@ export function NotificacionesView() {
 
       {isPending ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Cargando…</p>
+      ) : !data && error ? (
+        <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm text-muted-foreground">{error.message}</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="text-sm underline-offset-2 outline-none hover:underline focus-visible:underline"
+          >
+            Reintentar
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <EmptyState icon={Bell} title="No tienes notificaciones" description="Cuando alguien publique algo dirigido a ti, aparecerá aquí." />
       ) : (
