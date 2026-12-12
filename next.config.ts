@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       // «Documentos y políticas» became the SIG (2026-11-27); its table is the control documental.
       // Not permanent until the SIG URLs settle. The query string (?q=&categoria=) carries over.
       { source: "/documentos", destination: "/sig/control-documental", permanent: false },
+      // The cookie policy left the sign-in screen for a page of its own (2026-12-11).
+      { source: "/login/cookies", destination: "/politica-de-cookies", permanent: true },
     ];
   },
 };
