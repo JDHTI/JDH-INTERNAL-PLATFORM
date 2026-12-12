@@ -1,6 +1,6 @@
 import type { Notificacion, NotificacionFuente } from "../types"
 
-/** Forma cruda tal como la entrega INTRANET-JDH-API (`GET /notificaciones`, presenter `toRawNotificacion`). */
+/** Forma cruda de `GET /notifications` de internal-platform-api; `tipo` y `datos` no se usan aquí. */
 export interface RawNotificacion {
   id: string
   titulo: string

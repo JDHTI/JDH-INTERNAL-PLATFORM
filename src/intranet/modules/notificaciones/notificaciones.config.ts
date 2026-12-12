@@ -1,5 +1,12 @@
-/** Route handler same-origin (proxy hacia la API Nest, mantiene el token de sesión del lado servidor). */
+/** Route handlers same-origin (`src/app/api/notificaciones`), que llaman al API con las cookies de sesión. */
 export const NOTIFICACIONES_ENDPOINT = "/api/notificaciones"
+
+/**
+ * Avisos en el navegador (Web Push). Apagados aunque la campana esté encendida:
+ * no hay service worker (`public/sw.js`) ni route handlers `/api/notificaciones/push`
+ * todavía, así que activarlos fallaría sin decir nada.
+ */
+export const PUSH_ENABLED = false
 
 export const PAGE_SIZE = 10
 
