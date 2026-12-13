@@ -7,73 +7,63 @@ import type { FeedNotificaciones } from "../types"
 import { mapNotificacion, type RawFeedNotificaciones } from "./notificacion.mapper"
 
 /**
- * SEAM API — acceso a datos server-only de notificaciones, sobre
- * `backendFetch` (reenvía el token de sesión de Better Auth como
- * `Authorization: Bearer` a INTRANET-JDH-API). NUNCA usa `@/lib/strapi`: el
- * frontend no lee notificaciones del CMS, solo del motor en Postgres.
+ * SEAM API: acceso server-only a `/notifications` de internal-platform-api, sobre
+ * `backendFetch` (reenvía las cookies de sesión). Esta es la campana general:
+ * `ambito=general` trae solo NOTICIA, EVENTO y CERTIFICADO; los avisos de los
+ * módulos van a la campana del workspace.
  */
-async function safe<T>(context: string, fallback: T, fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn()
-  } catch (error) {
-    console.error(`[notificaciones] fallo consultando la API (${context}):`, error)
-    return fallback
+const AMBITO = "general"
+
+/**
+ * Una respuesta del API que no es 2xx. Antes cada función la convertía en un
+ * feed vacío, y así una ruta que daba 404 pasó meses sin que nadie lo notara:
+ * ahora se registra y llega al route handler, que responde con un error.
+ */
+export class NotificacionesApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly request: string
+  ) {
+    super(`${request} -> ${status}`)
+    this.name = "NotificacionesApiError"
   }
 }
 
-const FEED_VACIO = (page: number): FeedNotificaciones => ({
-  items: [],
-  total: 0,
-  page,
-  pageSize: PAGE_SIZE,
-  noLeidas: 0,
-})
+async function llamar(path: `/${string}`, init: RequestInit = {}): Promise<Response> {
+  const request = `${init.method ?? "GET"} ${path}`
+  const response = await backendFetch(path, init)
+  if (!response.ok) {
+    console.error(`[notificaciones] la API respondió ${response.status} a ${request}`)
+    throw new NotificacionesApiError(response.status, request)
+  }
+  return response
+}
 
 export async function getNotificaciones(page: number = 1): Promise<FeedNotificaciones> {
-  return safe("getNotificaciones", FEED_VACIO(page), async () => {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
-    const response = await backendFetch(`/notificaciones?${params.toString()}`)
-    if (!response.ok) {
-      throw new Error(`GET /notificaciones -> ${response.status}`)
-    }
-    const data = (await response.json()) as RawFeedNotificaciones
-    return {
-      items: data.items.map(mapNotificacion),
-      total: data.total,
-      page: data.page,
-      pageSize: data.pageSize,
-      noLeidas: data.no_leidas,
-    }
-  })
+  const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ambito: AMBITO })
+  const response = await llamar(`/notifications?${params.toString()}`)
+  const data = (await response.json()) as RawFeedNotificaciones
+  return {
+    items: data.items.map(mapNotificacion),
+    total: data.total,
+    page: data.page,
+    pageSize: data.pageSize,
+    noLeidas: data.no_leidas,
+  }
 }
 
 export async function marcarNotificacionLeida(id: string): Promise<void> {
-  await safe("marcarNotificacionLeida", undefined, async () => {
-    const response = await backendFetch(`/notificaciones/${id}/leida`, { method: "PATCH" })
-    if (!response.ok) {
-      throw new Error(`PATCH /notificaciones/${id}/leida -> ${response.status}`)
-    }
-  })
+  await llamar(`/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" })
 }
 
 export async function marcarTodasLeidas(): Promise<void> {
-  await safe("marcarTodasLeidas", undefined, async () => {
-    const response = await backendFetch("/notificaciones/leidas", { method: "PATCH" })
-    if (!response.ok) {
-      throw new Error(`PATCH /notificaciones/leidas -> ${response.status}`)
-    }
-  })
+  await llamar(`/notifications/read?ambito=${AMBITO}`, { method: "PATCH" })
 }
 
 export async function getPushClavePublica(): Promise<string | null> {
-  return safe("getPushClavePublica", null, async () => {
-    const response = await backendFetch("/notificaciones/push/clave-publica")
-    if (!response.ok) {
-      throw new Error(`GET /notificaciones/push/clave-publica -> ${response.status}`)
-    }
-    const data = (await response.json()) as { clave: string | null }
-    return data.clave
-  })
+  const response = await llamar("/notifications/push/public-key")
+  const data = (await response.json()) as { clave: string | null }
+  return data.clave
 }
 
 export interface PushSuscripcionInput {
@@ -84,26 +74,14 @@ export interface PushSuscripcionInput {
 }
 
 export async function registrarPushSuscripcion(dto: PushSuscripcionInput): Promise<void> {
-  await safe("registrarPushSuscripcion", undefined, async () => {
-    const response = await backendFetch("/notificaciones/push/suscripciones", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(dto),
-    })
-    if (!response.ok) {
-      throw new Error(`POST /notificaciones/push/suscripciones -> ${response.status}`)
-    }
+  await llamar("/notifications/push/subscriptions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(dto),
   })
 }
 
 export async function darDeBajaPushSuscripcion(endpoint: string): Promise<void> {
-  await safe("darDeBajaPushSuscripcion", undefined, async () => {
-    const params = new URLSearchParams({ endpoint })
-    const response = await backendFetch(`/notificaciones/push/suscripciones?${params.toString()}`, {
-      method: "DELETE",
-    })
-    if (!response.ok) {
-      throw new Error(`DELETE /notificaciones/push/suscripciones -> ${response.status}`)
-    }
-  })
+  const params = new URLSearchParams({ endpoint })
+  await llamar(`/notifications/push/subscriptions?${params.toString()}`, { method: "DELETE" })
 }

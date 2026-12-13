@@ -43,7 +43,11 @@ también los reciban. El tema (claro, oscuro, sistema) es uno solo para los dos 
 ## Lo que falta en el API
 
 Hasta que existan, la UI no falla: el chequeo de perfil deja pasar, las páginas de contacto,
-horarios y notificaciones dicen que están en preparación, y la campana no aparece.
+horarios y avisos en el navegador dicen que están en preparación.
+
+La campana y `/notificaciones` ya están encendidas (API #193). Leen `/notifications?ambito=general`
+del API a través de los route handlers `src/app/api/notificaciones`. Web Push sigue apagado con
+`PUSH_ENABLED`: falta el service worker `public/sw.js` y los route handlers `/api/notificaciones/push`.
 
 | Endpoint | Para qué | Contrato (el de la intranet) |
 | --- | --- | --- |
@@ -51,7 +55,6 @@ horarios y notificaciones dicen que están en preparación, y la campana no apar
 | `POST /directory/employees/me/onboarding` | Guardar sede y contacto | `{ siteId?, mobilePhone?, landlinePhone?, showInDirectory? }` |
 | `GET` / `PUT /directory/employees/me/contact-schedule` | Horario de contacto propio | `{ franjas: { dia, inicio, fin }[] }` |
 | `GET /directory/employees/{id}/contact-schedule` | Horario en el perfil público | Igual |
-| Notificaciones (`/notifications`, leídas, push) | Campana y `/notificaciones` | Ver `src/intranet/modules/notificaciones/server/queries.ts`; se encienden con `enabled` en su manifiesto |
 | `GET /directory/employees/birthdays` sin `month` | El año completo en una llamada | Hoy son 12 llamadas, de a 3 |
 
 Dos cosas más del lado del API:

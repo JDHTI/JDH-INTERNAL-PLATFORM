@@ -8,12 +8,12 @@ import { defineModule } from "@/intranet/lib/modules"
  * (`NotificationsPopover`), no un ítem de la barra lateral. `/notificaciones`
  * es solo la página "ver todas".
  *
- * Apagado hasta que internal-platform-api sirva las notificaciones
- * (docs/intranet-port.md): sin él, la campana se oculta y las páginas dicen
- * que está en preparación.
+ * Encendido con `/notifications?ambito=general` de internal-platform-api (API
+ * #193). Los avisos en el navegador (`/perfil/notificaciones`) siguen apagados
+ * aparte, con `PUSH_ENABLED`.
  */
 export const notificacionesModule = defineModule({
-  enabled: false,
+  enabled: true,
   id: "notificaciones",
   title: "Notificaciones",
   description: "Avisos de noticias y comunicados dirigidos a ti.",
