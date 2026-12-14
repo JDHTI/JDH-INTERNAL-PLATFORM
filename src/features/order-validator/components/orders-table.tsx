@@ -129,10 +129,11 @@ function LineGroups({ order }: { order: ValidationOrder }) {
 }
 
 /**
- * The order's weighted margin against its target. With a threshold above zero
- * the margin the order is judged on is the one with the threshold added: that
- * single value is shown, in bold with an up arrow, and the margin without it
- * is in the tooltip. It is flagged when even that falls short of the target.
+ * The order's recomposed margin against its target, always in bold: it is the
+ * one the order is judged on, set apart from the plain «Margen del pedido».
+ * With a threshold above zero the threshold is added: that single value is
+ * shown with an up arrow, and the margin without it is in the tooltip. It is
+ * flagged when even that falls short of the target.
  */
 function OrderMargin({ order, compact = false }: { order: ValidationOrder; compact?: boolean }) {
   const margin = toNumber(order.recomposed_margin_pct ?? order.margin_pct);
@@ -143,7 +144,7 @@ function OrderMargin({ order, compact = false }: { order: ValidationOrder; compa
   const raised = withThreshold !== null;
   return (
     <span
-      className={cn("inline-flex items-center gap-1 tabular-nums", (below || raised) && "font-semibold", below && "text-warning")}
+      className={cn("inline-flex items-center gap-1 font-semibold tabular-nums", below && "text-warning")}
       title={raised && margin !== null ? `Margen recompuesto ${formatMarginPct(margin)} más el umbral` : undefined}
     >
       {below ? (
@@ -159,10 +160,10 @@ function OrderMargin({ order, compact = false }: { order: ValidationOrder; compa
   );
 }
 
-/** The order's margin as SIESA gives it, without supports. */
+/** The order's margin as SIESA gives it, without supports: plain, next to the recomposed one in bold. */
 function FileMargin({ order }: { order: ValidationOrder }) {
   const value = toNumber(order.file_margin_pct ?? null);
-  return value === null ? <span className="text-text-secondary">—</span> : <span className="tabular-nums">{formatMarginPct(value)}</span>;
+  return value === null ? <span className="text-text-secondary">—</span> : <span className="font-normal tabular-nums">{formatMarginPct(value)}</span>;
 }
 
 const FILE_MARGIN_HELP = "Margen del pedido tal como lo da SIESA, sin apoyos, ponderado por valor";
@@ -222,7 +223,7 @@ function SortHeader({
         triggerLabel={`Ordenar por ${label.toLowerCase()}${words ? `. Ahora: ${words}` : ""}`}
         triggerTitle={`${help ? `${help}. ` : ""}${words ? `${label}, ordenado: ${words}` : `Ordenar por ${label.toLowerCase()}`}`}
         triggerClassName={cn(
-          "inline-flex min-h-7 items-center gap-1 rounded-sm font-semibold uppercase tracking-[0.06em] hover:text-text-primary",
+          "inline-flex min-h-7 items-center gap-1 whitespace-nowrap rounded-sm font-semibold uppercase tracking-[0.06em] hover:text-text-primary",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           numeric && "ml-auto",
           direction && "text-text-primary"
@@ -274,7 +275,7 @@ export function OrdersTable({
 }) {
   return (
     <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
-      <table className="w-full min-w-[66rem] text-left text-[13px]">
+      <table className="w-full min-w-[64rem] text-left text-[13px]">
         <caption className="sr-only">Pedidos del archivo con su estado de validación</caption>
         <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
           <tr>
@@ -292,10 +293,10 @@ export function OrdersTable({
             <SortHeader label="Pedido" column="document" sort={sort} onSort={onSort} />
             <th scope="col" className="px-2 py-1.5">Estado</th>
             <th scope="col" className="px-2 py-1.5">Cliente</th>
-            <th scope="col" className="px-2 py-1.5 text-right" title={FILE_MARGIN_HELP}>
-              Margen PV
+            <th scope="col" className="whitespace-nowrap px-2 py-1.5 text-right" title={FILE_MARGIN_HELP}>
+              Margen del pedido
             </th>
-            <SortHeader label="Margen recompuesto PV" column="margin" sort={sort} onSort={onSort} numeric help={RECOMPOSED_MARGIN_HELP} />
+            <SortHeader label="Margen recompuesto" column="margin" sort={sort} onSort={onSort} numeric help={RECOMPOSED_MARGIN_HELP} />
             <th scope="col" className="px-2 py-1.5 text-right" title="Descuento a pie de factura del pedido, ponderado por valor">
               Desc. prom.
             </th>
@@ -416,7 +417,7 @@ export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSe
                   <OrderBadges order={order} />
                 </span>
                 <span className="text-xs text-text-secondary">
-                  Margen PV <FileMargin order={order} /> · Recompuesto <OrderMargin order={order} />{" "}
+                  Margen del pedido <FileMargin order={order} /> · Margen recompuesto <OrderMargin order={order} />{" "}
                   {target !== null && <>· Objetivo {formatMarginPct(target)}</>}
                   {toNumber(order.discount_pct ?? null) !== null && <> · Desc. {formatMarginPct(order.discount_pct)}</>} · {formatCop(order.total_amount)}
                 </span>
