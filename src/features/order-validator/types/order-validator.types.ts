@@ -198,6 +198,14 @@ export interface ValidationOrder {
   total_amount: Decimal | null;
   /** The order's margin weighted by value, and the target weighted the same way. */
   margin_pct: Decimal | null;
+  /** The order's margin as SIESA gives it, without supports, weighted by value over the same lines (API #196). */
+  file_margin_pct?: Decimal | null;
+  /**
+   * The margin with the part of each support its supplier settles: the whole support for the
+   * suppliers in «Ajuste de criterios», the order's discount up to the optimal margin for the rest.
+   * Same value as `margin_pct`; release and threshold are judged on it (API #196).
+   */
+  recomposed_margin_pct?: Decimal | null;
   required_margin_pct: Decimal | null;
   /** `margin_pct` plus the file's threshold; only present when the threshold is above zero. */
   margin_with_threshold_pct?: Decimal | null;
