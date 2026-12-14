@@ -47,10 +47,23 @@ export interface BranchRule {
   updated_at: string | null;
 }
 
+/**
+ * A supplier that settles its whole support: the order validator recognizes all of it, whether or
+ * not the order carries the discount. The rest only recompose with the order's discount, up to the
+ * optimal margin (API #196).
+ */
+export interface SettlementSupplier {
+  supplier_code: string;
+  supplier_name: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: string | null;
+}
+
 export interface CostChange {
   id: string;
-  entity: "parametro" | "regla_sucursal";
-  /** The parameter's key or the supplier's NIT. */
+  entity: "parametro" | "regla_sucursal" | "liquidacion_proveedor";
+  /** The parameter's key, the supplier's NIT (a branch rule) or its code (a settlement supplier). */
   ref: string;
   /**
    * A parameter: `{value, default}` before (whether it was the default) and `{value}` after, as
@@ -67,6 +80,8 @@ export interface CostChange {
 export interface CostSettings {
   parameters: CostParameter[];
   branch_rules: BranchRule[];
+  /** Missing on API builds before #196. */
+  settlement_suppliers?: SettlementSupplier[];
   changes: CostChange[];
   can_manage: boolean;
 }

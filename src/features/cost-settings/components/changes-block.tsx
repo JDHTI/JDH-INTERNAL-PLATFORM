@@ -21,6 +21,15 @@ function describeRule(state: unknown): string {
   return parts.length > 0 ? parts.join(" · ") : JSON.stringify(state);
 }
 
+/** A settlement supplier as it stood: its name (or code) and its note. */
+function describeSettlement(state: unknown): string {
+  if (state === null || state === undefined) return "—";
+  if (typeof state !== "object") return String(state);
+  const item = state as Record<string, unknown>;
+  const name = typeof item.supplier_name === "string" && item.supplier_name ? item.supplier_name : `Proveedor ${String(item.supplier_code ?? "")}`;
+  return typeof item.note === "string" && item.note ? `${name} · ${item.note}` : name;
+}
+
 /** A parameter's value, in its unit: `{value, default?}`, where `default` marks the default value. */
 function describeValue(state: unknown, parameter: CostParameter | undefined): string {
   if (state === null || state === undefined) return "—";
@@ -38,7 +47,7 @@ function describeValue(state: unknown, parameter: CostParameter | undefined): st
 /** The migration that loaded the first rules signs as `migracion-0092`. */
 const actorName = (actor: string | null) => (!actor ? "—" : actor.startsWith("migracion") ? "Migración" : actor);
 
-/** The latest changes to the parameters and the branch rules, newest first, with who and why. */
+/** The latest changes to the parameters, the branch rules and the settlement suppliers, newest first, with who and why. */
 export default function ChangesBlock({ changes, parameters }: { changes: CostChange[]; parameters: CostParameter[] }) {
   const byKey = new Map(parameters.map((parameter) => [parameter.key, parameter]));
   return (
@@ -48,14 +57,21 @@ export default function ChangesBlock({ changes, parameters }: { changes: CostCha
       </h2>
       {changes.length === 0 ? (
         <StatePanel icon={History} title="Sin cambios todavía">
-          Cada ajuste de un parámetro o de una regla de sucursal quedará aquí, con quién lo hizo.
+          Cada ajuste de un parámetro, de una regla de sucursal o de los proveedores que liquidan el apoyo quedará aquí, con quién lo hizo.
         </StatePanel>
       ) : (
         <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
           {changes.map((change) => {
             const parameter = change.entity === "parametro" ? byKey.get(change.ref) : undefined;
-            const what = change.entity === "parametro" ? (parameter?.label ?? change.ref) : `Regla del proveedor NIT ${change.ref}`;
-            const describe = (state: unknown) => (change.entity === "parametro" ? describeValue(state, parameter) : describeRule(state));
+            const settlement = change.entity === "liquidacion_proveedor";
+            const what =
+              change.entity === "parametro"
+                ? (parameter?.label ?? change.ref)
+                : settlement
+                  ? `Liquidación de proveedor · código ${change.ref}`
+                  : `Regla del proveedor NIT ${change.ref}`;
+            const describe = (state: unknown) =>
+              change.entity === "parametro" ? describeValue(state, parameter) : settlement ? describeSettlement(state) : describeRule(state);
             return (
               <li key={change.id} className="grid gap-1 px-3 py-2.5 text-sm md:grid-cols-[11rem_minmax(0,1fr)] md:gap-4">
                 <div className="text-[13px] text-text-secondary">
@@ -68,12 +84,12 @@ export default function ChangesBlock({ changes, parameters }: { changes: CostCha
                     {/* A rule has no «before» when it was created and no «after» when it was deleted. */}
                     {change.before === null ? (
                       <>
-                        <span className="text-text-secondary">Creada: </span>
+                        <span className="text-text-secondary">{settlement ? "Agregado: " : "Creada: "}</span>
                         {describe(change.after)}
                       </>
                     ) : change.after === null ? (
                       <>
-                        <span className="text-text-secondary">Eliminada. Era: </span>
+                        <span className="text-text-secondary">{settlement ? "Quitado. Era: " : "Eliminada. Era: "}</span>
                         {describe(change.before)}
                       </>
                     ) : (

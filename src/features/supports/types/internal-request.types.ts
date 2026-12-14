@@ -69,7 +69,26 @@ export interface InternalSupportRequest {
   decided_at: string | null;
   decision_reason: string | null;
   items: InternalRequestItem[];
+  /** Documents backing the decision (API #195); missing on older builds. They stay on the request only. */
+  attachments_count?: number;
 }
+
+/** A document of the document manager backing a request's decision. */
+export interface RequestAttachment {
+  document_id: string;
+  name: string;
+  original_filename: string;
+  extension: string;
+  content_type: string;
+  size_bytes: number;
+  uploaded_by: string;
+  uploaded_at: string;
+  linked_by: string;
+  linked_at: string;
+}
+
+/** At most this many files per upload (API #195). */
+export const MAX_REQUEST_ATTACHMENTS = 10;
 
 export interface InternalRequestPage {
   items: InternalSupportRequest[];
