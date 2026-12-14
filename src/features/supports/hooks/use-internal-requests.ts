@@ -10,7 +10,9 @@ import {
   getInternalRequest,
   getTargetMargins,
   listInternalRequests,
+  listRequestAttachments,
   rejectInternalRequest,
+  removeRequestAttachment,
 } from "../services/internal-requests.service";
 import type {
   DirectRequestInput,
@@ -89,6 +91,26 @@ export function useDeleteInternalRequests() {
         client.invalidateQueries({ queryKey: internalRequestKeys.all }),
         client.invalidateQueries({ queryKey: ["quotations", "detail"] }),
       ]),
+  });
+}
+
+/** Asked only when someone opens «Ver soporte». */
+export function useRequestAttachments(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...internalRequestKeys.all, "attachments", id],
+    queryFn: () => listRequestAttachments(id),
+    enabled,
+    retry: false,
+  });
+}
+
+/** The list and the request's count change: both are read again. */
+export function useRemoveRequestAttachment(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => removeRequestAttachment(id, documentId),
+    retry: false,
+    onSettled: () => client.invalidateQueries({ queryKey: internalRequestKeys.all }),
   });
 }
 

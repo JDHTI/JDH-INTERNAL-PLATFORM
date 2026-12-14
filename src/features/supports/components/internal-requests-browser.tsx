@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { formatDay, formatMargin, formatMoney, parseMarginInput, parseSupplierMarginInput } from "@/features/quotations/lib/format";
 import Pager from "@/shared/components/pager";
@@ -20,14 +22,22 @@ import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { useSession } from "@/features/session/hooks/use-session";
 import type { SessionUser } from "@/features/session/types/session.types";
 
-import { useDecideInternalRequest, useDeleteInternalRequests, useInternalRequest, useInternalRequests } from "../hooks/use-internal-requests";
+import {
+  internalRequestKeys,
+  useDecideInternalRequest,
+  useDeleteInternalRequests,
+  useInternalRequest,
+  useInternalRequests,
+} from "../hooks/use-internal-requests";
 import { useSupportPermissions } from "../hooks/use-supports";
 import { internalStatusLabel, internalStatusTone, marginPointsText } from "../lib/internal-requests";
-import type { InternalRequestItem, InternalSupportRequest } from "../types/internal-request.types";
+import { attachToRequest } from "../services/internal-requests.service";
+import { MAX_REQUEST_ATTACHMENTS, type InternalRequestItem, type InternalSupportRequest } from "../types/internal-request.types";
 import type { RequestStatus } from "../types/request.types";
 import DeleteRequestsDialog from "./delete-requests-dialog";
 import DiscardDialog from "./discard-dialog";
 import { dateTime } from "./jdh-support";
+import { AttachmentPicker, EMPTY_ATTACHMENTS, RequestSupport, type AttachmentDraft } from "./request-attachments";
 
 /**
  * Two sections (decided 2026-12-10): what waits for a decision and what was decided. The API
@@ -296,6 +306,7 @@ function InternalRequestDialog({ id, review, onClose }: { id: string; review: bo
           ) : (
             <DecisionSummary request={data} />
           )}
+          <RequestSupport request={data} canRemove={review} />
         </div>
       )}
     </Dialog>
@@ -389,6 +400,7 @@ function DecisionSummary({ request }: { request: InternalSupportRequest }) {
 
 function DecisionForm({ request, onDone, onConflict }: { request: InternalSupportRequest; onDone: () => void; onConflict: () => void }) {
   const mutation = useDecideInternalRequest();
+  const queryClient = useQueryClient();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [margins, setMargins] = useState<Record<string, string>>(() =>
     Object.fromEntries(request.items.map((item) => [item.sku, marginPointsText(item.requested_margin_pct)]))
@@ -400,6 +412,9 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
   const [note, setNote] = useState("");
   const [conflict, setConflict] = useState(false);
   const [discard, setDiscard] = useState(false);
+  const [attachments, setAttachments] = useState<AttachmentDraft>(EMPTY_ATTACHMENTS);
+  const [uploading, setUploading] = useState(false);
+  const busy = mutation.isPending || uploading;
 
   const approving = choice === "persistente" || choice === "unica_vez";
   const forSupplier = isSupplierRequest(request);
@@ -424,12 +439,27 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
     choice === "persistente" && !validFrom && "Elige desde cuándo rige.",
     choice === "persistente" && validTo && validTo < validFrom && "La fecha de fin no puede ser anterior a la de inicio.",
     noteRequired && note.trim().length < 3 && (choice === "rechazar" ? "Escribe el motivo del rechazo." : "Escribe por qué se aprueba solo esta vez."),
+    attachments.files.length > MAX_REQUEST_ATTACHMENTS && `Adjunta máximo ${MAX_REQUEST_ATTACHMENTS} archivos.`,
   ].filter(Boolean) as string[];
-  const dirty = choice !== null || note.trim() !== "";
+  const dirty = choice !== null || note.trim() !== "" || attachments.files.length > 0;
+
+  /** The decision already stands: a failed upload is told, never undone. */
+  async function upload() {
+    if (attachments.files.length === 0) return;
+    setUploading(true);
+    try {
+      await attachToRequest(request.id, attachments.files, attachments.description);
+    } catch (failure) {
+      toast.error(`La decisión quedó guardada, pero el soporte no se subió: ${errorMessage(failure)}`, { duration: Infinity });
+    } finally {
+      setUploading(false);
+      await queryClient.invalidateQueries({ queryKey: internalRequestKeys.all });
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!choice || errors.length > 0 || mutation.isPending) return;
+    if (!choice || errors.length > 0 || busy) return;
     try {
       if (choice === "rechazar") {
         await mutation.mutateAsync({ kind: "reject", id: request.id, body: { version: request.version, reason: note.trim() } });
@@ -446,13 +476,15 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
           },
         });
       }
-      onDone();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setConflict(true);
         onConflict();
       }
+      return;
     }
+    await upload();
+    onDone();
   }
 
   const options: { value: Choice; label: string; hint: string }[] = forSupplier
@@ -479,6 +511,7 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
     <>
       <form onSubmit={submit} className="space-y-5">
         <RequestSummary request={request} />
+        <RequestSupport request={request} canRemove />
 
         <fieldset className="space-y-2" disabled={mutation.isPending}>
           <legend className="mb-2 text-sm font-medium">Decisión</legend>
@@ -579,16 +612,18 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
           </div>
         )}
 
+        {choice && <AttachmentPicker value={attachments} onChange={setAttachments} disabled={busy} />}
+
         {conflict && <Alert severity="warning">Otra persona cambió la solicitud mientras la revisabas. Se recargó; revisa y decide de nuevo.</Alert>}
         {mutation.isError && !conflict && <Alert severity="danger">{errorMessage(mutation.error)}</Alert>}
         {choice && errors.length > 0 && <p className="text-[13px] text-text-secondary">{errors[0]}</p>}
 
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => (dirty ? setDiscard(true) : onDone())}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => (dirty ? setDiscard(true) : onDone())}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={!choice || errors.length > 0 || mutation.isPending}>
-            {mutation.isPending ? "Guardando…" : choice === "rechazar" ? "Rechazar solicitud" : choice === "unica_vez" ? "Aprobar por una vez" : "Registrar apoyo"}
+          <Button type="submit" disabled={!choice || errors.length > 0 || busy}>
+            {uploading ? "Subiendo soporte…" : mutation.isPending ? "Guardando…" : choice === "rechazar" ? "Rechazar solicitud" : choice === "unica_vez" ? "Aprobar por una vez" : "Registrar apoyo"}
           </Button>
         </DialogFooter>
       </form>
