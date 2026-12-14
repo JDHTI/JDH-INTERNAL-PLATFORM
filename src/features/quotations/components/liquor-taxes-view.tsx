@@ -2,12 +2,12 @@
 
 import { useId, useMemo, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { AlertTriangle, CheckCircle2, FileCheck2, FileSpreadsheet, FileText, Loader2, Pencil, Undo2, Wine } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, Loader2, Pencil, Wine } from "lucide-react";
 import { toast } from "sonner";
 
 import StatePanel from "@/shared/components/state-panel";
 import TableSkeleton from "@/shared/components/table-skeleton";
-import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
+import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { Input } from "@/shared/components/ui/input";
@@ -16,28 +16,22 @@ import { toNumber } from "@/shared/lib/format";
 import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 
-import { useCreateLiquorUpdate, useLiquorOverview, useLiquorReview, useLiquorUpdates } from "../hooks/use-list-review";
-import { formatCount, formatDateTime, formatDay, formatMoney } from "../lib/format";
-import { downloadLiquorFile } from "../services/liquor.service";
-import type { Liquor, LiquorUpdate, LiquorUpdateStatus, TaxValue } from "../types/liquor.types";
+import { useCreateLiquorUpdate, useLiquorOverview } from "../hooks/use-list-review";
+import { formatCount, formatMoney } from "../lib/format";
+import type { Liquor, TaxValue } from "../types/liquor.types";
+import { LiquorHistory } from "./liquor-updates";
 import { QuotationLoadError } from "./quotations-gate";
 import { tomorrow } from "./review-dialogs";
-
-const STATUS_TONE: Record<LiquorUpdateStatus, BadgeTone> = {
-  pendiente_validacion: "warning",
-  pendiente_carga: "info",
-  cargada: "success",
-  devuelta: "neutral",
-};
 
 /**
  * The liquor tax of every active liquor across every list: the value each
  * regional carries, what does not add up, the liquors of a liquor group with
- * no key, and the bulk changes. A change goes straight to SIESA, with no
- * validation: the few collaborators who manage it get SIESA's two pages (each
- * list's price, unchanged, and its new value tax) the moment they make it.
+ * no key, and the history of the bulk changes. A change goes straight to SIESA,
+ * with no validation: the few collaborators who manage it get SIESA's two pages
+ * (each list's price, unchanged, and its new value tax) the moment they make it,
+ * and it waits in «Por cargar» until they mark it loaded.
  */
-export default function LiquorTaxesView() {
+export default function LiquorTaxesView({ basePath }: { basePath: string }) {
   const overview = useLiquorOverview();
   const canManage = overview.data?.can_manage === true;
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -207,7 +201,7 @@ export default function LiquorTaxesView() {
         </section>
       )}
 
-      <LiquorUpdates canManage={canManage} />
+      <LiquorHistory canManage={canManage} toLoadHref={`${basePath}/por-cargar`} />
 
       <ChangeDialog
         items={chosen}
@@ -342,7 +336,7 @@ function ChangeForm({
       {
         onSuccess: (result) => {
           toast.success(
-            `Plano listo: ${formatCount(result.row_count)} precios en ${formatCount(result.list_count)} listas. Descárgalo en «Cambios del impuesto».`
+            `Plano listo: ${formatCount(result.row_count)} precios en ${formatCount(result.list_count)} listas. Descárgalo en «Por cargar».`
           );
           onCreated();
         },
@@ -415,200 +409,5 @@ function ChangeForm({
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-/** The bulk changes and what each person can do with them now. */
-function LiquorUpdates({ canManage }: { canManage: boolean }) {
-  const updates = useLiquorUpdates();
-  return (
-    <section aria-labelledby="liquor-updates-title" className="space-y-2">
-      <h2 id="liquor-updates-title" className="text-base font-semibold">Cambios del impuesto</h2>
-      {updates.isPending ? (
-        <TableSkeleton rows={3} label="Cargando los cambios del impuesto" />
-      ) : updates.isError ? (
-        <p role="alert" className="text-sm text-danger">{errorMessage(updates.error)}</p>
-      ) : updates.data.length === 0 ? (
-        <p className="text-sm text-text-secondary">Aún no hay cambios. Selecciona productos arriba y usa «Cambiar impuesto».</p>
-      ) : (
-        <ul className="space-y-2">
-          {updates.data.map((item) => (
-            <LiquorUpdateCard key={item.id} item={item} canManage={canManage} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function LiquorUpdateCard({ item, canManage }: { item: LiquorUpdate; canManage: boolean }) {
-  const review = useLiquorReview();
-  const [cancelling, setCancelling] = useState(false);
-  const [downloading, setDownloading] = useState<"xlsx" | "txt" | null>(null);
-  const download = async (format: "xlsx" | "txt") => {
-    setDownloading(format);
-    try {
-      await downloadLiquorFile(item.id, format);
-    } catch (failure) {
-      toast.error(errorMessage(failure), { duration: Infinity });
-    } finally {
-      setDownloading(null);
-    }
-  };
-  const markUploaded = () =>
-    review.mutate(
-      { kind: "uploaded", item },
-      {
-        onSuccess: () => toast.success("Cambio marcado como cargado. El maestro de márgenes tomó los valores nuevos."),
-        onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }),
-      }
-    );
-  return (
-    <li className="space-y-2 rounded-lg border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-0.5">
-          <p className="flex flex-wrap items-center gap-2">
-            <Badge tone={STATUS_TONE[item.status]} className="px-1.5 py-0 text-xs">{item.status_label}</Badge>
-            <span className="text-sm font-medium">
-              {formatCount(item.changes.length)} {item.changes.length === 1 ? "producto" : "productos"}
-            </span>
-            {item.row_count > 0 && (
-              <span className="text-[13px] tabular-nums text-text-secondary">
-                · {formatCount(item.row_count)} precios en {formatCount(item.list_count)} listas
-              </span>
-            )}
-          </p>
-          <p className="text-[13px] text-text-secondary">
-            Hizo {item.created_by} · {formatDateTime(item.created_at)}
-            {item.activation_date && ` · activa el ${formatDay(item.activation_date)}`}
-            {item.uploaded_by && ` · cargó ${item.uploaded_by}`}
-          </p>
-          {item.note && <p className="text-[13px]">Motivo: {item.note}</p>}
-          {item.review_note && <p className="text-[13px]">Anulado: {item.review_note}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(item.status === "pendiente_carga" || item.status === "cargada") && canManage && (
-            <>
-              <Button variant="outline" onClick={() => void download("xlsx")} disabled={downloading !== null} className="max-md:h-11">
-                {downloading === "xlsx" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />}
-                Excel SIESA
-              </Button>
-              <Button variant="outline" onClick={() => void download("txt")} disabled={downloading !== null} className="max-md:h-11">
-                {downloading === "txt" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
-                Plano SIESA
-              </Button>
-            </>
-          )}
-          {item.status === "pendiente_carga" && canManage && (
-            <>
-              <Button onClick={markUploaded} disabled={review.isPending} className="max-md:h-11">
-                {review.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileCheck2 aria-hidden="true" />} Marcar cargado
-              </Button>
-              <Button variant="ghost" onClick={() => setCancelling(true)} disabled={review.isPending} className="max-md:h-11">
-                <Undo2 aria-hidden="true" /> Anular
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-      {/* `relative`: the screen-reader words in the cells stay inside the scroll box instead of widening the page. */}
-      <div className="relative overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-max text-left text-[13px] tabular-nums">
-          <caption className="sr-only">Valores del cambio</caption>
-          <thead className="bg-canvas-subtle text-xs text-text-secondary">
-            <tr>
-              <th scope="col" className="px-2 py-1.5">Producto</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Nacional</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Costa</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Listas</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {item.changes.map((change) => (
-              <tr key={change.sku}>
-                <td className="px-2 py-1.5">
-                  {change.description ?? change.sku} <span className="font-mono text-text-secondary">· {change.sku}</span>
-                </td>
-                <td className="px-2 py-1.5 text-right">
-                  <Change before={change.previous_national} after={change.national} />
-                </td>
-                <td className="px-2 py-1.5 text-right">
-                  <Change before={change.previous_coast} after={change.coast} />
-                </td>
-                <td className="px-2 py-1.5 text-right">{formatCount(change.lists)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <CancelLiquorDialog item={item} open={cancelling} onOpenChange={setCancelling} />
-    </li>
-  );
-}
-
-function Change({ before, after }: { before: string | null; after: string }) {
-  const same = toNumber(before) === toNumber(after);
-  return (
-    <span className="whitespace-nowrap">
-      {!same && (
-        <>
-          <span className="text-text-secondary line-through">{before === null ? "sin valor" : formatMoney(before)}</span>{" "}
-          <span className="sr-only">pasa a</span>
-        </>
-      )}
-      <span className="font-semibold">{formatMoney(after)}</span>
-    </span>
-  );
-}
-
-/** A change whose files were not loaded: it stops counting and its files no longer download. */
-function CancelLiquorDialog({ item, open, onOpenChange }: { item: LiquorUpdate; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const review = useLiquorReview();
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const noteId = useId();
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    review.mutate(
-      { kind: "cancel", item, note },
-      {
-        onSuccess: () => {
-          toast.success("Cambio anulado. No cargues sus archivos.");
-          onOpenChange(false);
-        },
-        onError: (failure) => setError(errorMessage(failure)),
-      }
-    );
-  };
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => !review.isPending && onOpenChange(next)}
-      isForm
-      title="¿Anular el cambio del impuesto?"
-      description="Solo si sus archivos no se cargaron en SIESA. Deja de contar y sus archivos ya no se descargan."
-    >
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <div className="space-y-1">
-          <label htmlFor={noteId} className="block text-sm font-medium">Motivo (opcional)</label>
-          <textarea
-            id={noteId}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            maxLength={500}
-            rows={3}
-            className="w-full rounded-md border border-border-control bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-          />
-        </div>
-        <DialogError message={error} />
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={review.isPending} className="max-md:h-11">Cancelar</Button>
-          <Button type="submit" disabled={review.isPending} className="max-md:h-11">
-            {review.isPending && <Loader2 className="animate-spin" aria-hidden="true" />} Anular
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
   );
 }
