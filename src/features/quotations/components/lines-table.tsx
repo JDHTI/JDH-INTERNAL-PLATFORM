@@ -77,7 +77,7 @@ interface LinesProps {
   /** False while prices are unsaved or another write is running: removing needs the current version. */
   canRemove: boolean;
   selection?: LineSelection;
-  /** References a paste is adding, painted at the end until the API answers. */
+  /** References a paste is adding, painted on top (where the latest added lead) until the API answers. */
   pending?: string[];
   /** Revalidated by the last paste: tinted for a moment so they can be found. */
   highlight?: Set<string>;
@@ -316,6 +316,17 @@ export function LinesTable(props: LinesProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
+          {/* On their way in: on top, where the latest added lead. */}
+          {(props.pending ?? []).map((sku) => (
+            <tr key={`pending-${sku}`} aria-busy="true">
+              {selection && <td className={cn(td, pinCheck.className, scrolls && "bg-surface")} style={pinCheck.style} />}
+              <td className={cn(td, pinProduct.className, scrolls && "border-r border-border bg-surface")} style={pinProduct.style}>
+                <span className="block font-mono text-[13px]">{sku}</span>
+                <PendingLabel />
+              </td>
+              <td className={cn(td, divided)} colSpan={columns.length} />
+            </tr>
+          ))}
           {lines.map((line) => {
             const highlighted = props.highlight?.has(line.sku) ?? false;
             // A pinned cell is opaque, so the row's tint is laid over the surface instead of seen through.
@@ -350,16 +361,6 @@ export function LinesTable(props: LinesProps) {
               </tr>
             );
           })}
-          {(props.pending ?? []).map((sku) => (
-            <tr key={`pending-${sku}`} aria-busy="true">
-              {selection && <td className={cn(td, pinCheck.className, scrolls && "bg-surface")} style={pinCheck.style} />}
-              <td className={cn(td, pinProduct.className, scrolls && "border-r border-border bg-surface")} style={pinProduct.style}>
-                <span className="block font-mono text-[13px]">{sku}</span>
-                <PendingLabel />
-              </td>
-              <td className={cn(td, divided)} colSpan={columns.length} />
-            </tr>
-          ))}
         </tbody>
       </table>
     </div>
@@ -378,6 +379,12 @@ export function LinesList(props: LinesProps) {
   if (withQuantities) return null;
   return (
     <ul className="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @min-[70rem]:hidden">
+      {(props.pending ?? []).map((sku) => (
+        <li key={`pending-${sku}`} aria-busy="true" className="space-y-1 rounded-lg border border-dashed border-border-control bg-surface p-3">
+          <p className="font-mono text-[13px]">{sku}</p>
+          <PendingLabel />
+        </li>
+      ))}
       {lines.map((line) => (
         <li
           key={line.sku}
@@ -421,12 +428,6 @@ export function LinesList(props: LinesProps) {
               <Variation line={line} editor={editor} />
             </div>
           </div>
-        </li>
-      ))}
-      {(props.pending ?? []).map((sku) => (
-        <li key={`pending-${sku}`} aria-busy="true" className="space-y-1 rounded-lg border border-dashed border-border-control bg-surface p-3">
-          <p className="font-mono text-[13px]">{sku}</p>
-          <PendingLabel />
         </li>
       ))}
     </ul>

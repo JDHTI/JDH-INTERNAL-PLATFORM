@@ -88,7 +88,7 @@ import { useOfferDownloads } from "../hooks/use-offer-downloads";
 import { ListFilters } from "./list-review-controls";
 import MoreFilters from "./more-filters";
 import CustomizeFilters from "./customize-filters";
-import AddProductsDialog, { EMPTY_DRAFT, type ImportDraft } from "./add-products-dialog";
+import AddProductsDialog, { EMPTY_DRAFT, type ImportDraft, type ImportPick } from "./add-products-dialog";
 import BulkPricingPanel from "./bulk-pricing-panel";
 import { ExcludedSkus, ListTemplateMenu } from "./list-template";
 import CostCentersSelect, {
@@ -560,8 +560,8 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   };
 
   const busy = editor.unsaved || refresh.isPending || removeLine.isPending || importer.isPending;
-  // Pending rows go after the last row of the list, so only the last page shows them.
-  const pending = currentPage === lastPage ? importer.pending : [];
+  // The latest added go on top, so the rows on their way in head the first page.
+  const pending = currentPage === 1 ? importer.pending : [];
   const hasRows = quotation.lines.length > 0 || importer.pending.length > 0;
   const filteredSkus = useMemo(() => visible.map((line) => line.sku), [visible]);
 
@@ -596,6 +596,16 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   };
 
   /*
+   * What was just added shows in the whole list, not filtered: no filter or column sort, on
+   * the first page, where the latest added lead (`newFirst`). «Importados», under «Más
+   * filtros», still narrows to them.
+   */
+  const showLatestAdded = () => {
+    clearFilters();
+    setSort(null);
+  };
+
+  /*
    * The dialog closes the moment the list is sent: the table shows what is
    * being added as pending rows. It reopens only when something is left to
    * do: references that do not exist (back in the paste box to correct), or
@@ -604,8 +614,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   const submitImport = () => {
     const draft = importDraft;
     setAdding(false);
-    setText("");
-    chooseFilter("imported");
+    showLatestAdded();
     importer.run(
       { text: draft.text, skus: draft.picks.map((pick) => pick.sku) },
       {
@@ -633,7 +642,44 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
           setImportResult(null);
           setImportError(errorMessage(failure));
           setAdding(true);
-          chooseFilter("all");
+        },
+      }
+    );
+  };
+
+  /*
+   * Enter in the dialog's search: only the add. The dialog stays open with its
+   * search and results (the added ones marked), and the table keeps its search
+   * and filter, so the advisor goes on adding; it goes back to the first page,
+   * where the latest added lead.
+   */
+  const quickAdd = (picks: ImportPick[]) => {
+    const skus = picks.map((pick) => pick.sku);
+    setImportError(null);
+    setPage(1);
+    importer.run(
+      { skus },
+      {
+        onResult: (result) => {
+          setImportDraft((current) => ({ ...current, picks: current.picks.filter((pick) => !skus.includes(pick.sku)) }));
+          importer.flash(result.revalidated);
+          if (result.not_found.length > 0 || result.inactive.length > 0) {
+            setImportResult(result);
+          } else {
+            setImportResult(null);
+            const name = picks.length === 1 ? (picks[0].description ?? picks[0].sku) : null;
+            toast.success(
+              result.added.length > 0
+                ? name
+                  ? `Se agregó ${name}.`
+                  : `${formatCount(result.added.length)} ${result.added.length === 1 ? "agregada" : "agregadas"}.`
+                : `${formatCount(result.revalidated.length)} ${result.revalidated.length === 1 ? "revalidada" : "revalidadas"}.`
+            );
+          }
+        },
+        onError: (failure) => {
+          setImportResult(null);
+          setImportError(errorMessage(failure));
         },
       }
     );
@@ -1198,6 +1244,9 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         result={importResult}
         error={importError}
         onSubmit={submitImport}
+        adding={importer.pending}
+        busy={importer.isPending}
+        onQuickAdd={quickAdd}
       />
       {canAskSupportHere && (
         <SupportRequestDialog quotation={quotation} preselected={selected} open={askingSupport} onOpenChange={setAskingSupport} />
@@ -1207,11 +1256,8 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         open={creatingLocal}
         onOpenChange={setCreatingLocal}
         onCreated={(sku) => {
-          // Shown where it can be seen: the local products, on the page where it landed.
-          setText("");
-          setCategories([]);
-          setSuppliers([]);
-          chooseFilter("local");
+          // Shown in the whole list, on top: it is the latest added. «Sin SKU en SIESA» still filters to them.
+          showLatestAdded();
           importer.flash([sku]);
         }}
       />

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Loader2, Search } from "lucide-react";
+import { CheckCircle2, Loader2, Search } from "lucide-react";
 
 import { getPickerPage, nextPickerPage } from "@/shared/components/pickers/base-picker.service";
 import { Button } from "@/shared/components/ui/button";
@@ -28,18 +28,25 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
  * Search the product master and tick several results to add them at once.
  * Unlike the single pickers, the results stay open as a checklist; an
  * inactive product is listed but cannot be ticked, since it would not be added.
+ * Enter hands the caller the result it would add on its own (the exact SKU
+ * typed, or the only result), and the search and its results stay as they are.
  */
 export default function ProductMultiSearch({
   picked,
   existing,
+  adding = [],
   onToggle,
   onPickMany,
+  onEnter,
 }: {
   picked: ProductPick[];
   /** References already in the quotation: ticking them revalidates them. */
   existing: Set<string>;
+  /** References on their way into the quotation. */
+  adding?: string[];
   onToggle: (pick: ProductPick) => void;
   onPickMany: (picks: ProductPick[]) => void;
+  onEnter?: (match: ProductPick | null) => void;
 }) {
   const id = useId();
   const [input, setInput] = useState("");
@@ -63,6 +70,17 @@ export default function ProductMultiSearch({
   const selectable = rows.filter((row) => row.sku !== "" && row.active);
   const allPicked = selectable.length > 0 && selectable.every((row) => pickedSet.has(row.sku));
   const typing = input.trim() !== q;
+  const pendingSet = new Set(adding);
+
+  const enter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter" || !onEnter) return;
+    // Never the form's submit: that one closes the dialog and moves the table.
+    event.preventDefault();
+    const typed = input.trim();
+    // The only result counts once the search has caught up with what was typed.
+    const match = selectable.find((row) => row.sku === typed) ?? (!typing && selectable.length === 1 ? selectable[0] : null);
+    onEnter(match ? { sku: match.sku, description: match.description } : null);
+  };
 
   return (
     <div className="min-w-0 space-y-2">
@@ -74,6 +92,7 @@ export default function ProductMultiSearch({
           type="search"
           value={input}
           onChange={(event) => setInput(event.target.value)}
+          onKeyDown={enter}
           placeholder="SKU o nombre, por ejemplo 26278 o ginebra"
           autoComplete="off"
           aria-describedby={`${id}-status`}
@@ -86,7 +105,9 @@ export default function ProductMultiSearch({
 
       <p id={`${id}-status`} className="text-[13px] text-text-secondary" aria-live="polite">
         {!enabled
-          ? "Escribe al menos dos letras. Marca los resultados que quieras agregar."
+          ? onEnter
+            ? "Escribe al menos dos letras. Enter agrega los marcados, o el SKU exacto, sin cerrar la ventana."
+            : "Escribe al menos dos letras. Marca los resultados que quieras agregar."
           : results.isError
             ? errorMessage(results.error)
             : results.isSuccess && !typing
@@ -129,8 +150,16 @@ export default function ProductMultiSearch({
                   <span className="min-w-0 flex-1 truncate" title={row.description}>{row.description ?? "—"}</span>
                   {!row.active ? (
                     <span className="shrink-0 text-xs">Inactiva</span>
+                  ) : pendingSet.has(row.sku) ? (
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-text-secondary">
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Agregando…
+                    </span>
                   ) : (
-                    existing.has(row.sku) && <span className="shrink-0 text-xs text-text-secondary">Ya está</span>
+                    existing.has(row.sku) && (
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-text-secondary">
+                        <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" /> Agregado
+                      </span>
+                    )
                   )}
                 </label>
               </li>

@@ -38,6 +38,9 @@ export default function AddProductsDialog({
   result,
   error,
   onSubmit,
+  adding,
+  busy,
+  onQuickAdd,
 }: {
   quotation: Quotation;
   open: boolean;
@@ -48,6 +51,12 @@ export default function AddProductsDialog({
   result: ImportResult | null;
   error: string | null;
   onSubmit: () => void;
+  /** References on their way in, marked in the results. */
+  adding: string[];
+  /** An add is on its way: Enter waits, since one add at a time keeps the quotation's version. */
+  busy: boolean;
+  /** Enter in the search: add these now and leave the dialog, the search and the table as they are. */
+  onQuickAdd: (picks: ImportPick[]) => void;
 }) {
   const pasteId = useId();
   const existing = new Set(quotation.lines.map((line) => line.sku));
@@ -66,14 +75,14 @@ export default function AddProductsDialog({
       isForm
       wide
       title="Agregar productos a la cotización"
-      description="Busca y marca varios productos, o pega una columna de Excel. Los nuevos entran al final con su precio sugerido, apoyos e impuesto al consumo; los que ya están se revalidan con los datos de hoy y conservan su precio nuevo."
+      description="Busca y marca varios productos, o pega una columna de Excel. Los nuevos entran de primeros en la lista, con su precio sugerido, apoyos e impuesto al consumo; los que ya están se revalidan con los datos de hoy y conservan su precio nuevo."
     >
       <form
         noValidate
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (all.length > 0 && !tooMany) onSubmit();
+          if (all.length > 0 && !tooMany && !busy) onSubmit();
         }}
       >
         {result && <ResultSummary result={result} />}
@@ -91,6 +100,11 @@ export default function AddProductsDialog({
                 )
               }
               onPickMany={(picks) => setPicks([...draft.picks, ...picks])}
+              adding={adding}
+              onEnter={(match) => {
+                const picks = draft.picks.length > 0 ? draft.picks : match ? [match] : [];
+                if (picks.length > 0 && !busy && picks.length <= MAX_REFERENCES_PER_IMPORT) onQuickAdd(picks);
+              }}
             />
             {draft.picks.length > 0 && (
               <h3 className="text-[13px] font-medium">
@@ -162,7 +176,7 @@ export default function AddProductsDialog({
         <DialogError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} className="max-md:h-11">Cancelar</Button>
-          <Button type="submit" disabled={all.length === 0 || tooMany} className="max-md:h-11">
+          <Button type="submit" disabled={all.length === 0 || tooMany || busy} className="max-md:h-11">
             <PackagePlus aria-hidden="true" />
             {all.length === 0 ? "Agregar" : all.length === 1 ? "Agregar 1 referencia" : `Agregar ${formatCount(all.length)} referencias`}
           </Button>
