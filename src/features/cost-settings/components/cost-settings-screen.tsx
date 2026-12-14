@@ -10,6 +10,7 @@ import { useCostSettings, useCostSettingsPermissions } from "../hooks/use-cost-s
 import BranchRulesBlock from "./branch-rules-block";
 import ChangesBlock from "./changes-block";
 import ParametersBlock from "./parameters-block";
+import SettlementSuppliersBlock from "./settlement-suppliers-block";
 
 function LoadError({ error, onRetry, subject }: { error: Error; onRetry: () => void; subject: string }) {
   return (
@@ -60,6 +61,7 @@ export default function CostSettingsScreen() {
     <div className="space-y-8">
       <ParametersBlock parameters={data.parameters} canManage={canManage} />
       <BranchRulesBlock rules={data.branch_rules} canManage={canManage} />
+      {data.settlement_suppliers && <SettlementSuppliersBlock suppliers={data.settlement_suppliers} canManage={canManage} />}
       <ChangesBlock changes={data.changes} parameters={data.parameters} />
     </div>
   );

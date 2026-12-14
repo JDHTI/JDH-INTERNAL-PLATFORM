@@ -5,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/lib/api-client";
 
 import {
+  addSettlementSupplier,
   createBranchRule,
   deleteBranchRule,
   getCostSettings,
   getCostSettingsPermissions,
+  removeSettlementSupplier,
   updateBranchRule,
   updateParameters,
 } from "../services/cost-settings.service";
@@ -62,4 +64,17 @@ export function useSaveBranchRule() {
 export function useDeleteBranchRule() {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: deleteBranchRule, onSettled: invalidate });
+}
+
+export function useAddSettlementSupplier() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ code, note }: { code: string; note: string | null }) => addSettlementSupplier(code, note),
+    onSettled: invalidate,
+  });
+}
+
+export function useRemoveSettlementSupplier() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: removeSettlementSupplier, onSettled: invalidate });
 }
