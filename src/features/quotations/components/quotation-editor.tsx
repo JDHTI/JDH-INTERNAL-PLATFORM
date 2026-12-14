@@ -88,7 +88,7 @@ import { useOfferDownloads } from "../hooks/use-offer-downloads";
 import { ListFilters } from "./list-review-controls";
 import MoreFilters from "./more-filters";
 import CustomizeFilters from "./customize-filters";
-import AddProductsDialog, { EMPTY_DRAFT, type ImportDraft } from "./add-products-dialog";
+import AddProductsDialog, { EMPTY_DRAFT, type ImportDraft, type ImportPick } from "./add-products-dialog";
 import BulkPricingPanel from "./bulk-pricing-panel";
 import { ExcludedSkus, ListTemplateMenu } from "./list-template";
 import CostCentersSelect, {
@@ -634,6 +634,42 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
           setImportError(errorMessage(failure));
           setAdding(true);
           chooseFilter("all");
+        },
+      }
+    );
+  };
+
+  /*
+   * Enter in the dialog's search: only the add. The dialog stays open with its
+   * search and results (the added ones marked), and the table keeps its search
+   * and filter, so the advisor goes on adding.
+   */
+  const quickAdd = (picks: ImportPick[]) => {
+    const skus = picks.map((pick) => pick.sku);
+    setImportError(null);
+    importer.run(
+      { skus },
+      {
+        onResult: (result) => {
+          setImportDraft((current) => ({ ...current, picks: current.picks.filter((pick) => !skus.includes(pick.sku)) }));
+          importer.flash(result.revalidated);
+          if (result.not_found.length > 0 || result.inactive.length > 0) {
+            setImportResult(result);
+          } else {
+            setImportResult(null);
+            const name = picks.length === 1 ? (picks[0].description ?? picks[0].sku) : null;
+            toast.success(
+              result.added.length > 0
+                ? name
+                  ? `Se agregó ${name}.`
+                  : `${formatCount(result.added.length)} ${result.added.length === 1 ? "agregada" : "agregadas"}.`
+                : `${formatCount(result.revalidated.length)} ${result.revalidated.length === 1 ? "revalidada" : "revalidadas"}.`
+            );
+          }
+        },
+        onError: (failure) => {
+          setImportResult(null);
+          setImportError(errorMessage(failure));
         },
       }
     );
@@ -1198,6 +1234,9 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
         result={importResult}
         error={importError}
         onSubmit={submitImport}
+        adding={importer.pending}
+        busy={importer.isPending}
+        onQuickAdd={quickAdd}
       />
       {canAskSupportHere && (
         <SupportRequestDialog quotation={quotation} preselected={selected} open={askingSupport} onOpenChange={setAskingSupport} />
