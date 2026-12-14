@@ -13,11 +13,14 @@ import { Input } from "@/shared/components/ui/input";
 import { errorMessage } from "@/shared/lib/api-client";
 import { toIso } from "@/shared/lib/iso-date";
 
-import { useCreateLoad, useLoads, useStaging } from "../hooks/use-list-review";
+import { useActiveArea } from "@/features/areas/hooks/use-areas";
+
+import { useCreateLoad, useLiquorUpdates, useLoads, useStaging } from "../hooks/use-list-review";
 import { useQuotationPermissions } from "../hooks/use-quotations";
 import { formatCount, formatDateTime, formatDay, formatMoney, formatVariation } from "../lib/format";
 import { downloadStagingFile } from "../services/quotations.service";
 import type { ListKind, StagedList } from "../types/quotations.types";
+import { LiquorToLoad, isLiquorToLoad } from "./liquor-updates";
 import { QuotationLoadError } from "./quotations-gate";
 import { tomorrow } from "./review-dialogs";
 
@@ -25,7 +28,8 @@ import { tomorrow } from "./review-dialogs";
  * What was validated and is not in SIESA yet, list by list. Whoever validates
  * picks the activation date, downloads the list's two SIESA pages (prices and
  * value taxes), loads them, and marks them loaded: the items leave this page
- * and the load stays in the history below.
+ * and the load stays in the history below. In Listas principales the liquor
+ * tax changes wait here as well, each with its own files.
  */
 export default function StagingView({
   kind,
@@ -43,16 +47,22 @@ export default function StagingView({
   const staging = useStaging(kind);
   const loads = useLoads(kind);
   const canValidate = useQuotationPermissions(kind).data?.can_validate === true;
+  // The liquor tax changes of the main lists wait here too, with their own files.
+  const withLiquor = kind === "principal" && !legacy;
+  const liquor = useLiquorUpdates(withLiquor);
+  const { area } = useActiveArea();
+  const canManageLiquor = area?.myModules["impuesto-licor"] === "manage";
   const [activation, setActivation] = useState(tomorrow());
   const dateId = useId();
   const today = toIso(new Date());
 
-  if (staging.isPending) return <TableSkeleton rows={6} label="Cargando lo que está por cargar" />;
+  if (staging.isPending || (withLiquor && liquor.isPending)) return <TableSkeleton rows={6} label="Cargando lo que está por cargar" />;
   if (staging.isError && !staging.data) {
     return <QuotationLoadError error={staging.error} onRetry={() => void staging.refetch()} subject="lo que está por cargar" />;
   }
   const groups = staging.data;
   const total = groups.reduce((sum, group) => sum + group.item_count, 0);
+  const liquorToLoad = withLiquor ? (liquor.data ?? []).filter(isLiquorToLoad) : [];
 
   return (
     <div className="space-y-6">
@@ -65,36 +75,42 @@ export default function StagingView({
           </p>
         </div>
       )}
-      {legacy && groups.length === 0 ? null : groups.length === 0 ? (
+      {withLiquor && liquor.isError && (
+        <p role="alert" className="text-sm text-danger">No se pudieron leer los cambios del impuesto licor: {errorMessage(liquor.error)}</p>
+      )}
+      {legacy && groups.length === 0 ? null : groups.length === 0 && liquorToLoad.length === 0 ? (
         <StatePanel icon={Inbox} title="No hay nada por cargar">
           Cuando quien valida acepte ítems de una actualización, aparecerán aquí agrupados por lista para descargar sus archivos
-          y cargarlos en SIESA.
+          y cargarlos en SIESA.{withLiquor && " Los cambios del impuesto licor también esperan aquí su carga."}
         </StatePanel>
       ) : (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-surface p-3">
-            <p className="text-sm">
-              <span className="font-semibold tabular-nums">{formatCount(total)}</span> {total === 1 ? "ítem validado" : "ítems validados"} en{" "}
-              <span className="font-semibold tabular-nums">{formatCount(groups.length)}</span> {groups.length === 1 ? "lista" : "listas"}.
-              {!canValidate && " Quien valida descarga los archivos y los carga en SIESA."}
-            </p>
-            {canValidate && (
-              <div className="space-y-1">
-                <label htmlFor={dateId} className="block text-xs text-text-secondary">Fecha de activación en SIESA</label>
-                <Input
-                  id={dateId}
-                  type="date"
-                  value={activation}
-                  min={today}
-                  onChange={(event) => setActivation(event.target.value)}
-                  className="w-44 max-md:h-11"
-                />
-              </div>
-            )}
-          </div>
+          {groups.length > 0 && (
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-surface p-3">
+              <p className="text-sm">
+                <span className="font-semibold tabular-nums">{formatCount(total)}</span> {total === 1 ? "ítem validado" : "ítems validados"} en{" "}
+                <span className="font-semibold tabular-nums">{formatCount(groups.length)}</span> {groups.length === 1 ? "lista" : "listas"}.
+                {!canValidate && " Quien valida descarga los archivos y los carga en SIESA."}
+              </p>
+              {canValidate && (
+                <div className="space-y-1">
+                  <label htmlFor={dateId} className="block text-xs text-text-secondary">Fecha de activación en SIESA</label>
+                  <Input
+                    id={dateId}
+                    type="date"
+                    value={activation}
+                    min={today}
+                    onChange={(event) => setActivation(event.target.value)}
+                    className="w-44 max-md:h-11"
+                  />
+                </div>
+              )}
+            </div>
+          )}
           {groups.map((group) => (
             <StagedListCard key={group.price_list_id} kind={kind} group={group} basePath={basePath} canValidate={canValidate} activation={activation} />
           ))}
+          <LiquorToLoad items={liquorToLoad} canManage={canManageLiquor} />
         </>
       )}
 

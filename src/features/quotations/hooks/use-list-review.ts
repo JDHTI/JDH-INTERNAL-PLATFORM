@@ -117,8 +117,9 @@ export function useLiquorOverview() {
   return useQuery({ queryKey: listKeys.liquor(), queryFn: getLiquorOverview, staleTime: 5 * 60_000, retry: retryTransient });
 }
 
-export function useLiquorUpdates() {
-  return useQuery({ queryKey: listKeys.liquorUpdates(), queryFn: listLiquorUpdates, retry: retryTransient });
+/** `enabled` off where liquor has no place (the staging of Actualización de listas). */
+export function useLiquorUpdates(enabled = true) {
+  return useQuery({ queryKey: listKeys.liquorUpdates(), queryFn: listLiquorUpdates, retry: retryTransient, enabled });
 }
 
 function useStoreLiquor() {

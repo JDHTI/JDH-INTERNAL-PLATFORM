@@ -18,7 +18,7 @@ export default async function ImpuestoLicorPage({ params }: { params: Promise<{ 
       <div className="space-y-6">
         <PageHeader views={listModuleViews("principal", basePath)} current="impuesto-licor" viewsLabel="Vistas de Listas principales" />
         <QuotationsGate basePath={basePath}>
-          <LiquorTaxesView />
+          <LiquorTaxesView basePath={basePath} />
         </QuotationsGate>
       </div>
     </QuotationKindProvider>

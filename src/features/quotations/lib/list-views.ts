@@ -25,7 +25,7 @@ export function listModuleViews(kind: ListKind, basePath: string): PageView[] {
       href: `${basePath}/por-cargar`,
       description:
         kind === "principal"
-          ? "Los ítems validados que aún no se cargan en SIESA, por lista, con sus archivos y las últimas cargas."
+          ? "Los ítems validados y los cambios del impuesto licor que aún no se cargan en SIESA, con sus archivos y las últimas cargas."
           : "Las actualizaciones y las cotizaciones validadas que aún no se cargan en SIESA, con su Excel y su plano para marcarlas como cargadas.",
     },
   ];
@@ -44,7 +44,7 @@ export function listModuleViews(kind: ListKind, basePath: string): PageView[] {
       label: "Impuesto licor",
       href: `${basePath}/impuesto-licor`,
       description:
-        "El impuesto licor de cada producto activo en todas las listas: qué valor lleva, dónde no cuadra y el cambio masivo con las dos hojas de SIESA.",
+        "El impuesto licor de cada producto activo en todas las listas: qué valor lleva, dónde no cuadra, el cambio masivo y su historial. Los cambios esperan su carga en «Por cargar».",
     });
   }
   return views;
