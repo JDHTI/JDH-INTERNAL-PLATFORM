@@ -197,7 +197,7 @@ export function MegaMenu() {
                 Qué es
               </Link>
               <Link href={"/workspace" as Route} className={linkClass("/workspace", false)}>
-                Ir a mi espacio de trabajo
+                Entrar a mi área
               </Link>
             </div>
           </div>

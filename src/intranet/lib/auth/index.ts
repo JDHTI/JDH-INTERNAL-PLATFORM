@@ -26,6 +26,11 @@ export interface CurrentUser {
   photoUrl: string | null
   /** Platform role as the API names it (`owner`, `admin`, `moderator`, `user`). */
   platformRole: string
+  /**
+   * The area DATTA GO opens on (`users.area_id`, set by an admin in TI ·
+   * Usuarios). It does not grant access: the area memberships do.
+   */
+  defaultAreaId: string | null
 }
 
 interface UserDto {
@@ -34,6 +39,7 @@ interface UserDto {
   email: string | null
   job_title: string | null
   role: string
+  area_id: string | null
   photo_available: boolean
 }
 
@@ -71,6 +77,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       (employee && employeePhotoUrl(employee, 96)) ??
       (user.photo_available ? PROFILE_PHOTO_URL : null),
     platformRole: user.role,
+    defaultAreaId: user.area_id ?? null,
   }
 })
 

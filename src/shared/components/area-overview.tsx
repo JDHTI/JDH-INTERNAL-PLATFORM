@@ -68,15 +68,21 @@ export default function AreaOverview({ slug }: { slug: string }) {
   );
 }
 
-/** Shown when AreaGate sent the person here from a module their role does not grant. */
+/**
+ * Shown when a guard sent the person here: from a module their role does not
+ * grant (`modulo`), or from another area they cannot open (`area`, by way of
+ * `/workspace`, which lands on their default area).
+ */
 function ModuleDeniedNotice({ path }: { path: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  if (searchParams.get(ACCESS_DENIED_PARAM) !== "modulo") return null;
+  const denied = searchParams.get(ACCESS_DENIED_PARAM);
+  if (denied !== "modulo" && denied !== "area") return null;
   return (
     <Alert severity="info" onDismiss={() => router.replace(path)}>
-      Tu rol en esta área no incluye ese módulo. Si lo necesitas, pídeselo al responsable del área
-      o a un administrador de la plataforma.
+      {denied === "area"
+        ? "No tienes acceso al área que intentaste abrir, así que entraste a la tuya. Si la necesitas, pídele acceso a su responsable o a un administrador de la plataforma."
+        : "Tu rol en esta área no incluye ese módulo. Si lo necesitas, pídeselo al responsable del área o a un administrador de la plataforma."}
     </Alert>
   );
 }

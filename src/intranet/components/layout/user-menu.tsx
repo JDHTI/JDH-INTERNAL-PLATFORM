@@ -149,7 +149,7 @@ export function UserMenu() {
         <DropdownMenuItem asChild className={itemClass}>
           <Link href={WORKSPACE_PATH}>
             <LayoutGrid />
-            Mi espacio de trabajo
+            Entrar a DATTA GO
           </Link>
         </DropdownMenuItem>
 

@@ -1,14 +1,14 @@
 /**
  * DATTA GO is the name of the workspace (`/workspace` and the area routes),
- * JDH's internal management system. The intranet presents it in the main nav
- * and on `/datta-go`, and the workspace guide explains it in detail; both read
- * their copy from here so they say the same thing.
+ * JDH's internal management system. The intranet presents it in the main nav,
+ * in «Explorar todo» and on `/datta-go`; all of them read their copy from here
+ * so they say the same thing.
  */
 export const DATTA_GO = {
   name: "DATTA GO",
   /** One sentence: what it is. */
   description:
-    "El sistema de gestión interno de JDH: la plataforma donde cada área trabaja con los datos de la empresa en un solo lugar.",
+    "El sistema de gestión interno de JDH: reúne en un solo lugar los aplicativos con los que trabajan las áreas, sobre los mismos datos.",
   /** Logos in `public/logos`: white for ink surfaces, black for paper. */
   logo: {
     onDark: "/logos/datta-go-white.svg",
@@ -20,7 +20,25 @@ export const DATTA_GO = {
   icon: "/icons/datta-go-mark.svg",
 } as const
 
-/** What it does, in four parts. `key` lets each screen pick its own icon. */
+/**
+ * Where it stands today: the two areas it started with. The module names are
+ * the sidebar's (`areas.config.ts`); keep them in step when a module is
+ * renamed or another area joins.
+ */
+export const DATTA_GO_SCOPE = [
+  {
+    key: "abastecimiento",
+    area: "Abastecimiento",
+    body: "Costos y alzas de proveedor, nivel de servicio de los proveedores, inventarios por C.O., órdenes de compra pendientes y compras ingresadas.",
+  },
+  {
+    key: "comercial",
+    area: "Comercial",
+    body: "Cotizador, validador de pedidos, listas de precios, presupuesto comercial y mapa comercial.",
+  },
+] as const
+
+/** What it is built on, in four parts. */
 export const DATTA_GO_PILLARS = [
   {
     key: "siesa",
@@ -35,7 +53,7 @@ export const DATTA_GO_PILLARS = [
   {
     key: "reporteria",
     title: "Reportería",
-    body: "Tableros e indicadores sobre esos mismos datos. Hoy está el monitoreo del datawarehouse; los reportes de cada área se suman a medida que se construyen.",
+    body: "Tableros e indicadores sobre esos mismos datos, como el nivel de servicio o las ventas y márgenes. Cada área suma los suyos a medida que se construyen.",
   },
   {
     key: "automatizaciones",
@@ -43,5 +61,3 @@ export const DATTA_GO_PILLARS = [
     body: "Tareas que corren solas, como la sincronización programada con el datawarehouse. Cada proceso repetitivo que se automatice queda aquí.",
   },
 ] as const
-
-export type DattaGoPillarKey = (typeof DATTA_GO_PILLARS)[number]["key"]

@@ -4,13 +4,10 @@ import { createElement, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Crown,
   KeyRound,
   Pencil,
   Plus,
-  RefreshCw,
   Save,
   Search,
   Trash2,
@@ -21,7 +18,6 @@ import { toast } from "sonner";
 import { areaKeys } from "@/features/areas/hooks/use-areas";
 import type { AreaDto } from "@/features/areas/types/area.types";
 import {
-  useActiveUsers,
   useAdminAreas,
   useAreaMembers,
   useAreaRoles,
@@ -72,7 +68,6 @@ import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { ScrollCue } from "@/shared/components/ui/scroll-cue";
 import { useScrollHints } from "@/shared/hooks/use-scroll-hints";
-import { roleLabel } from "@/features/session/types/session.types";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn, foldText } from "@/shared/lib/utils";
 
@@ -81,11 +76,13 @@ import { normalizeCompanyEmail } from "../lib/company-email";
 import AreaModulesAdmin from "./area-modules-admin";
 import EmployeeEmailField from "./employee-email-field";
 import RolePermissionsDialog, { LEADER_ROLE_HELP, grantsSummary } from "./role-permissions-dialog";
+import UsersAdmin from "./users-admin";
 
 const SECTION_COPY: Record<AdminSection, string> = {
   areas: "Las áreas de la organización, sus roles, qué permite cada rol y quién pertenece a cada una.",
   modulos: "Qué módulos tiene encendidos cada área. Cualquier módulo se puede encender en cualquier área.",
-  usuarios: "Las personas que ya entraron a la plataforma o que la sincronización creó.",
+  usuarios:
+    "Las personas que ya entraron a la plataforma o que la sincronización creó, y el área por la que cada una entra a DATTA GO.",
   directorio:
     "Las personas del directorio, qué se muestra de cada una y la sincronización nocturna con Microsoft Entra.",
   sedes: "Las sedes físicas de la compañía, para el directorio y el perfil de cada persona.",
@@ -116,7 +113,6 @@ export default function AdminManager({ section }: { section: AdminSection }) {
   const [areaDraft, setAreaDraft] = useState<AreaDraft>(EMPTY_AREA);
   const [editingAreaSlug, setEditingAreaSlug] = useState<string | null>(null);
   const [areaFormOpen, setAreaFormOpen] = useState(false);
-  const [userOffset, setUserOffset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The areas list hides its scrollbar; the faded edge and chevron say there is more.
@@ -124,7 +120,6 @@ export default function AdminManager({ section }: { section: AdminSection }) {
 
   // Each section loads only what it shows.
   const areasQuery = useAdminAreas(section === "areas");
-  const usersQuery = useActiveUsers(userOffset, section === "usuarios");
   const catalogQuery = usePermissionCatalog(section === "areas");
   const areas = areasQuery.data ?? [];
   const activeArea = areas.find((area) => area.slug === selectedSlug) ?? areas[0];
@@ -133,7 +128,6 @@ export default function AdminManager({ section }: { section: AdminSection }) {
 
   const roles = rolesQuery.data ?? [];
   const members = membersQuery.data;
-  const users = usersQuery.data?.items;
   const catalogModules =
     catalogQuery.data?.areas.find((area) => area.slug === activeArea?.slug)?.modules ?? [];
 
@@ -387,16 +381,7 @@ export default function AdminManager({ section }: { section: AdminSection }) {
       ) : section === "vendedores" ? (
         <SalespeopleAdmin />
       ) : (
-        <UsersDirectory
-          users={users ?? []}
-          total={usersQuery.data?.total ?? 0}
-          offset={userOffset}
-          pending={usersQuery.isPending}
-          onPrevious={() => setUserOffset((value) => Math.max(0, value - 100))}
-          onNext={() => setUserOffset((value) => value + 100)}
-          canNext={userOffset + (users?.length ?? 0) < (usersQuery.data?.total ?? 0)}
-          onRetry={() => usersQuery.refetch()}
-        />
+        <UsersAdmin />
       )}
     </div>
   );
@@ -847,46 +832,6 @@ function AreaDetails({
           )}
         </section>
       </div>
-    </section>
-  );
-}
-
-function UsersDirectory({
-  users,
-  total,
-  offset,
-  pending,
-  onPrevious,
-  onNext,
-  canNext,
-  onRetry,
-}: {
-  users: { id: string; name: string; email: string | null; job_title: string | null; role: string; area_name: string | null; is_active?: boolean }[];
-  total: number;
-  offset: number;
-  pending: boolean;
-  onPrevious: () => void;
-  onNext: () => void;
-  canNext: boolean;
-  onRetry: () => void;
-}) {
-  if (pending) return <LoadingBlock label="Cargando usuarios habilitados" />;
-  if (users.length === 0) return <EmptyBlock showAction={false} onCreate={() => undefined} title="No hay usuarios habilitados" description="Los usuarios registrados aparecerán aquí cuando estén disponibles." />;
-  return (
-    <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div><h2 className="font-semibold">Usuarios habilitados</h2><p className="text-sm text-text-secondary">Directorio general de personas con acceso a la plataforma.</p></div>
-        <Button variant="outline" size="sm" onClick={onRetry}><RefreshCw aria-hidden="true" /> Actualizar</Button>
-      </div>
-      <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-[42rem] text-left text-sm">
-          <thead className="bg-canvas-subtle text-xs text-text-secondary"><tr><th className="px-3 py-2 font-medium">Usuario</th><th className="px-3 py-2 font-medium">Cargo</th><th className="px-3 py-2 font-medium">Rol global</th><th className="px-3 py-2 font-medium">Área principal</th><th className="px-3 py-2 font-medium">Estado</th></tr></thead>
-          <tbody className="divide-y divide-border">
-            {users.map((user) => <tr key={user.id}><td className="px-3 py-2"><span className="block font-medium">{user.name}</span><span className="block text-xs text-text-secondary">{user.email ?? "Sin correo"}</span></td><td className="px-3 py-2 text-text-secondary">{user.job_title ?? "—"}</td><td className="px-3 py-2">{roleLabel(user.role)}</td><td className="px-3 py-2 text-text-secondary">{user.area_name ?? "Sin área principal"}</td><td className="px-3 py-2"><span className="rounded-full bg-success-surface px-2 py-1 text-xs text-success">Activo</span></td></tr>)}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-between text-xs text-text-secondary"><span>{offset + 1}–{Math.min(offset + users.length, total)} de {total}</span><span className="flex gap-1"><Button variant="outline" size="icon-sm" onClick={onPrevious} disabled={offset === 0} aria-label="Página anterior"><ChevronLeft aria-hidden="true" /></Button><Button variant="outline" size="icon-sm" onClick={onNext} disabled={!canNext} aria-label="Página siguiente"><ChevronRight aria-hidden="true" /></Button></span></div>
     </section>
   );
 }

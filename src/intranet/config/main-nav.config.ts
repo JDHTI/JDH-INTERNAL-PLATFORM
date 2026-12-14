@@ -42,12 +42,12 @@ export const mainNavExtras: MainNavItem[] = [
       {
         label: "Qué es DATTA GO",
         href: "/datta-go",
-        description: "Para qué sirve, qué reúne y quién entra.",
+        description: "Qué reúne hoy, hacia dónde va y cómo se entra.",
       },
       {
-        label: "Ir a mi espacio de trabajo",
+        label: "Entrar a mi área",
         href: "/workspace",
-        description: "Entra a las áreas en las que participas.",
+        description: "Abre tu área predeterminada; desde ahí cambias a las demás.",
       },
     ],
   },
