@@ -17,8 +17,9 @@ import { cn } from "@/shared/lib/utils";
  *
  * The active area comes from the URL, not from stored state: every area route
  * starts with its slug, so a deep link or a refresh lands with the right area
- * already selected. On the guide (`/workspace`) there is no area yet, and the
- * card becomes the "Selecciona tu área" prompt that opens the same list.
+ * already selected. On the workspace pages outside an area (Mis planes de
+ * acción, the internal form) there is none, and the card becomes the
+ * "Selecciona tu área" prompt that opens the same list.
  *
  * With an area, the card and the chevron are two sibling buttons with two
  * different jobs: pressing the card collapses the rail, pressing the chevron

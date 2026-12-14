@@ -10,6 +10,7 @@ import type {
   PermissionCatalogDto,
   RoleGrantDto,
   RolePermissionsDto,
+  UserAreasDto,
   UserPageDto,
 } from "../types/admin.types";
 import type { AreaDto } from "@/features/areas/types/area.types";
@@ -170,6 +171,21 @@ export async function listActiveUsers(
 ): Promise<UserPageDto> {
   return apiFetch<UserPageDto>("/users", {
     query: { offset, limit, is_active: "true" },
+  });
+}
+
+export async function getUserAreas(userId: string): Promise<UserAreasDto> {
+  return apiFetch<UserAreasDto>(`/permissions/users/${encodeURIComponent(userId)}`);
+}
+
+/** `null` clears it: DATTA GO then opens on the person's first area. */
+export async function setUserDefaultArea(
+  userId: string,
+  areaId: string | null
+): Promise<AdminUserDto> {
+  return apiFetch<AdminUserDto>(`/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    body: { area_id: areaId },
   });
 }
 

@@ -3,23 +3,41 @@
 Quién entra a qué lo decide la API (`internal-platform-api`, `docs/permissions.md`). Esta UI lo
 respeta en tres capas y nunca inventa un permiso que el API no haya dado.
 
-## 1. Entrada: `/workspace`
+## 1. Entrada: `/workspace` y el área predeterminada
 
-«Mi espacio de trabajo», en el menú de la cuenta de la vista general, abre `/workspace`
-(`src/features/areas/components/workspace-guide.tsx`): una guía de qué es el espacio de trabajo y
-cómo se navega. Las áreas no se listan ahí: están en el selector de la barra lateral, que en esta
-página dice «Selecciona tu área» y abre las que `GET /areas` devuelve, ya filtradas por el API. Sin
-áreas, la guía dice a quién pedir acceso. «Volver a la intranet», en el pie de la barra, lleva a `/`.
-El slug de cada área (`/bi`) sigue siendo el
-segmento de la URL, pero no se muestra en ningún panel: el admin escribe el nombre y la UI
-deriva el slug (`src/features/admin/lib/area-slug.ts`).
+Todos los accesos de la vista general apuntan a `/workspace`: «Entrar a DATTA GO» en el menú de la
+cuenta, «Entrar a mi área» en el menú DATTA GO y en «Explorar todo», y el logo de DATTA GO en las
+migas del encabezado. `/workspace` no es una página: el servidor
+(`src/app/(app)/(workspace)/workspace/page.tsx`) manda a cada persona a su **área predeterminada**.
+`pickDefaultArea` (`src/features/areas/server/default-area.ts`) la elige entre las que devuelve
+`GET /areas`, ya filtradas por acceso y en `sort_order`:
+
+1. La que un administrador fijó en TI › Usuarios (`users.area_id`, `PATCH /users/{id}`), si la
+   persona todavía puede abrirla. La columna no da acceso: puede apuntar a un área de la que la
+   persona ya salió, y en ese caso se ignora.
+2. Si no, la primera área de la que es miembro o responsable. Para quien tiene una sola área, esa.
+3. Si no, la primera área (administradores y moderadores ven todas sin ser miembros).
+
+`/workspace` solo se ve cuando no hay a dónde mandar (`workspace-unavailable.tsx`): la persona no
+participa en ningún área (dice a quién pedir acceso) o `GET /areas` falló (con «Reintentar»).
+
+**Quién fija el área predeterminada:** solo los administradores, en `/ti/administracion/usuarios`.
+Por fila, el lápiz de «Área predeterminada» abre un diálogo con las áreas de la persona
+(`GET /permissions/users/{id}`; para administradores y moderadores, todas las áreas) y «Sin definir»,
+que vuelve a la regla 2. Si el área guardada ya no es una de las suyas, el diálogo lo dice.
+
+Qué es DATTA GO, qué reúne y hacia dónde va se explica en un solo lugar: `/datta-go`, con su texto
+en `src/shared/config/datta-go.ts`. Dentro de un área se cambia a las demás con el selector de la
+barra lateral. «Volver a PIPOL», en el pie de la barra, lleva a `/`. El slug de cada área (`/bi`)
+sigue siendo el segmento de la URL, pero no se muestra en ningún panel: el admin escribe el nombre
+y la UI deriva el slug (`src/features/admin/lib/area-slug.ts`).
 
 ## 2. Guardias
 
 | Dónde | Qué comprueba | Resultado |
 | --- | --- | --- |
 | `src/app/(app)/(workspace)/layout.tsx` (servidor) | `requireUser()` | Sin sesión: `/login` |
-| `src/app/(app)/(workspace)/[area]/layout.tsx` (servidor) | `GET /areas/{slug}` con las cookies de la persona | 401: `/login`. 403: `/workspace?sin-acceso=area`. 404: página no encontrada. Otro error: lo muestra `AreaGate` con reintento |
+| `src/app/(app)/(workspace)/[area]/layout.tsx` (servidor) | `GET /areas/{slug}` con las cookies de la persona | 401: `/login`. 403: `/workspace?sin-acceso=area`, que sigue al área predeterminada con el aviso «No tienes acceso al área que intentaste abrir». 404: página no encontrada. Otro error: lo muestra `AreaGate` con reintento |
 | Cada página de módulo (servidor) | `requireModule(área, segmento)` (`src/features/areas/server/area-access.ts`): la ruta debe ser de un módulo del catálogo y su clave estar en `my_modules` del área. Reusa la respuesta de `GET /areas/{slug}` del layout (`cache` por request) | Ruta sin módulo: 404. Módulo apagado o sin permiso: `/{area}?sin-acceso=modulo` |
 | `src/features/areas/components/area-gate.tsx` (cliente) | El módulo al que pertenece la ruta (`activeModuleId`) contra `my_modules` del área | Sin permiso: `/{area}?sin-acceso=modulo` |
 | `AdminGate` | Rol global `owner` o `admin` | Pantalla «sin permisos» |

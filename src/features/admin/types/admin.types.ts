@@ -29,10 +29,27 @@ export interface AdminUserDto {
   email: string | null;
   job_title: string | null;
   role: string;
+  /**
+   * The area DATTA GO opens on for this person (`PATCH /users/{id}`). It does
+   * not grant access; the area memberships do.
+   */
   area_id: string | null;
   area_name: string | null;
   photo_available: boolean;
   is_active?: boolean;
+}
+
+/** GET /permissions/users/{id}: the areas a person belongs to or answers for. */
+export interface UserAreasDto {
+  user_id: string;
+  areas: {
+    area_id: string;
+    slug: string;
+    name: string;
+    is_responsible: boolean;
+    role: RoleRefDto | null;
+    grants: RoleGrantDto[];
+  }[];
 }
 
 export interface UserPageDto {

@@ -85,13 +85,14 @@ export default function Breadcrumbs() {
     <nav aria-label="Ruta de navegación" className="flex min-w-0 flex-1 items-center gap-1.5">
       <ol className="flex min-w-0 items-center gap-2 overflow-hidden">
         {/* The workspace is DATTA GO: its logo opens every trail and links
-            to the workspace's own start (`/workspace`), not to the intranet,
-            which the sidebar footer already offers. White on the sidebar
-            surface the header carries, in both themes. */}
+            to the workspace's own start (`/workspace`, which lands on the
+            person's default area), not to the intranet, which the sidebar
+            footer already offers. White on the sidebar surface the header
+            carries, in both themes. */}
         <li className={cn("flex shrink-0 items-center", inArea && "max-md:hidden")}>
           <Link
             href={WORKSPACE_PATH}
-            aria-label={`${DATTA_GO.name}, espacio de trabajo`}
+            aria-label={`${DATTA_GO.name}, tu área predeterminada`}
             className="flex items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground"
           >
             {/* An SVG, so `unoptimized`: there is no srcset to build. The

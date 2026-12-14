@@ -8,6 +8,7 @@ import {
   getModuleMatrix,
   getPermissionCatalog,
   getRolePermissions,
+  getUserAreas,
   listActiveUsers,
   listAdminAreas,
   listAreaMembers,
@@ -23,6 +24,7 @@ export const adminKeys = {
     [...adminKeys.all, "permissions", slug, roleId] as const,
   members: (slug: string) => [...adminKeys.all, "members", slug] as const,
   users: () => [...adminKeys.all, "users"] as const,
+  userAreas: (userId: string) => [...adminKeys.all, "user-areas", userId] as const,
   catalog: () => [...adminKeys.all, "catalog"] as const,
   modules: () => [...adminKeys.all, "modules"] as const,
 };
@@ -84,6 +86,16 @@ export function useActiveUsers(offset = 0, enabled = true) {
     queryKey: [...adminKeys.users(), offset],
     queryFn: () => listActiveUsers(offset),
     enabled,
+    retry: retryTransient,
+  });
+}
+
+/** The areas the person belongs to or answers for: the only ones that can be their default. */
+export function useUserAreas(userId: string | undefined) {
+  return useQuery({
+    queryKey: adminKeys.userAreas(userId ?? ""),
+    queryFn: () => getUserAreas(userId!),
+    enabled: Boolean(userId),
     retry: retryTransient,
   });
 }

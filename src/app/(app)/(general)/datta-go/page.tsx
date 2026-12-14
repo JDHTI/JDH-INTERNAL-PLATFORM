@@ -1,21 +1,20 @@
-import { ArrowRight } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 
 import { JdhButton } from "@/intranet/components/common/jdh-button"
-import { DATTA_GO, DATTA_GO_PILLARS } from "@/shared/config/datta-go"
+import { DATTA_GO, DATTA_GO_PILLARS, DATTA_GO_SCOPE } from "@/shared/config/datta-go"
 
 export const metadata: Metadata = { title: DATTA_GO.name }
 
 /**
- * `/datta-go`: DATTA GO explained for anyone in the intranet, whether or not
- * they work in it. The workspace guide (`/workspace`) explains it to the
- * people inside; this page is the general overview, with the same copy
- * (`shared/config/datta-go.ts`).
+ * `/datta-go`: the one place that explains DATTA GO, for anyone in the
+ * intranet. The workspace itself has no guide any more: `/workspace` sends
+ * each person straight to their default area.
  *
- * Static, server-rendered, no data. The logo sits on an ink band like the
- * home's featured news, so it carries the page the way the PIPOL logo
- * carries the header.
+ * Read top to bottom as a story: what it is, what it covers today, where it
+ * is going, what it stands on and how to get in. Static, server-rendered, no
+ * data. The logo sits on an ink band like the home's featured news, so it
+ * carries the page the way the PIPOL logo carries the header.
  */
 export default function DattaGoPage() {
   return (
@@ -37,22 +36,55 @@ export default function DattaGoPage() {
         <p className="mt-6 max-w-[52ch] text-lg text-balance sm:text-xl">
           {DATTA_GO.description}
         </p>
-        <p className="mt-3 max-w-[60ch] text-sm text-[var(--color-on-ink-muted)] sm:text-base">
-          Reúne el trabajo diario de las áreas que hoy está repartido entre
-          sistemas y archivos. Cada área tiene sus módulos, como proyectos,
-          cotizaciones, apoyos, PQRSF o gestión documental.
-        </p>
         <JdhButton asChild variant="primary-on-ink" className="mt-8">
-          <Link href="/workspace">
-            Ir a mi espacio de trabajo
-            <ArrowRight aria-hidden />
-          </Link>
+          <Link href="/workspace">Entrar a mi área</Link>
         </JdhButton>
       </section>
 
-      <section aria-labelledby="datta-go-que-reune" className="space-y-6">
-        <h2 id="datta-go-que-reune" className="text-2xl font-bold tracking-tight">
-          Qué reúne
+      {/* Today and the goal side by side: the gap between them is the point. */}
+      <section
+        aria-label="Alcance"
+        className="grid gap-x-12 gap-y-10 lg:grid-cols-[3fr_2fr]"
+      >
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <h2 id="datta-go-hoy" className="text-2xl font-bold tracking-tight">
+              Qué reúne hoy
+            </h2>
+            <p className="max-w-[60ch] text-[var(--color-text-secondary)]">
+              Empezó por las áreas de abastecimiento y comercial: los aplicativos que usaban por
+              separado, entre sistemas y archivos, ahora están aquí.
+            </p>
+          </div>
+          <dl className="divide-y divide-border border-y border-border">
+            {DATTA_GO_SCOPE.map((item) => (
+              <div key={item.key} className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:gap-6">
+                <dt className="font-bold">{item.area}</dt>
+                <dd className="text-[var(--color-text-secondary)]">{item.body}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="max-w-[60ch] text-sm text-[var(--color-text-secondary)]">
+            Otras áreas ya usan aquí los módulos comunes, como proyectos, PQRSF, planes de acción o
+            formatos del sistema de gestión.
+          </p>
+        </div>
+
+        <div className="space-y-2 lg:border-l lg:border-border lg:pl-12">
+          <h2 id="datta-go-meta" className="text-2xl font-bold tracking-tight">
+            Hacia dónde va
+          </h2>
+          <p className="max-w-[60ch] text-[var(--color-text-secondary)]">
+            La meta es que la operación de toda la empresa se gestione desde {DATTA_GO.name}. Cada
+            área que se suma trae sus aplicativos y sus procesos, y trabaja sobre los mismos datos
+            que las demás.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="datta-go-base" className="space-y-6">
+        <h2 id="datta-go-base" className="text-2xl font-bold tracking-tight">
+          Sobre qué funciona
         </h2>
         <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
           {DATTA_GO_PILLARS.map((pillar) => (
@@ -64,28 +96,20 @@ export default function DattaGoPage() {
         </ul>
       </section>
 
-      <section
-        aria-labelledby="datta-go-quien"
-        className="grid gap-x-8 gap-y-6 lg:grid-cols-2"
-      >
-        <div className="space-y-3">
-          <h2 id="datta-go-quien" className="text-2xl font-bold tracking-tight">
-            Quién entra
-          </h2>
-          <p className="max-w-[60ch] text-[var(--color-text-secondary)]">
-            Cada persona entra a las áreas en las que participa, y dentro de
-            cada una ve los módulos que su rol le permite. Si necesitas un área
-            que no ves, pídele acceso a su responsable o a un administrador de
-            la plataforma.
+      <section aria-labelledby="datta-go-entrar" className="space-y-3">
+        <h2 id="datta-go-entrar" className="text-2xl font-bold tracking-tight">
+          Cómo se entra
+        </h2>
+        <div className="grid max-w-[120ch] gap-x-8 gap-y-3 text-[var(--color-text-secondary)] lg:grid-cols-2">
+          <p>
+            Desde PIPOL, con el menú {DATTA_GO.name} de la barra superior (en el teléfono, al final
+            de «Explorar todo») o con «Entrar a {DATTA_GO.name}» en tu menú de usuario. Entras
+            directo a tu área predeterminada, y ves los módulos que tu rol permite en ella.
           </p>
-        </div>
-        <div className="space-y-3">
-          <h2 className="text-2xl font-bold tracking-tight">Cómo se entra</h2>
-          <p className="max-w-[60ch] text-[var(--color-text-secondary)]">
-            Desde PIPOL: el menú {DATTA_GO.name} de la barra superior o «Mi
-            espacio de trabajo» en tu menú de usuario. Adentro, eliges el área
-            en el selector de la barra lateral, y con «Volver a PIPOL», en su
-            pie, regresas a la intranet.
+          <p>
+            Si participas en varias áreas, cambias de una a otra con el selector de la barra
+            lateral. Un administrador de la plataforma define cuál es tu área predeterminada; si
+            necesitas otra, o un área que no ves, pídeselo a TI.
           </p>
         </div>
       </section>
