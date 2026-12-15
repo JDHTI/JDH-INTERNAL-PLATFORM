@@ -1,0 +1,313 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import { CloudOff, FileX2, Lock, RefreshCw, Search } from "lucide-react";
+
+import FilterPanel from "@/shared/components/filter-panel";
+import Pager from "@/shared/components/pager";
+import StatePanel from "@/shared/components/state-panel";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+import { Dropdown } from "@/shared/components/ui/dropdown";
+import { Input } from "@/shared/components/ui/input";
+import { ColorDot, colorStyle, colorTint, type PaletteKey } from "@/shared/components/ui/palette-color";
+import { ToggleChip } from "@/shared/components/ui/toggle-chip";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { ApiError, errorMessage } from "@/shared/lib/api-client";
+import { toNumber, type Decimal } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/utils";
+import { formatCop } from "@/features/supports/lib/format";
+
+import { usePriceChangeOptions, usePriceChanges } from "../hooks/use-price-changes";
+import type { OptimalPrices, PriceChange } from "../types/price-changes.types";
+import type { IncreaseStatus } from "../types/price-increases.types";
+import { INCREASE_STATUS, formatChange, formatIncreaseDay, formatMonth } from "./increase-format";
+import IncreaseSupplierFilter from "./increase-supplier-filter";
+
+const PAGE_SIZE = 50;
+const numberFormat = new Intl.NumberFormat("es-CO");
+
+/**
+ * The three margin lists, each with its palette color (DESIGN.md §7.7: dot, low tint, text in
+ * --text-primary), the same in the header and in every price chip.
+ */
+const LISTS: { key: keyof OptimalPrices; label: string; color: PaletteKey }[] = [
+  { key: "food_service", label: "Food Service", color: "blue" },
+  { key: "mayoristas", label: "Mayoristas", color: "purple" },
+  { key: "masivo_food", label: "Masivo Food", color: "orange" },
+];
+
+const PRICES_HELP =
+  "Precio óptimo de lista con el costo nuevo, para el margen óptimo de cada lista. Por unidad de inventario, sin IVA y sin apoyos.";
+
+/**
+ * Comercial's view of the cost changes (2026-12-15): what each change means for the price, never
+ * the cost. One row per change and regional, with the optimal price of Food Service, Mayoristas
+ * and Masivo Food in their colors. Read only; the filters chain, as in the increase history.
+ */
+export default function PriceChangesView() {
+  const [text, setText] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [category, setCategory] = useState("");
+  const [month, setMonth] = useState("");
+  const [status, setStatus] = useState<IncreaseStatus | "">("");
+  const [pending, setPending] = useState(false);
+  const [page, setPage] = useState(1);
+  const q = useDebouncedValue(text.trim());
+  const filters = { q, supplier, category, month, status, pending };
+  const query = usePriceChanges({ ...filters, page, size: PAGE_SIZE });
+  const options = usePriceChangeOptions(filters);
+  const categoryId = useId();
+  const monthId = useId();
+  const result = query.data;
+  const rows = result?.items ?? [];
+  const counts = result?.counts;
+  const filtered = q !== "" || supplier !== "" || category !== "" || month !== "" || status !== "" || pending;
+
+  const categoryOptions = useMemo(() => (options.data?.categories ?? []).map((item) => ({ value: item, label: item })), [options.data]);
+  const monthOptions = useMemo(
+    () =>
+      (options.data?.months ?? []).map((item) => ({
+        value: item.month,
+        label: `${formatMonth(item.month)} · ${numberFormat.format(item.references)} ${item.references === 1 ? "referencia" : "referencias"}`,
+      })),
+    [options.data]
+  );
+
+  /** Every filter sends the list back to its first page. */
+  const change = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setPage(1);
+  };
+  const chooseStatus = (next: IncreaseStatus) => {
+    setStatus((current) => (current === next ? "" : next));
+    setPage(1);
+  };
+  const clear = () => {
+    setText("");
+    setSupplier("");
+    setCategory("");
+    setMonth("");
+    setStatus("");
+    setPending(false);
+    setPage(1);
+  };
+
+  return (
+    <div className="space-y-3">
+      <FilterPanel
+        label="Filtros de cambios de precio"
+        columns="md:grid-cols-4"
+        fields={
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <Input
+                type="search"
+                value={text}
+                onChange={(event) => change(setText)(event.target.value)}
+                placeholder="Referencia o descripción"
+                aria-label="Buscar en los cambios de precio por referencia o descripción"
+                className="pl-9"
+              />
+            </div>
+            <IncreaseSupplierFilter className="w-full" suppliers={options.data?.suppliers} value={supplier} onChange={change(setSupplier)} />
+            <div>
+              <label htmlFor={categoryId} className="sr-only">Categoría</label>
+              <Dropdown
+                id={categoryId}
+                value={category}
+                options={categoryOptions}
+                onValueChange={change(setCategory)}
+                placeholder="Todas las categorías"
+                clearable
+                clearLabel="Quitar la categoría"
+                searchable
+                searchPlaceholder="Buscar categoría"
+                emptyMessage="Ninguna categoría con ese nombre."
+                className="w-full"
+              />
+            </div>
+            <div>
+              <label htmlFor={monthId} className="sr-only">Mes del incremento</label>
+              <Dropdown
+                id={monthId}
+                value={month}
+                options={monthOptions}
+                onValueChange={change(setMonth)}
+                placeholder="Todos los meses"
+                clearable
+                clearLabel="Quitar el mes"
+                className="w-full"
+              />
+            </div>
+          </>
+        }
+        chips={
+          <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+            {(Object.keys(INCREASE_STATUS) as IncreaseStatus[]).map((key) => (
+              <ToggleChip key={key} active={status === key} onClick={() => chooseStatus(key)} count={counts?.[key]}>
+                {INCREASE_STATUS[key].label}
+              </ToggleChip>
+            ))}
+            <ToggleChip
+              active={pending}
+              onClick={() => change(setPending)(!pending)}
+              count={counts?.pendientes}
+              title="SIESA aún no tiene el costo nuevo: las listas todavía no lo reflejan"
+            >
+              Pendientes en SIESA
+            </ToggleChip>
+          </div>
+        }
+        end={
+          filtered && (
+            <Button variant="ghost" size="sm" onClick={clear}>
+              Limpiar filtros
+            </Button>
+          )
+        }
+      />
+
+      {query.isPending ? (
+        <div className="h-72 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando los cambios de precio" />
+      ) : query.isError && !result ? (
+        query.error instanceof ApiError && query.error.status === 403 ? (
+          <StatePanel icon={Lock} title="No tienes acceso a los cambios de precio">
+            Tu rol en el área no incluye esta vista. Pídela al líder del área.
+          </StatePanel>
+        ) : (
+          <StatePanel
+            icon={CloudOff}
+            tone="danger"
+            title="No se pudieron cargar los cambios de precio"
+            action={
+              <Button variant="outline" onClick={() => query.refetch()}>
+                <RefreshCw aria-hidden="true" /> Reintentar
+              </Button>
+            }
+          >
+            {errorMessage(query.error)}
+          </StatePanel>
+        )
+      ) : rows.length === 0 ? (
+        filtered ? (
+          <StatePanel icon={FileX2} title="Ningún cambio coincide con los filtros" action={<Button variant="outline" onClick={clear}>Limpiar filtros</Button>}>
+            Prueba con otro texto, otro proveedor o quita algún filtro.
+          </StatePanel>
+        ) : (
+          <StatePanel icon={FileX2} title="Aún no hay cambios de precio">
+            Aparecen cuando se aprueba un cambio de costo de un proveedor.
+          </StatePanel>
+        )
+      ) : (
+        <div className={cn("space-y-3", query.isPlaceholderData && "opacity-60")}>
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+            <table className="w-full min-w-max text-left text-sm">
+              <caption className="sr-only">Cambios de precio por referencia, con el precio óptimo de cada lista</caption>
+              <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                <tr>
+                  <th scope="col" rowSpan={2} className="px-3 py-2 align-bottom">Producto</th>
+                  <th scope="col" rowSpan={2} className="px-3 py-2 align-bottom">Incremento</th>
+                  <th scope="colgroup" colSpan={LISTS.length} className="border-x border-border px-3 pt-2 pb-1 text-center" title={PRICES_HELP}>
+                    Precio óptimo sugerido · sin IVA
+                  </th>
+                  <th scope="col" rowSpan={2} className="px-3 py-2 text-right align-bottom">Variación</th>
+                  <th scope="col" rowSpan={2} className="px-3 py-2 align-bottom">Estado</th>
+                </tr>
+                <tr>
+                  {LISTS.map((list, index) => (
+                    <th
+                      key={list.key}
+                      scope="col"
+                      className={cn("px-3 pb-2 text-right normal-case tracking-normal", index === 0 && "border-l border-border", index === LISTS.length - 1 && "border-r border-border")}
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+                        <ColorDot color={list.color} /> {list.label}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((row) => (
+                  <ChangeRow key={row.id} row={row} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {result && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs tabular-nums text-text-secondary">
+                {numberFormat.format(result.total)} {result.total === 1 ? "cambio" : "cambios"}
+              </span>
+              <Pager page={result.page} size={result.size} total={result.total} count={rows.length} onPageChange={setPage} />
+            </div>
+          )}
+          {query.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {errorMessage(query.error)}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChangeRow({ row }: { row: PriceChange }) {
+  const look = row.status ? INCREASE_STATUS[row.status] : null;
+  return (
+    <tr className="h-10 align-top hover:bg-primary-subtle">
+      <td className="max-w-64 px-3 py-2">
+        <span className="block truncate" title={row.description ?? undefined}>
+          <span className="font-mono text-[13px]">{row.sku}</span>
+          {row.description && <span className="text-text-secondary"> · {row.description}</span>}
+        </span>
+        <span
+          className="block truncate text-xs text-text-secondary"
+          title={row.unit ? `Precios por ${row.unit.toLowerCase()}` : undefined}
+        >
+          {[row.supplier_name, row.category].filter(Boolean).join(" · ") || "—"}
+        </span>
+      </td>
+      <td className="whitespace-nowrap px-3 py-2 tabular-nums" title={row.notified_on ? `Notificado el ${formatIncreaseDay(row.notified_on)}` : undefined}>
+        {formatIncreaseDay(row.increased_on)}
+        {row.regional && <span className="block text-xs text-text-secondary">{row.regional}</span>}
+      </td>
+      {LISTS.map((list) => (
+        <td key={list.key} className="whitespace-nowrap px-3 py-2 text-right">
+          <PriceChip value={row.optimal_prices[list.key]} color={list.color} list={list.label} />
+        </td>
+      ))}
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatChange(row.variation_pct)}</td>
+      <td className="px-3 py-2">
+        <span className="flex flex-col items-start gap-1">
+          {look ? <Badge tone={look.tone}>{row.status_label ?? look.label}</Badge> : "—"}
+          {row.is_pending && (
+            <Badge tone="info" title="SIESA aún no tiene el costo nuevo: las listas todavía no lo reflejan">
+              Pendiente en SIESA
+            </Badge>
+          )}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** One list's price in its color; a dash when the product has no margin for that list. */
+function PriceChip({ value, color, list }: { value: Decimal | null; color: PaletteKey; list: string }) {
+  if (toNumber(value) === null) {
+    return (
+      <span className="text-text-secondary" title={`Sin margen ${list} para este producto`}>
+        —
+      </span>
+    );
+  }
+  return (
+    <span style={colorStyle(color)} className={cn("inline-flex rounded-sm px-1.5 py-0.5 font-semibold tabular-nums text-text-primary", colorTint)}>
+      {formatCop(value!)}
+      <span className="sr-only"> en {list}</span>
+    </span>
+  );
+}
