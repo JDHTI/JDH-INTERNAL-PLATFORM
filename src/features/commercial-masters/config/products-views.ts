@@ -1,13 +1,16 @@
 import type { PageView } from "@/shared/components/page-header";
 
 /** The views of the products page, by their `?vista=` value; the master has none. */
-export type ProductsView = "maestro" | "alzas" | "analisis" | "lotes";
+export type ProductsView = "maestro" | "cambios" | "alzas" | "analisis" | "lotes";
 
 /**
  * The permission each view beyond the catalog needs (API #165, 2026-12-04). The catalog comes
- * with the master; Comercial's advisors have none of these: the increases carry the costs.
+ * with the master. The increase history, its analysis and its loads carry the costs, so the API
+ * never grants them in Comercial (2026-12-15); Comercial gets «Cambios de precio» instead: the
+ * optimal price of each list, no cost.
  */
 export const PRODUCTS_VIEW_PERMISSIONS: Record<Exclude<ProductsView, "maestro">, string> = {
+  cambios: "productos-cambios-precio",
   alzas: "productos-alzas",
   analisis: "productos-analisis-alzas",
   lotes: "productos-lotes-alzas",
@@ -18,7 +21,7 @@ export const PRODUCTS_MARGINS_PERMISSION = "productos-margenes";
 
 /** `?vista=` as the page reads it; anything else is the master. */
 export function productsView(value: string | undefined): ProductsView {
-  return value === "alzas" || value === "analisis" || value === "lotes" ? value : "maestro";
+  return value === "cambios" || value === "alzas" || value === "analisis" || value === "lotes" ? value : "maestro";
 }
 
 /** Whether the person may open the view; the catalog always. */
@@ -41,6 +44,13 @@ export const INCREASE_VIEW_DESCRIPTIONS = {
 export function productsViews(path: string, masterDescription: string, permissions: ReadonlySet<string>): PageView[] {
   const views: (PageView & { key: ProductsView })[] = [
     { key: "maestro", label: "Maestro de productos", href: path, description: masterDescription },
+    {
+      key: "cambios",
+      label: "Cambios de precio",
+      href: `${path}?vista=cambios`,
+      description:
+        "Los cambios de costo de cada referencia y el precio óptimo sugerido que dejan en Food Service, Mayoristas y Masivo Food, sin IVA.",
+    },
     {
       key: "alzas",
       label: "Histórico de alzas",

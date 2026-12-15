@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { areaPermissions, requireGeneralMaster, requireModule } from "@/features/areas/server/area-access";
 import CommercialMasterTable from "@/features/commercial-masters/components/commercial-master-table";
+import PriceChangesView from "@/features/commercial-masters/components/price-changes-view";
 import PriceIncreaseAnalysisView from "@/features/commercial-masters/components/price-increase-analysis-view";
 import PriceIncreasesView from "@/features/commercial-masters/components/price-increases-view";
 import SiesaLoadsView from "@/features/commercial-masters/components/siesa-loads-view";
@@ -24,9 +25,10 @@ export default async function MaestroPage({
   await requireGeneralMaster(area, master.key);
 
   if (master.key === "productos") {
-    // The master gives the catalog; the increase history, its analysis and its loads each ask
-    // for their own permission (API #165): Comercial's advisors do not see the costs. Without
-    // an answer from the API only the catalog shows; the API refuses the rest anyway.
+    // The master gives the catalog; the price changes, the increase history, its analysis and
+    // its loads each ask for their own permission (API #165). Comercial gets the price changes
+    // and never the views with costs (2026-12-15). Without an answer from the API only the
+    // catalog shows; the API refuses the rest anyway.
     const permissions = (await areaPermissions(area)) ?? new Set<string>();
     const asked = productsView((await searchParams).vista);
     const view = canOpenProductsView(asked, permissions) ? asked : "maestro";
@@ -38,7 +40,9 @@ export default async function MaestroPage({
         ) : (
           <PageHeader title={master.name} description={master.description} />
         )}
-        {view === "alzas" ? (
+        {view === "cambios" ? (
+          <PriceChangesView />
+        ) : view === "alzas" ? (
           <PriceIncreasesView />
         ) : view === "analisis" ? (
           <PriceIncreaseAnalysisView />
