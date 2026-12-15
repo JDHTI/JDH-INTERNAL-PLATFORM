@@ -100,8 +100,8 @@ primitiva cromática fuera de los estados; no se agregan más tonos de azul.
 :root {
   --blue-900: #1f4570; /* hover de la acción en claro */
   --blue-700: #28568c; /* el de marca: acción en claro, fila actual de la sidebar */
-  --blue-400: #6a9fe3; /* mismo matiz, más saturado: íconos y «Volver a PIPOL» en la sidebar */
-  --blue-300: #8fb0d9; /* acción en oscuro, acento de íconos sobre la sidebar */
+  --blue-400: #6a9fe3; /* mismo matiz, más saturado: íconos de la sidebar */
+  --blue-300: #8fb0d9; /* acción en oscuro, títulos de sección de la sidebar */
   --blue-200: #b3cae6; /* hover de la acción en oscuro */
 }
 ```
@@ -223,10 +223,11 @@ Los componentes **solo** consumen estos tokens. Un hex dentro de un componente e
 > **Sidebar** (oscura en ambos temas): `--sidebar-current` (#28568C) con
 > `--sidebar-current-foreground` (blanco) marca la página en la que estás, y solo esa. En un grupo
 > con páginas, la fila del módulo va en azul solo en su propia página; en una de sus páginas queda
-> encendida en neutro (`--sidebar-active`). `--sidebar-brand` (#6A9FE3) pinta todos los íconos
-> del menú y del buscador, «Volver a PIPOL» (ícono y texto) y el ícono de cerrar sesión; sobre la
-> fila actual el ícono va blanco. La tarjeta de usuario lleva el tinte `--sidebar-brand-subtle`
-> (azul 700 al 24 %) y las iniciales sobre `--sidebar-current`. El selector de área se queda en
+> encendida en neutro (`--sidebar-active`). Fuera de esa fila, el azul va solo en dos sitios, en
+> dos gamas: `--sidebar-brand` (#6A9FE3) en todos los íconos del menú, del buscador y de «Volver a
+> PIPOL» (sobre la fila actual el ícono va blanco), y `--sidebar-section` (#8FB0D9, más claro) en
+> los títulos de sección («Cotización y pedidos», «Favoritos», los subtítulos de un grupo). Los
+> textos de las filas, «Volver a PIPOL», la tarjeta de usuario y el selector de área se quedan en
 > gris, y una fila «Próximamente» también. (No se llama `--sidebar-accent`: ese nombre es de
 > shadcn, el hover de la sidebar de la intranet.)
 
@@ -268,11 +269,11 @@ Medido con verificador WCAG. **Estos números son resultados, no estimaciones.**
 | #1d1d1b | `--blue-300` #8fb0d9 | **7.54** ✅ | Botón primario en oscuro |
 | #1d1d1b | `--blue-200` #b3cae6 | **10.06** ✅ | Hover del botón primario en oscuro |
 | `--blue-300` #8fb0d9 | #1d1d1b / #282826 | **7.54** / **6.60** ✅ | Texto, ícono y foco en oscuro (canvas / surface) |
-| `--blue-400` #6a9fe3 | sidebar #1d1d1b / #151513 | **6.18** / **6.69** ✅ | `--sidebar-brand`: íconos y «Volver a PIPOL» |
-| `--blue-400` #6a9fe3 | hover #2f2f2d / #282826 | **4.91** / **5.40** ✅ | Ícono y texto de una fila en hover |
+| `--blue-400` #6a9fe3 | sidebar #1d1d1b / #151513 | **6.18** / **6.69** ✅ | `--sidebar-brand`: íconos del menú |
+| `--blue-400` #6a9fe3 | hover #2f2f2d / #282826 | **4.91** / **5.40** ✅ | Ícono de una fila en hover |
+| `--blue-300` #8fb0d9 | sidebar #1d1d1b / #151513 / bandeja #262624 | **7.54** / **8.17** / **6.77** ✅ | `--sidebar-section`: títulos de sección |
 | `--blue-400` #6a9fe3 | `--sidebar-active` aplanado #383836 / #31312f | **4.30** / **4.77** ✅ ícono (3:1) | Ícono del grupo abierto en una de sus páginas |
 | `--blue-300` #8fb0d9 | `--blue-700` #28568c | **3.35** | No se usa: sobre la fila actual el ícono va blanco |
-| #ffffff / secundario #afb3b7 / `--blue-400` | tarjeta de usuario #202b36 | **14.38** / **6.82** / **5.26** ✅ | `--sidebar-brand-subtle` (en oscuro #1a2530: 15.54 / 6.95 / 5.68) |
 | `--sidebar-muted` aplanado #b2c2d6 | #28568c | **4.14** ✅ ícono (3:1) | Chevron sobre la fila actual |
 
 **Borde de campo sobre la sidebar (`--sidebar-border-control`, blanco al 38 %)**

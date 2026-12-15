@@ -25,7 +25,7 @@ export default function SidebarFavorites({
   return (
     <div className="space-y-1">
       {!isCollapsed && (
-        <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase select-none">Favoritos</h2>
+        <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-section uppercase select-none">Favoritos</h2>
       )}
       <ul className="space-y-0.5" aria-label={isCollapsed ? "Favoritos" : undefined}>
         {favorites.map(({ ref, area, module }) => (

@@ -48,7 +48,7 @@ export default function SidebarUserCard() {
   if (isSidebarCollapsed) {
     return (
       <div
-        className="flex size-12 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-brand-subtle"
+        className="flex size-12 items-center justify-center rounded-md border border-sidebar-border"
         title={`${user.displayName} · ${user.email}`}
       >
         <UserAvatar user={user} />
@@ -60,8 +60,7 @@ export default function SidebarUserCard() {
   }
 
   return (
-    // Tinted with the accent blue, like the avatar and the logout icon.
-    <div className="flex items-center gap-2.5 rounded-md border border-sidebar-border bg-sidebar-brand-subtle p-2">
+    <div className="flex items-center gap-2.5 rounded-md border border-sidebar-border p-2">
       <UserAvatar user={user} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-sidebar-foreground">
@@ -78,7 +77,7 @@ export default function SidebarUserCard() {
         type="button"
         onClick={handleLogout}
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-sm text-sidebar-brand",
+          "flex size-8 shrink-0 items-center justify-center rounded-sm text-sidebar-muted",
           "transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-foreground",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground"
         )}

@@ -113,7 +113,6 @@ function AreaSwitcherCard({ activeArea, areas }: { activeArea?: Area; areas: Are
       className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-active"
       aria-hidden="true"
     >
-      {/* The switcher stays gray: the blue is for the menu below it. */}
       <ActiveIcon className="size-4 text-sidebar-foreground" />
     </span>
   );
