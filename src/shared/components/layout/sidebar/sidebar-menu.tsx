@@ -184,7 +184,7 @@ export default function SidebarMenu() {
         ) : (
           results.map(({ category, hits }, index) => (
             <div key={category} className={cn("space-y-1", index > 0 && "border-t border-sidebar-border pt-3")}>
-              <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-section uppercase select-none">
+              <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase select-none">
                 {category}
               </h2>
               <ul className="space-y-0.5">
@@ -219,7 +219,7 @@ export default function SidebarMenu() {
           // the collapsed rail, where their titles are not shown.
           <div key={category} className="space-y-1 border-t border-sidebar-border pt-3">
             {!isSidebarCollapsed && (
-              <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-section uppercase select-none">
+              <h2 className="px-2 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase select-none">
                 {category}
               </h2>
             )}

@@ -113,7 +113,9 @@ function AreaSwitcherCard({ activeArea, areas }: { activeArea?: Area; areas: Are
       className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-active"
       aria-hidden="true"
     >
-      <ActiveIcon className="size-4 text-sidebar-foreground" />
+      {/* The card stays gray; only the area's icon is blue, the light one
+          (it sits on one or two gray layers, where it keeps 3.61:1 or more). */}
+      <ActiveIcon className={cn("size-4", activeArea ? "text-sidebar-brand-soft" : "text-sidebar-foreground")} />
     </span>
   );
 

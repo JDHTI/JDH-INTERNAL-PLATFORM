@@ -173,7 +173,7 @@ export default function SidebarModuleGroup({
               {/* Pages from the API come under their category («Inspecciones»): a heading where
                   the category changes, in the type of the menu's own section titles. */}
               {item.group && item.group !== subItems[index - 1]?.group && (
-                <p className="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wider text-sidebar-section uppercase select-none">
+                <p className="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase select-none">
                   {item.group}
                 </p>
               )}

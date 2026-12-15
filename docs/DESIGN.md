@@ -101,7 +101,7 @@ primitiva cromática fuera de los estados; no se agregan más tonos de azul.
   --blue-900: #1f4570; /* hover de la acción en claro */
   --blue-700: #28568c; /* el de marca: acción en claro, fila actual de la sidebar */
   --blue-400: #6a9fe3; /* mismo matiz, más saturado: íconos de la sidebar */
-  --blue-300: #8fb0d9; /* acción en oscuro, títulos de sección de la sidebar */
+  --blue-300: #8fb0d9; /* acción en oscuro, ícono del área en la sidebar */
   --blue-200: #b3cae6; /* hover de la acción en oscuro */
 }
 ```
@@ -223,13 +223,18 @@ Los componentes **solo** consumen estos tokens. Un hex dentro de un componente e
 > **Sidebar** (oscura en ambos temas): `--sidebar-current` (#28568C) con
 > `--sidebar-current-foreground` (blanco) marca la página en la que estás, y solo esa. En un grupo
 > con páginas, la fila del módulo va en azul solo en su propia página; en una de sus páginas queda
-> encendida en neutro (`--sidebar-active`). Fuera de esa fila, el azul va solo en dos sitios, en
-> dos gamas: `--sidebar-brand` (#6A9FE3) en todos los íconos del menú, del buscador y de «Volver a
-> PIPOL» (sobre la fila actual el ícono va blanco), y `--sidebar-section` (#8FB0D9, más claro) en
-> los títulos de sección («Cotización y pedidos», «Favoritos», los subtítulos de un grupo). Los
-> textos de las filas, «Volver a PIPOL», la tarjeta de usuario y el selector de área se quedan en
-> gris, y una fila «Próximamente» también. (No se llama `--sidebar-accent`: ese nombre es de
-> shadcn, el hover de la sidebar de la intranet.)
+> encendida en neutro (`--sidebar-active`). Fuera de esa fila, el azul va solo en:
+> - **los íconos** del menú, del buscador y de «Volver a PIPOL», en `--sidebar-brand` (#6A9FE3);
+>   sobre la fila actual el ícono va blanco;
+> - **el ícono del tema elegido** en el selector claro/oscuro, en `--sidebar-brand`;
+> - **el ícono del área** en el selector de áreas (y en el botón del encabezado del teléfono), en
+>   `--sidebar-brand-soft` (#8FB0D9): va sobre una o dos capas grises, donde el 400 no llega a 3:1;
+> - **la tarjeta de usuario**: tinte `--sidebar-brand-subtle` (azul 700 al 24 %), iniciales sobre
+>   `--sidebar-current` y el ícono de cerrar sesión en `--sidebar-brand`.
+>
+> Los textos (filas, títulos de sección, «Volver a PIPOL»), la tarjeta del selector de áreas y las
+> filas «Próximamente» se quedan en gris. (No se llama `--sidebar-accent`: ese nombre es de shadcn,
+> el hover de la sidebar de la intranet.)
 
 ### 3.5 Contraste verificado
 
@@ -271,7 +276,10 @@ Medido con verificador WCAG. **Estos números son resultados, no estimaciones.**
 | `--blue-300` #8fb0d9 | #1d1d1b / #282826 | **7.54** / **6.60** ✅ | Texto, ícono y foco en oscuro (canvas / surface) |
 | `--blue-400` #6a9fe3 | sidebar #1d1d1b / #151513 | **6.18** / **6.69** ✅ | `--sidebar-brand`: íconos del menú |
 | `--blue-400` #6a9fe3 | hover #2f2f2d / #282826 | **4.91** / **5.40** ✅ | Ícono de una fila en hover |
-| `--blue-300` #8fb0d9 | sidebar #1d1d1b / #151513 / bandeja #262624 | **7.54** / **8.17** / **6.77** ✅ | `--sidebar-section`: títulos de sección |
+| `--blue-400` #6a9fe3 | dos capas de `--sidebar-active` #50504e | **2.96** ❌ | Por eso el ícono del área no va en el 400 |
+| `--blue-300` #8fb0d9 | una / dos capas de `--sidebar-active` #383836 / #50504e | **5.25** / **3.61** ✅ ícono (3:1) | `--sidebar-brand-soft`: ícono del área |
+| `--blue-400` #6a9fe3 | opción elegida del tema #383836 / #31312f | **4.30** / **4.77** ✅ ícono (3:1) | Ícono del tema elegido |
+| #ffffff / secundario #afb3b7 / `--blue-400` | tarjeta de usuario #202b36 | **14.38** / **6.82** / **5.26** ✅ | `--sidebar-brand-subtle` (en oscuro #1a2530: 15.54 / 6.95 / 5.68) |
 | `--blue-400` #6a9fe3 | `--sidebar-active` aplanado #383836 / #31312f | **4.30** / **4.77** ✅ ícono (3:1) | Ícono del grupo abierto en una de sus páginas |
 | `--blue-300` #8fb0d9 | `--blue-700` #28568c | **3.35** | No se usa: sobre la fila actual el ícono va blanco |
 | `--sidebar-muted` aplanado #b2c2d6 | #28568c | **4.14** ✅ ícono (3:1) | Chevron sobre la fila actual |

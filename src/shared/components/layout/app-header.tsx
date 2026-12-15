@@ -52,7 +52,7 @@ export default function AppHeader() {
         )}
       >
         <span className="flex size-8 items-center justify-center rounded-sm bg-sidebar-active" aria-hidden="true">
-          <AreaIcon className="size-4 text-sidebar-foreground" />
+          <AreaIcon className={cn("size-4", area ? "text-sidebar-brand-soft" : "text-sidebar-foreground")} />
         </span>
       </button>
 

@@ -89,8 +89,9 @@ function ThemeOption({
         "flex flex-1 items-center justify-center gap-1.5 rounded-sm py-1 text-xs font-medium",
         "transition-colors duration-150",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
+        // The chosen theme's icon in the accent blue (4.30:1 on the gray fill, 4.77:1 in dark).
         isSelected
-          ? "bg-sidebar-active text-sidebar-foreground"
+          ? "bg-sidebar-active text-sidebar-foreground [&>svg]:text-sidebar-brand"
           : "text-sidebar-muted hover:text-sidebar-foreground"
       )}
     >
