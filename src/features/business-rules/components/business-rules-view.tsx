@@ -140,7 +140,8 @@ function LoadError({ error, onRetry, subject }: { error: Error; onRetry: () => v
 }
 
 /**
- * The documents and, folded under each, its rules. The one on screen starts open. On a phone the
+ * The documents and, folded under each, its rules. The one on screen starts open and folds like
+ * the rest; its title stays bold. On a phone the
  * index folds into one row above the document.
  */
 function RulesIndex({
@@ -155,6 +156,13 @@ function RulesIndex({
   onNavigate: () => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set([current]));
+  // Opening another document unfolds it once; after that it folds like any other, and only the
+  // bold title says it is the one on screen.
+  const [opened, setOpened] = useState(current);
+  if (opened !== current) {
+    setOpened(current);
+    setOpen((before) => new Set(before).add(current));
+  }
   const { attach, hints, style, scrollPage } = useScrollHints<HTMLElement>();
   const toggle = (slug: string) =>
     setOpen((before) => {
@@ -165,7 +173,7 @@ function RulesIndex({
   const list = (
     <ul className="space-y-0.5 text-sm">
       {summaries.map((item) => {
-        const expanded = open.has(item.slug) || item.slug === current;
+        const expanded = open.has(item.slug);
         const listId = `rules-index-${item.slug}`;
         return (
           <li key={item.slug}>

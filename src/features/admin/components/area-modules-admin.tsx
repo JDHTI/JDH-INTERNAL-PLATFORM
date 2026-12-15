@@ -44,9 +44,13 @@ const OFF: AreaModuleStateDto = { enabled: false, config: {}, is_default: true }
 
 const stateOf = (area: MatrixArea, key: string) => area.modules[key] ?? OFF;
 
-/** A locked module never leaves its own areas: elsewhere it is off and stays off. */
+/**
+ * A locked module never leaves its own areas, and an excluded area never gets the module: there
+ * it is off and stays off.
+ */
 const isLockedOut = (module: PlatformModuleDto, area: MatrixArea) =>
-  module.locked === true && !(module.area_slugs ?? []).includes(area.slug);
+  (module.excluded_areas ?? []).includes(area.slug) ||
+  (module.locked === true && !(module.area_slugs ?? []).includes(area.slug));
 
 type StateFilter = "all" | "on" | "off" | "changed";
 
@@ -507,7 +511,14 @@ function ModuleCell({
   return (
     <span className="flex shrink-0 flex-col items-end gap-1.5">
       {lockedOut ? (
-        <Badge tone="neutral" title={`Bloqueado: solo se activa en ${(module.area_slugs ?? []).join(", ")}`}>
+        <Badge
+          tone="neutral"
+          title={
+            (module.excluded_areas ?? []).includes(area.slug)
+              ? `Bloqueado: no se puede activar en ${area.name}`
+              : `Bloqueado: solo se activa en ${(module.area_slugs ?? []).join(", ")}`
+          }
+        >
           <Lock aria-hidden="true" /> Bloqueado
         </Badge>
       ) : canEdit ? (

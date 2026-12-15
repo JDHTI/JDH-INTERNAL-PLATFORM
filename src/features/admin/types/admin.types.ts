@@ -97,6 +97,11 @@ export interface PlatformModuleDto {
   /** Only its default areas (`area_slugs`) may have it: it cannot be switched on anywhere else. */
   locked?: boolean;
   area_slugs?: string[];
+  /**
+   * Areas that may never have it, whatever else is allowed (API #201): the increase views with
+   * costs are out of Comercial. Missing on older API builds.
+   */
+  excluded_areas?: string[];
 }
 
 /** `maestros`: the general masters the area sees; absent or empty means every master. */
