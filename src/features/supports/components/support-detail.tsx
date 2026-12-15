@@ -207,7 +207,6 @@ function Body({
 
       <Section title="Márgenes y referencias">
         <Row label="Margen objetivo" tabular>{formatPct(support.target_margin_pct)}</Row>
-        <Row label="Margen mínimo" tabular>{formatPct(support.min_margin_pct)}</Row>
         <Row label="Margen de lista" tabular>{formatPct(support.list_margin_pct)}</Row>
         {seesCost && <Row label="Costo de referencia" tabular>{formatCop(support.reference_cost)}</Row>}
         <Row label="Precio de lista de referencia" tabular>{formatCop(support.reference_list_price)}</Row>
@@ -240,9 +239,9 @@ function Body({
               <Row label={SUPPORTED_MARGIN_LABEL} numeric>{formatPct(authorizedMargin(support))}</Row>
             </>
           )}
+          {/* «Margen del pedido» and «Margen mínimo» left (2026-12-15): read from a quote or an order they
+              were taken for that quote's or order's figures, and they are not. */}
           <Row label="Margen recompuesto" numeric hint={RECOMPOSED_HELP}>{formatPct(derived.margin_recomposed)}</Row>
-          {seesCost && <Row label="Margen del pedido" numeric>{formatPct(derived.margin_order)}</Row>}
-          <Row label="Margen mínimo" numeric>{formatPct(derived.min_margin_pct)}</Row>
         </Section>
       )}
 
