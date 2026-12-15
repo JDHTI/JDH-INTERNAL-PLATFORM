@@ -103,6 +103,9 @@ export const TRAINING_SEGMENT = "formacion";
 /** Every area's training routes in one place, for whoever is in charge of training. On in TI to begin with. */
 export const TRAINING_ADMIN_SEGMENT = "gestion-formacion";
 
+/** BI's business rules, read from the API's Markdown (features/business-rules). */
+export const BUSINESS_RULES_SEGMENT = "reglas-negocio";
+
 /**
  * The SIG's formats filled from the phone (features/sig-formats). On in SST; its pages are the
  * formats GET /formats lists, so the sidebar fills them in (`dynamicPages`).
@@ -134,16 +137,15 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number]["key"];
  */
 
 /**
- * Sidebar order, top to bottom. Documentación closes the list: it is in every
- * area, so it goes last and the area's own modules stay together above it. A
- * section shows in an area only while one of its modules is visible there
- * (`visibleModules`): switching Actualización de listas on for another area
- * brings «Listas de precios» with it.
+ * Sidebar order, top to bottom. Each area's own modules come first; «Operación» and
+ * «Documentación» close the list as the system's modules, the ones no area asked for
+ * (Proyectos, Gestor documental), with Documentación last (BI, 2026-12-15). A section
+ * shows in an area only while one of its modules is visible there (`visibleModules`):
+ * switching Actualización de listas on for another area brings «Listas de precios» with it.
  */
 export const MODULE_CATEGORIES = [
-  "Operación",
-  // The SIG's formats (2026-12-10): Formatos › Inspecciones › Extintores. Other processes of the
-  // SIG join the same row as the API adds their formats.
+  // The SIG's formats (2026-12-10): Formatos › Inspecciones › Extintores, with Calidad's PQRSF,
+  // action plans and audits (2026-12-15). Other processes of the SIG join as the API adds them.
   "Sistema de gestión",
   // Quoting a customer and checking its orders (decided 2026-11-25).
   "Cotización y pedidos",
@@ -163,6 +165,12 @@ export const MODULE_CATEGORIES = [
   // Stock against sales (2026-12-07): Inventarios first, Ventas y márgenes next. Not under Maestros:
   // each one is a module with its own permission.
   "Ventas e inventarios",
+  // Areas whose rows sat under «Operación» until it became the system's section (2026-12-15).
+  "Soporte TI",
+  "Tesorería",
+  "Cartera",
+  "Contabilidad",
+  "Mercadeo",
   "Reportes",
   "Monitoreo",
   // The supplier supports and what each supplier owes for them in the month.
@@ -172,6 +180,8 @@ export const MODULE_CATEGORIES = [
   // utility link in the footer, and two different things under one word in
   // the same sidebar is a coin toss for the user.
   "Administración",
+  // The system's modules, last in every area.
+  "Operación",
   "Documentación",
 ] as const;
 
@@ -299,7 +309,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Solicitudes de soporte",
     path: "/ti/soporte",
     areaSlug: "ti",
-    category: "Operación",
+    category: "Soporte TI",
     icon: LifeBuoy,
     // Also where the header's help icon links, so it can't be a 404 (R-24).
     available: true,
@@ -309,7 +319,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Inventario de equipos",
     path: "/ti/equipos",
     areaSlug: "ti",
-    category: "Operación",
+    category: "Soporte TI",
     icon: Laptop,
     available: false,
   },
@@ -347,7 +357,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Auditorías",
     path: "/calidad/auditorias",
     areaSlug: "calidad",
-    category: "Operación",
+    category: "Sistema de gestión",
     icon: ClipboardList,
     available: false,
   },
@@ -358,7 +368,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Pagos a proveedores",
     path: "/tesoreria/pagos",
     areaSlug: "tesoreria",
-    category: "Operación",
+    category: "Tesorería",
     icon: Banknote,
     available: false,
   },
@@ -367,7 +377,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Conciliación bancaria",
     path: "/tesoreria/conciliacion",
     areaSlug: "tesoreria",
-    category: "Operación",
+    category: "Tesorería",
     icon: ArrowLeftRight,
     available: false,
   },
@@ -387,7 +397,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Cuentas por cobrar",
     path: "/cartera/cuentas-por-cobrar",
     areaSlug: "cartera",
-    category: "Operación",
+    category: "Cartera",
     icon: ReceiptText,
     available: false,
   },
@@ -396,7 +406,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Acuerdos de pago",
     path: "/cartera/acuerdos",
     areaSlug: "cartera",
-    category: "Operación",
+    category: "Cartera",
     icon: Handshake,
     available: false,
   },
@@ -416,7 +426,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Campañas",
     path: "/mercadeo/campanas",
     areaSlug: "mercadeo",
-    category: "Operación",
+    category: "Mercadeo",
     icon: Target,
     available: false,
   },
@@ -425,7 +435,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Material POP",
     path: "/mercadeo/material-pop",
     areaSlug: "mercadeo",
-    category: "Documentación",
+    category: "Mercadeo",
     icon: Palette,
     available: false,
   },
@@ -436,7 +446,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Causación",
     path: "/contabilidad/causacion",
     areaSlug: "contabilidad",
-    category: "Operación",
+    category: "Contabilidad",
     icon: BookOpen,
     available: false,
   },
@@ -445,7 +455,7 @@ const AREA_ROWS: ModuleItem[] = [
     name: "Cierres mensuales",
     path: "/contabilidad/cierres",
     areaSlug: "contabilidad",
-    category: "Operación",
+    category: "Contabilidad",
     icon: CalendarCheck,
     available: false,
   },
@@ -547,7 +557,7 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   {
     key: COMMERCIAL_MAP_SEGMENT,
     name: "Mapa comercial",
-    category: "Operación",
+    category: "Gestión comercial",
     icon: MapPin,
     available: true,
     permission: "mapa-comercial",
@@ -555,7 +565,7 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   {
     key: "pqrsf",
     name: "PQRSF",
-    category: "Operación",
+    category: "Sistema de gestión",
     icon: MessageSquareWarning,
     available: true,
     permission: "pqrsf",
@@ -576,7 +586,7 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   {
     key: ACTION_PLANS_SEGMENT,
     name: "Planes de acción",
-    category: "Operación",
+    category: "Sistema de gestión",
     icon: ListChecks,
     available: true,
     permission: "planes-accion",
@@ -725,6 +735,16 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     icon: GraduationCap,
     available: true,
     permission: "rutas-formacion",
+  },
+  {
+    // Locked to BI in the API's catalog, read only: the rules the platform calculates with, written
+    // in docs/reglas/ of the API and served as Markdown (API #197).
+    key: BUSINESS_RULES_SEGMENT,
+    name: "Reglas de negocio",
+    category: "Documentación",
+    icon: BookOpen,
+    available: true,
+    permission: "reglas-negocio",
   },
   {
     // On in TI by default, not locked: whoever is in charge of training manages every area's routes from here.
