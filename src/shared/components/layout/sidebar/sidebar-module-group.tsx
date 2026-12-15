@@ -83,7 +83,10 @@ export default function SidebarModuleGroup({
   );
   const labelContent = (
     <>
-      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <Icon
+        className={cn("size-4 shrink-0", isModulePage ? "text-sidebar-current-foreground" : "text-sidebar-brand")}
+        aria-hidden="true"
+      />
       <span className="truncate">{module.name}</span>
       {/* The tray is closed: the unread count would otherwise be hidden. */}
       {!isOpen && unread > 0 && (
@@ -104,7 +107,13 @@ export default function SidebarModuleGroup({
           // Squared underneath while the pages are open, so the row and its
           // tray read as one component.
           isOpen ? "rounded-t-md" : "rounded-md",
-          isInside ? "bg-sidebar-active" : "hover:bg-sidebar-hover"
+          // Blue only on the module's own page; on one of its pages the blue
+          // goes to that page's row and this one stays lit, but neutral.
+          isModulePage
+            ? "bg-sidebar-current text-sidebar-current-foreground"
+            : isInside
+              ? "bg-sidebar-active"
+              : "hover:bg-sidebar-hover"
         )}
       >
         {hasPage ? (

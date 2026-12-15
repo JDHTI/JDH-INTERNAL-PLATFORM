@@ -135,7 +135,7 @@ export default function SidebarMenu() {
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground"
           )}
         >
-          <Search className="size-4" aria-hidden="true" />
+          <Search className="size-4 text-sidebar-brand" aria-hidden="true" />
         </button>
       ) : (
         <SidebarModuleSearch
@@ -241,11 +241,17 @@ export default function SidebarMenu() {
                         "flex h-9 w-full items-center justify-center rounded-md text-sm font-medium transition-colors duration-150",
                         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
                         module.id === currentModuleId
-                          ? "bg-sidebar-active text-sidebar-foreground"
+                          ? "bg-sidebar-current text-sidebar-current-foreground"
                           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
                       )}
                     >
-                      <module.icon className="size-4 shrink-0" aria-hidden="true" />
+                      <module.icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          module.id === currentModuleId ? "text-sidebar-current-foreground" : "text-sidebar-brand"
+                        )}
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : (
                     <SidebarRow

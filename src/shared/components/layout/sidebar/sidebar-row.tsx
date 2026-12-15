@@ -42,7 +42,17 @@ export default function SidebarRow({
     className
   );
 
-  const icon = <Icon className="size-4 shrink-0" aria-hidden="true" />;
+  // Icons carry the accent blue; on the current row's blue fill it is white
+  // instead (the light blue there is 3.35:1), and a row still to come stays gray.
+  const icon = (
+    <Icon
+      className={cn(
+        "size-4 shrink-0",
+        !available ? undefined : isActive ? "text-sidebar-current-foreground" : "text-sidebar-brand"
+      )}
+      aria-hidden="true"
+    />
+  );
 
   // A destination that does not exist yet is rendered as a labelled,
   // non-focusable row. Shipping it as a link would send the user to a 404.
@@ -75,8 +85,9 @@ export default function SidebarRow({
       className={cn(
         base,
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
+        // The page you are on is the one blue row of the sidebar.
         isActive
-          ? "bg-sidebar-active text-sidebar-foreground"
+          ? "bg-sidebar-current text-sidebar-current-foreground"
           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
       )}
     >
