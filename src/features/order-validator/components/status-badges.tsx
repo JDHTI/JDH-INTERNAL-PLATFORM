@@ -1,11 +1,20 @@
-import { Ban, CheckCircle2, Clock, Info, Scale, SlidersHorizontal, TrendingDown, UserCheck, Wine, type LucideIcon } from "lucide-react";
+import { Ban, CheckCircle2, Clock, Info, Scale, SlidersHorizontal, TrendingDown, TriangleAlert, UserCheck, Wine, type LucideIcon } from "lucide-react";
 
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
 import { toNumber, type Decimal } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
-import { OUTCOME_LABELS, RULE_EFFECT_LABELS, formatPointsGap } from "../lib/format";
-import type { AlertCode, CheckOutcome, OrderAlert, RuleEffect, SupportCheck, ValidationStatus } from "../types/order-validator.types";
+import { OUTCOME_LABELS, RULE_EFFECT_LABELS, formatMarginPct, formatPointsGap } from "../lib/format";
+import type {
+  AlertCode,
+  CheckOutcome,
+  DiscountSource,
+  OrderAlert,
+  RuleEffect,
+  SupportCheck,
+  ValidationStatus,
+} from "../types/order-validator.types";
 
 const STATUS_TONE: Record<ValidationStatus, BadgeTone> = {
   listo_para_liberar: "success",
@@ -141,6 +150,59 @@ export function LineAlertBadges({ codes, pointsBelow }: { codes: AlertCode[]; po
         </Badge>
       )}
     </>
+  );
+}
+
+const DISCOUNT_LOOK: Record<DiscountSource, { tone: BadgeTone; label: string; short: string; help: string }> = {
+  actividad_temporal: {
+    tone: "neutral",
+    label: "Actividad temporal",
+    short: "Act. temporal",
+    help: "El descuento sale de una actividad temporal vigente el día de la validación.",
+  },
+  cliente: {
+    tone: "info",
+    label: "Descuento al cliente",
+    short: "Cliente",
+    help: "La referencia no tiene actividades temporales: el descuento se le dio al cliente. Solo informa.",
+  },
+  mal_montado: {
+    tone: "danger",
+    label: "Descuento mal montado",
+    short: "Mal montado",
+    help: "La referencia tiene actividades temporales, pero ninguna vigente el día de la validación: la línea queda retenida.",
+  },
+};
+
+/**
+ * The line's discount in a chip, with where it comes from (API #203), so it reads at a glance;
+ * a badly keyed one is red. Without a discount, a dash; on an API that does not say where it
+ * comes from, the figure as before.
+ */
+export function DiscountChip({
+  pct,
+  source,
+  detail,
+  compact = false,
+}: {
+  pct: Decimal | null | undefined;
+  source: DiscountSource | null | undefined;
+  /** The API's explanation of a badly keyed discount: when the activity was in force. */
+  detail?: string | null;
+  /** The dense table: the short label. */
+  compact?: boolean;
+}) {
+  if (toNumber(pct ?? null) === null || toNumber(pct ?? null) === 0) return <span className="text-text-secondary">—</span>;
+  const look = source ? DISCOUNT_LOOK[source] : undefined;
+  if (!look) return <span className="tabular-nums">{formatMarginPct(pct ?? null)}</span>;
+  const help = source === "mal_montado" && detail ? `${look.help} ${detail}` : look.help;
+  return (
+    // The neutral chip sits on the detail's subtle canvas: its own surface and border keep it a chip.
+    <Badge tone={look.tone} title={help} className={cn("py-0 text-xs tabular-nums", look.tone === "neutral" && "border border-border bg-surface")}>
+      {source === "mal_montado" && <TriangleAlert aria-hidden="true" />}
+      {formatMarginPct(pct ?? null)} · {compact ? look.short : look.label}
+      <span className="sr-only">: {help}</span>
+    </Badge>
   );
 }
 

@@ -12,7 +12,7 @@ import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
 import type { OrderLine, SupportCheck } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
-import { LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, StatusBadge } from "./status-badges";
+import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, StatusBadge } from "./status-badges";
 
 /**
  * The lines of one order, each with its decision. A line is a block rather
@@ -95,7 +95,13 @@ function LineBlock({ line, onOpenSupport }: { line: OrderLine; onOpenSupport: (s
         />
         <Figure label="Precio unitario" value={formatCop(line.unit_price)} />
         <Figure label="Cantidad" value={formatNumber(line.quantity)} />
-        <Figure label="Desc. prom." value={toNumber(line.discount_pct ?? null) === null ? "—" : formatMarginPct(line.discount_pct)} />
+        {/* Two columns: the chip says where the discount comes from, and it does not wrap. */}
+        <div className="col-span-2">
+          <dt className="text-xs text-text-secondary">Desc. prom.</dt>
+          <dd className="font-medium">
+            <DiscountChip pct={line.discount_pct} source={line.discount_source} detail={line.detail} />
+          </dd>
+        </div>
         <div>
           <dt className="text-xs text-text-secondary">Costo prom.</dt>
           <dd className="font-medium tabular-nums">

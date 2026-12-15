@@ -22,6 +22,14 @@ export interface ReasonEntry {
  */
 export type AlertCode = "margen_100" | "bajo_objetivo" | "falta_impuesto_licor" | "costo_distinto";
 
+/**
+ * Where a line's discount comes from (API #203): a temporary activity in force the day it was
+ * validated; the customer, when the reference has no temporary activities (only informs); or
+ * badly keyed, when it has activities but none in force (the line is held, reason
+ * `descuento_mal_montado`).
+ */
+export type DiscountSource = "actividad_temporal" | "cliente" | "mal_montado";
+
 /** Labels come from the API so the UI never spells a status, a reason or an alert by hand. */
 export interface ValidatorCatalogs {
   statuses: StatusEntry[];
@@ -163,6 +171,8 @@ export interface OrderLine {
   inventory_date?: string | null;
   /** The invoice discount, as a fraction: 0.15 is 15 %. */
   discount_pct?: Decimal | null;
+  /** Where the discount comes from (API #203); null without a discount, absent on older API builds. */
+  discount_source?: DiscountSource | null;
   /** The cost the file implies: price × (1 − discount) × (1 − margin). */
   file_cost?: Decimal | null;
   /** `file_cost` is more than 1 % away from `inventory_cost`. */

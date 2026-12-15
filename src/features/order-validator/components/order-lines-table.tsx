@@ -12,7 +12,7 @@ import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
 import type { OrderLine } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
-import { LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge } from "./status-badges";
+import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge } from "./status-badges";
 
 /**
  * The lines of one order as a dense table, in the order the API sends them.
@@ -142,7 +142,7 @@ function LineRow({
       <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{formatNumber(line.quantity)}</td>
       <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{formatCop(line.unit_price)}</td>
       <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">
-        {toNumber(line.discount_pct ?? null) === null ? <span className="text-text-secondary">—</span> : formatMarginPct(line.discount_pct)}
+        <DiscountChip pct={line.discount_pct} source={line.discount_source} detail={line.detail} compact />
       </td>
       <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">
         <InventoryCost line={line} />
