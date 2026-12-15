@@ -75,8 +75,9 @@ export default function SidebarRow({
       className={cn(
         base,
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
+        // The page you are on is the one blue row of the sidebar.
         isActive
-          ? "bg-sidebar-active text-sidebar-foreground"
+          ? "bg-sidebar-current text-sidebar-current-foreground"
           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
       )}
     >

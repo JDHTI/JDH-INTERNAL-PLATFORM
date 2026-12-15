@@ -104,7 +104,13 @@ export default function SidebarModuleGroup({
           // Squared underneath while the pages are open, so the row and its
           // tray read as one component.
           isOpen ? "rounded-t-md" : "rounded-md",
-          isInside ? "bg-sidebar-active" : "hover:bg-sidebar-hover"
+          // Blue only on the module's own page; on one of its pages the blue
+          // goes to that page's row and this one stays lit, but neutral.
+          isModulePage
+            ? "bg-sidebar-current text-sidebar-current-foreground"
+            : isInside
+              ? "bg-sidebar-active"
+              : "hover:bg-sidebar-hover"
         )}
       >
         {hasPage ? (

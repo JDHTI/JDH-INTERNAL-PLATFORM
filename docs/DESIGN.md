@@ -50,10 +50,12 @@ de sombras.
 1. **La densidad es una función, no una estética.** Un jefe de bodega revisa 200 filas. Cada
    píxel de aire vertical le cuesta una fila de contexto. El aire se gasta donde separa
    grupos, no donde decora.
-2. **El color significa algo o no existe.** Este es un sistema monocromo. Si algo tiene color,
-   es porque comunica estado (éxito, error, alerta) o acción. Nunca porque "se ve bien".
+2. **El color significa algo o no existe.** La base es monocroma. Si algo tiene color,
+   es porque comunica estado (éxito, error, alerta), acción o dónde estás. Nunca porque "se ve bien".
 3. **La jerarquía se construye con superficie y peso tipográfico**, no con bordes ni sombras.
-4. **Un solo acento.** Toda señal de "esto se puede pulsar" es `--primary`. No hay segundo color de acción.
+4. **Un solo acento: el azul de PIPOL (#28568C).** Toda señal de "esto se puede pulsar" o "esto
+   está elegido" es `--primary`, y en la sidebar solo la página en la que estás va en azul. No hay
+   segundo color de acción. (Hasta 2026-12-15 el acento era el negro o el blanco opuesto al lienzo.)
 5. **Todo estado tiene su pantalla.** Vacío, cargando, error y sin permisos no son casos borde:
    son cuatro de las cinco pantallas que un usuario ve. Diseñarlas es parte del componente.
 6. **Accesibilidad como piso, no como meta.** AA (4.5:1 texto, 3:1 controles) es el mínimo para
@@ -90,6 +92,20 @@ primitiva.
   --overlay-on-light-64: rgba(29, 29, 27, 0.64); /* añadido: simétrico de -dark-64 */
 }
 ```
+
+**Azul de acento (2026-12-15).** El #28568C del logo de PIPOL y sus derivados. Es la única
+primitiva cromática fuera de los estados; no se agregan más tonos de azul.
+
+```css
+:root {
+  --blue-900: #1f4570; /* hover de la acción en claro */
+  --blue-700: #28568c; /* el de marca: acción en claro, fila actual de la sidebar */
+  --blue-300: #8fb0d9; /* acción en oscuro, acento de íconos sobre la sidebar */
+  --blue-200: #b3cae6; /* hover de la acción en oscuro */
+}
+```
+
+El 700 no sirve sobre fondos oscuros (2.25:1 sobre #1d1d1b): ahí, como texto o ícono, va el 300.
 
 > **`--overlay-on-light-64` es una adición a la paleta entregada.** Es obligatoria y el motivo
 > está medido en §3.5: sin ella no existe ningún color de texto secundario que pase AA sobre
@@ -151,13 +167,13 @@ Los componentes **solo** consumen estos tokens. Un hex dentro de un componente e
   --text-on-primary: var(--neutral-0);
   --text-on-inverse: var(--neutral-0);
 
-  --primary:         var(--neutral-900);
-  --primary-hover:   var(--neutral-700);
-  --primary-subtle:  var(--overlay-on-light-08);
+  --primary:         var(--blue-700);
+  --primary-hover:   var(--blue-900);
+  --primary-subtle:  var(--overlay-on-light-08); /* hover neutro; el azul es para lo elegido */
 
   --border:          var(--neutral-200);
   --border-control:  var(--neutral-500);
-  --ring:            var(--neutral-900);
+  --ring:            var(--blue-700);
 
   --success: #067647;  --success-surface: rgba(6, 118, 71, 0.08);
   --warning: #b54708;  --warning-surface: rgba(181, 71, 8, 0.08);
@@ -182,13 +198,13 @@ Los componentes **solo** consumen estos tokens. Un hex dentro de un componente e
   --text-on-primary: var(--neutral-900);
   --text-on-inverse: var(--neutral-900);
 
-  --primary:         var(--neutral-0);
-  --primary-hover:   var(--neutral-200);
+  --primary:         var(--blue-300);
+  --primary-hover:   var(--blue-200);
   --primary-subtle:  var(--overlay-on-dark-08);
 
   --border:          var(--overlay-on-dark-08);
   --border-control:  var(--overlay-on-dark-12);
-  --ring:            var(--neutral-0);
+  --ring:            var(--blue-300);
 
   --success: #47cd89;  --success-surface: rgba(71, 205, 137, 0.12);
   --warning: #fdb022;  --warning-surface: rgba(253, 176, 34, 0.12);
@@ -197,10 +213,17 @@ Los componentes **solo** consumen estos tokens. Un hex dentro de un componente e
 }
 ```
 
-> **La inversión del primario es intencional.** En claro, la acción es negra sobre blanco. En
-> oscuro, es blanca sobre negro. El sistema no tiene un color de marca cromático en la UI, así
-> que el "acento" es siempre el extremo opuesto del lienzo. Esto hace que un botón primario sea
-> el elemento de mayor contraste de la pantalla en ambos temas — exactamente lo que debe ser.
+> **El primario es azul y cambia de escalón con el tema.** En claro, la acción es #28568C con
+> texto blanco; en oscuro, #8FB0D9 con texto #1d1d1b, porque el 700 se hunde en el lienzo oscuro.
+> Hasta 2026-12-15 el acento era el extremo opuesto del lienzo (negro en claro, blanco en oscuro).
+> `.paper` (documentos para el cliente, como la oferta del cotizador) sigue en negro: es papel,
+> no interfaz.
+>
+> **Sidebar** (oscura en ambos temas): `--sidebar-current` (#28568C) con
+> `--sidebar-current-foreground` (blanco) marca la página en la que estás, y solo esa. En un grupo
+> con páginas, la fila del módulo va en azul solo en su propia página; en una de sus páginas queda
+> encendida en neutro (`--sidebar-active`). `--sidebar-accent` (#8FB0D9) es el ícono del área en
+> el selector.
 
 ### 3.5 Contraste verificado
 
@@ -228,6 +251,22 @@ Medido con verificador WCAG. **Estos números son resultados, no estimaciones.**
 | `--neutral-300` #c8c8c4 | **10.06** | ✅ | Texto secundario alterno |
 | `overlay-on-dark-64` → #adadac | **7.52** | ✅ | **Texto secundario** |
 | `--neutral-500` #919189 | **5.32** | ✅ | Deshabilitado legible |
+
+**Azul de acento (2026-12-15)**
+
+| Primer plano | Fondo | Ratio | Uso |
+|---|---|---|---|
+| #ffffff | `--blue-700` #28568c | **7.50** ✅ | Botón primario en claro; fila actual de la sidebar |
+| #ffffff | `--blue-900` #1f4570 | **9.80** ✅ | Hover del botón primario en claro |
+| `--blue-700` #28568c | #ffffff / #f2f2f2 | **7.50** / **6.70** ✅ | Texto, enlace, ícono y anillo de foco en claro |
+| `--blue-700` #28568c | #1d1d1b / #151513 | **2.25** / **2.44** ❌ | **No usar como texto ni ícono sobre la sidebar o el lienzo oscuro** |
+| #1d1d1b | `--blue-300` #8fb0d9 | **7.54** ✅ | Botón primario en oscuro |
+| #1d1d1b | `--blue-200` #b3cae6 | **10.06** ✅ | Hover del botón primario en oscuro |
+| `--blue-300` #8fb0d9 | #1d1d1b / #282826 | **7.54** / **6.60** ✅ | Texto, ícono y foco en oscuro (canvas / surface) |
+| `--blue-300` #8fb0d9 | sidebar #1d1d1b / #151513 | **7.54** / **8.17** ✅ | `--sidebar-accent` |
+| `--blue-300` #8fb0d9 | `--sidebar-active` aplanado #383836 / #31312f | **5.25** / **5.82** ✅ | Ícono del área en el selector |
+| `--blue-300` #8fb0d9 | dos capas de `--sidebar-active` #50504e | **3.61** ✅ ícono (3:1) | Riel colapsado y botón del encabezado móvil |
+| `--sidebar-muted` aplanado #b2c2d6 | #28568c | **4.14** ✅ ícono (3:1) | Chevron sobre la fila actual |
 
 **Borde de campo sobre la sidebar (`--sidebar-border-control`, blanco al 38 %)**
 

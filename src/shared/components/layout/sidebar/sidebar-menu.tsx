@@ -241,7 +241,7 @@ export default function SidebarMenu() {
                         "flex h-9 w-full items-center justify-center rounded-md text-sm font-medium transition-colors duration-150",
                         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
                         module.id === currentModuleId
-                          ? "bg-sidebar-active text-sidebar-foreground"
+                          ? "bg-sidebar-current text-sidebar-current-foreground"
                           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
                       )}
                     >

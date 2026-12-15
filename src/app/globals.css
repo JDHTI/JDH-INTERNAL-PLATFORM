@@ -31,6 +31,14 @@
   --overlay-on-light-04: rgba(29, 29, 27, 0.04);
   --overlay-on-light-08: rgba(29, 29, 27, 0.08);
   --overlay-on-light-64: rgba(29, 29, 27, 0.64);
+
+  /* Azul de acento (2026-12-15): el #28568C de PIPOL, el único color de acción
+     del espacio de trabajo, y sus derivados (§3.1). El 700 es el de marca; sobre
+     fondos oscuros no llega (2.25:1 sobre #1d1d1b) y ahí va el 300. */
+  --blue-900: #1f4570;
+  --blue-700: #28568c;
+  --blue-300: #8fb0d9;
+  --blue-200: #b3cae6;
 }
 
 /* ── Capa semántica: tema claro ────────────────────────────────────────────── */
@@ -53,15 +61,19 @@
   --text-on-primary: var(--neutral-0);
   --text-on-inverse: var(--neutral-0);
 
-  --primary: var(--neutral-900);
-  --primary-hover: var(--neutral-700);
+  /* Acción en azul: blanco encima 7.5:1 (hover 9.8:1); como texto o ícono,
+     7.5:1 sobre canvas y 6.7:1 sobre canvas-subtle. `.paper` vuelve al negro. */
+  --primary: var(--blue-700);
+  --primary-hover: var(--blue-900);
+  /* Hover y fila en foco: sigue neutro, el azul queda para lo elegido. */
   --primary-subtle: var(--overlay-on-light-08);
 
   /* Separador decorativo: no transporta información, no requiere 3:1 */
   --border: var(--neutral-200);
   /* Delimita controles: 3.17:1, cumple WCAG 1.4.11 */
   --border-control: var(--neutral-500);
-  --ring: var(--neutral-900);
+  /* 7.5:1 sobre canvas */
+  --ring: var(--blue-700);
   --ring-control: var(--neutral-500);
 
   /* La sidebar es oscura en ambos temas: es el ancla espacial permanente, no
@@ -76,6 +88,13 @@
   --sidebar-subtle: var(--overlay-on-dark-04);
   --sidebar-hover: var(--overlay-on-dark-08);
   --sidebar-active: var(--overlay-on-dark-12);
+  /* La página en la que estás, y solo esa: relleno azul con texto blanco,
+     7.5:1. Sobre la sidebar el azul 700 no sirve como texto ni ícono (2.25:1);
+     el acento de un ícono va en --sidebar-accent: 7.54:1 sobre #1d1d1b, 8.17:1
+     sobre #151513 y 5.25:1 sobre --sidebar-active (5.82:1 en oscuro). */
+  --sidebar-current: var(--blue-700);
+  --sidebar-current-foreground: var(--neutral-0);
+  --sidebar-accent: var(--blue-300);
   /* Borde de un campo sobre la sidebar (el buscador de módulos). Claro: 3.56:1 contra
      la sidebar, 3.19:1 contra el relleno subtle; oscuro: 3.58:1 y 3.23:1. Cumple
      WCAG 1.4.11 sin el blanco del 64 %, que en un borde pesaba como texto. */
@@ -178,14 +197,16 @@
   --text-on-primary: var(--neutral-900);
   --text-on-inverse: var(--neutral-900);
 
-  /* El primario se invierte: la acción es siempre el extremo opuesto del lienzo */
-  --primary: var(--neutral-0);
-  --primary-hover: var(--neutral-200);
+  /* El azul sube un escalón para leerse sobre el lienzo oscuro: #1d1d1b encima
+     7.54:1 (hover 10.06:1); como texto o ícono, 7.54:1 sobre canvas y 6.6:1
+     sobre surface. */
+  --primary: var(--blue-300);
+  --primary-hover: var(--blue-200);
   --primary-subtle: var(--overlay-on-dark-08);
 
   --border: var(--overlay-on-dark-08);
   --border-control: var(--overlay-on-dark-12);
-  --ring: var(--neutral-0);
+  --ring: var(--blue-300);
   --ring-control: var(--neutral-300);
 
   /* En tema oscuro baja un escalón para no competir con el canvas */
@@ -246,6 +267,14 @@
   --map-segment-tint: 0.18;
 }
 
+/* Un documento para el cliente es papel en negro, sin el azul de la
+   interfaz: después de `.dark` para ganarle también dentro del tema oscuro. */
+.paper {
+  --primary: var(--neutral-900);
+  --primary-hover: var(--neutral-700);
+  --ring: var(--neutral-900);
+}
+
 /* ── Puente hacia Tailwind ─────────────────────────────────────────────────── */
 
 @theme inline {
@@ -278,6 +307,9 @@
   --color-sidebar-subtle: var(--sidebar-subtle);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-current: var(--sidebar-current);
+  --color-sidebar-current-foreground: var(--sidebar-current-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
 
   --color-success: var(--success);
   --color-success-surface: var(--success-surface);
