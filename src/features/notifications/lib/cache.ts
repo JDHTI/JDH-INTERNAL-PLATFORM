@@ -120,10 +120,18 @@ export function applyDismissed(
   queryClient: QueryClient,
   id: string | null,
   scope: NotificationScope | null,
-  { byThisTab = false }: { byThisTab?: boolean } = {}
+  { byThisTab = false, all = false }: { byThisTab?: boolean; all?: boolean } = {}
 ) {
   if (id !== null && byThisTab) dismissedHere.add(id);
   refreshGeneralBell(queryClient);
+  if (id === null && all) {
+    // The bell was emptied, unread included.
+    for (const each of scopesOf(scope)) {
+      setFeed(queryClient, each, (feed) => ({ ...feed, items: [], total: 0, no_leidas: 0 }));
+      queryClient.setQueryData<UnreadCount>(notificationKeys.count(each), { no_leidas: 0 });
+    }
+    return;
+  }
   if (id === null) {
     // Only the read ones go, so the unread count stays as it is.
     for (const each of scopesOf(scope)) {

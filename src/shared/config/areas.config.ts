@@ -6,6 +6,7 @@ import {
   BadgePercent,
   Banknote,
   BarChart3,
+  BellRing,
   Blocks,
   BookOpen,
   BriefcaseBusiness,
@@ -122,6 +123,9 @@ export const ADMIN_SECTIONS = [
   { key: "sedes", name: "Sedes", icon: MapPin },
   { key: "vendedores", name: "Vendedores", icon: BriefcaseBusiness },
   { key: "maestros", name: "Maestros", icon: Database },
+  // TEMPORARY (API #198): sends a test notice to an area. Remove this entry, its
+  // branch in admin-manager.tsx, its page and `features/notifications/components/test-notice-form.tsx`.
+  { key: "notificaciones", name: "Notificaciones de prueba", icon: BellRing },
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]["key"];
