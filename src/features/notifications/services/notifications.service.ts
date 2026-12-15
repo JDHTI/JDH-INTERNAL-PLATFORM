@@ -1,9 +1,11 @@
-import { API_URL, apiFetch } from "@/shared/lib/api-client";
+import { API_URL, apiDownload, apiFetch } from "@/shared/lib/api-client";
 
 import type {
+  NotificationAttachment,
   NotificationFeed,
   NotificationScope,
   NotificationSource,
+  TestNoticeResult,
   UnreadCount,
 } from "../types/notification.types";
 
@@ -38,6 +40,40 @@ export function dismiss(id: string): Promise<void> {
 /** Takes every read one of the bell out for good. */
 export function dismissRead(scope: NotificationScope): Promise<void> {
   return apiFetch<void>(BASE, { method: "DELETE", query: { ambito: scope } });
+}
+
+/** Empties the bell for good, unread included. */
+export function dismissAll(scope: NotificationScope): Promise<void> {
+  return apiFetch<void>(BASE, { method: "DELETE", query: { ambito: scope, todas: true } });
+}
+
+/** 404 when the notice left the person's bell or has no attachment. */
+export function downloadAttachment(id: string, attachment: NotificationAttachment): Promise<void> {
+  return apiDownload(`${BASE}/${encodeURIComponent(id)}/attachment`, { fallbackName: attachment.nombre });
+}
+
+export interface TestNoticeInput {
+  /** The area's slug. */
+  area: string;
+  titulo: string;
+  mensaje: string;
+  incluirme: boolean;
+  adjunto: File | null;
+}
+
+/**
+ * TEMPORARY (API #198): a test notice to every active person of an area. 403
+ * for anyone but a platform admin; 404 for an unknown area; 422 with a Spanish
+ * detail for a missing field, an area with nobody active or a refused file.
+ */
+export function sendTestNotice(input: TestNoticeInput): Promise<TestNoticeResult> {
+  const form = new FormData();
+  form.append("area", input.area);
+  form.append("titulo", input.titulo);
+  form.append("mensaje", input.mensaje);
+  form.append("incluirme", String(input.incluirme));
+  if (input.adjunto) form.append("adjunto", input.adjunto);
+  return apiFetch<TestNoticeResult>(`${BASE}/test`, { method: "POST", body: form });
 }
 
 /** One HTTP call renews the session cookies before the socket tries again after a 4401. */

@@ -17,11 +17,33 @@ export interface NotificationItem {
   fuente: NotificationSource;
   /** The catalog's notice type, e.g. `costos.alza-aprobada`; null for PQRSF and Strapi. */
   tipo: string | null;
-  /** Values the module attaches; not shown yet. */
+  /** Values the module attaches. Only `adjunto` is shown, read through `attachmentOf`. */
   datos: Record<string, unknown> | null;
   leida: boolean;
   /** ISO 8601. */
   creada_en: string;
+}
+
+/** `datos.adjunto` (API #198): a file that comes with the notice, downloaded on its own. */
+export interface NotificationAttachment {
+  nombre: string;
+  /** Content type. */
+  tipo: string;
+  /** Bytes. */
+  tamano: number;
+}
+
+/** The notice's attachment, if `datos` carries a well-formed one. */
+export function attachmentOf(item: NotificationItem): NotificationAttachment | null {
+  const value = item.datos?.adjunto;
+  if (typeof value !== "object" || value === null) return null;
+  const { nombre, tipo, tamano } = value as Record<string, unknown>;
+  if (typeof nombre !== "string" || !nombre) return null;
+  return {
+    nombre,
+    tipo: typeof tipo === "string" ? tipo : "",
+    tamano: typeof tamano === "number" ? tamano : 0,
+  };
 }
 
 export interface NotificationFeed {
@@ -37,6 +59,15 @@ export interface UnreadCount {
   no_leidas: number;
 }
 
+/** `POST /notifications/test` (temporary, TI only). */
+export interface TestNoticeResult {
+  id: string;
+  /** The area's slug. */
+  area: string;
+  /** People it reached, the sender included when they asked for it. */
+  destinatarios: number;
+}
+
 /** What the socket sends (`WS /notifications/live`). */
 export type LiveServerMessage =
   | {
@@ -48,8 +79,11 @@ export type LiveServerMessage =
   | { type: "notification.created"; notification: NotificationItem }
   /** Read in another tab. A null id is every one of the scope; a null scope is both bells. */
   | { type: "notification.read"; id: string | null; ambito: NotificationScope | null }
-  /** Dismissed in another tab. A null id is every read one of the scope. */
-  | { type: "notification.dismissed"; id: string | null; ambito: NotificationScope | null }
+  /**
+   * Dismissed in another tab. A null id is every read one of the scope, or with
+   * `todas` every one, unread included (the bell was emptied).
+   */
+  | { type: "notification.dismissed"; id: string | null; ambito: NotificationScope | null; todas?: boolean }
   | { type: "sync.required" }
   | { type: "pong" };
 

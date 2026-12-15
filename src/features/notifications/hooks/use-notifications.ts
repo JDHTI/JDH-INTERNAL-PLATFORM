@@ -9,6 +9,7 @@ import { useNotificationsLiveStatus } from "../components/notifications-live-pro
 import { applyDismissed, applyRead, notificationKeys } from "../lib/cache";
 import {
   dismiss,
+  dismissAll,
   dismissRead,
   getNotifications,
   getUnreadCount,
@@ -98,6 +99,16 @@ export function useDismiss(scope: NotificationScope) {
     dismiss,
     (id) => applyDismissed(queryClient, id, scope, { byThisTab: true }),
     "No se pudo eliminar el aviso."
+  );
+}
+
+export function useDismissAll(scope: NotificationScope) {
+  const queryClient = useQueryClient();
+  return useBellMutation<void>(
+    scope,
+    () => dismissAll(scope),
+    () => applyDismissed(queryClient, null, scope, { all: true }),
+    "No se pudo vaciar la bandeja."
   );
 }
 

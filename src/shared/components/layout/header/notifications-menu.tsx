@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, X } from "lucide-react";
+import { Bell, Download, Paperclip, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { useNotificationsLiveStatus } from "@/features/notifications/components/notifications-live-provider";
 import {
   useDismiss,
+  useDismissAll,
   useDismissRead,
   useMarkAllRead,
   useMarkRead,
@@ -14,7 +16,14 @@ import {
   useUnreadCount,
 } from "@/features/notifications/hooks/use-notifications";
 import { formatCount, formatExact, formatSince } from "@/features/notifications/lib/format";
-import type { LiveStatus, NotificationItem } from "@/features/notifications/types/notification.types";
+import { downloadAttachment } from "@/features/notifications/services/notifications.service";
+import {
+  attachmentOf,
+  type LiveStatus,
+  type NotificationAttachment,
+  type NotificationItem,
+} from "@/features/notifications/types/notification.types";
+import { formatBytes } from "@/shared/lib/format";
 import { useDismissablePanel } from "@/shared/hooks/use-dismissable-panel";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -95,6 +104,7 @@ function NotificationsPanel({
   const markAllRead = useMarkAllRead(SCOPE);
   const dismiss = useDismiss(SCOPE);
   const dismissRead = useDismissRead(SCOPE);
+  const dismissAll = useDismissAll(SCOPE);
 
   const items = feed.data?.items ?? [];
   const total = feed.data?.total ?? 0;
@@ -110,6 +120,14 @@ function NotificationsPanel({
     // The row and its button go away; the panel keeps the focus instead of the page.
     panelRef.current?.focus();
     dismiss.mutate(item.id);
+  };
+
+  const emptyBell = () => {
+    const unreadNote = unread > 0 ? ", incluidas las no leídas" : "";
+    const what = total === 1 ? "Se eliminará 1 notificación" : `Se eliminarán ${total} notificaciones`;
+    if (!window.confirm(`${what}${unreadNote}. No se pueden recuperar.`)) return;
+    panelRef.current?.focus();
+    dismissAll.mutate();
   };
 
   return (
@@ -176,21 +194,31 @@ function NotificationsPanel({
         )}
       </div>
 
-      {items.length > 0 && (total > items.length || hasRead) && (
-        <div className="flex items-center justify-between gap-3 border-t border-sidebar-border px-3 py-2">
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-sidebar-border px-3 py-2">
           <p className="text-[11px] text-sidebar-muted">
             {total > items.length ? `Ves los ${items.length} más recientes de ${total}.` : ""}
           </p>
-          {hasRead && (
+          <div className="flex shrink-0 gap-3">
+            {hasRead && (
+              <button
+                type="button"
+                onClick={() => dismissRead.mutate()}
+                disabled={dismissRead.isPending || dismissAll.isPending}
+                className={cn(panelActionClass, "max-sm:py-3")}
+              >
+                Eliminar las leídas
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => dismissRead.mutate()}
-              disabled={dismissRead.isPending}
-              className={cn(panelActionClass, "shrink-0 max-sm:py-3")}
+              onClick={emptyBell}
+              disabled={dismissAll.isPending}
+              className={cn(panelActionClass, "max-sm:py-3")}
             >
-              Eliminar las leídas
+              Vaciar la bandeja
             </button>
-          )}
+          </div>
         </div>
       )}
     </div>
@@ -207,6 +235,7 @@ function NotificationRow({
   onDismiss: (item: NotificationItem) => void;
 }) {
   const unread = !item.leida;
+  const attachment = attachmentOf(item);
   return (
     <li
       className={cn(
@@ -219,11 +248,12 @@ function NotificationRow({
         aria-hidden="true"
         className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? "bg-sidebar-foreground" : "bg-transparent")}
       />
+      <div className="min-w-0 flex-1">
       <Link
         href={item.href}
         onClick={() => onOpen(item)}
         className={cn(
-          "min-w-0 flex-1 rounded-sm py-0.5",
+          "block rounded-sm py-0.5",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground"
         )}
       >
@@ -244,6 +274,8 @@ function NotificationRow({
           {item.fuente === "PQRSF" && " · PQRSF"}
         </span>
       </Link>
+      {attachment && <AttachmentButton id={item.id} attachment={attachment} />}
+      </div>
       <button
         type="button"
         onClick={() => onDismiss(item)}
@@ -254,6 +286,47 @@ function NotificationRow({
         <X className="size-4" />
       </button>
     </li>
+  );
+}
+
+/**
+ * The notice's file, outside the row's link so the two stay separate controls.
+ * Downloaded through fetch, so a 404 (the notice left the bell) shows as a
+ * toast instead of a page of raw JSON.
+ */
+function AttachmentButton({ id, attachment }: { id: string; attachment: NotificationAttachment }) {
+  const [downloading, setDownloading] = useState(false);
+
+  const download = async () => {
+    setDownloading(true);
+    try {
+      await downloadAttachment(id, attachment);
+    } catch (error) {
+      toast.error("No se pudo descargar el adjunto.", { description: errorMessage(error) });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={download}
+      disabled={downloading}
+      aria-label={`Descargar el adjunto ${attachment.nombre}`}
+      className={cn(
+        "mt-1 flex max-w-full items-center gap-1.5 rounded-sm py-0.5 text-left text-xs text-sidebar-foreground",
+        "hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-foreground",
+        "disabled:opacity-60 max-sm:min-h-11"
+      )}
+    >
+      <Paperclip className="size-3.5 shrink-0 text-sidebar-muted" aria-hidden="true" />
+      <span className="min-w-0 truncate">{attachment.nombre}</span>
+      {attachment.tamano > 0 && (
+        <span className="shrink-0 text-sidebar-muted">{formatBytes(attachment.tamano)}</span>
+      )}
+      <Download className="size-3.5 shrink-0 text-sidebar-muted" aria-hidden="true" />
+    </button>
   );
 }
 

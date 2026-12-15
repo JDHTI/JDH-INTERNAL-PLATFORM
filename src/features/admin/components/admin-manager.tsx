@@ -51,6 +51,7 @@ import PqrsfSitesAdmin from "@/features/pqrsf/components/pqrsf-sites-admin";
 import JobsPanel from "@/features/jobs/components/jobs-panel";
 import MastersBrowser from "@/features/masters/components/masters-browser";
 import SalespeopleAdmin from "@/features/salespeople/components/salespeople-admin";
+import TestNoticeForm from "@/features/notifications/components/test-notice-form";
 import PageHeader from "@/shared/components/page-header";
 import Pager from "@/shared/components/pager";
 import { SearchInput } from "@/shared/components/ui/search-input";
@@ -90,6 +91,8 @@ const SECTION_COPY: Record<AdminSection, string> = {
     "Qué vendedor de SIESA o qué coordinador es cada persona. De esto depende qué clientes y cotizaciones ve en el cotizador.",
   maestros:
     "Los maestros que la plataforma lee del DWH, cuándo se actualizan y todos sus registros. Qué maestros ve cada área se elige en Módulos por área.",
+  notificaciones:
+    "Temporal: envía un aviso de prueba a las personas activas de un área, para revisar cómo llega a la campana del espacio de trabajo.",
 };
 
 const MEMBERS_PER_PAGE = 5;
@@ -380,6 +383,9 @@ export default function AdminManager({ section }: { section: AdminSection }) {
         </div>
       ) : section === "vendedores" ? (
         <SalespeopleAdmin />
+      ) : section === "notificaciones" ? (
+        // TEMPORARY (API #198): see the entry in ADMIN_SECTIONS.
+        <TestNoticeForm />
       ) : (
         <UsersAdmin />
       )}

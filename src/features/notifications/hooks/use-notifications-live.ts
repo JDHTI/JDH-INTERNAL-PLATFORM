@@ -109,7 +109,7 @@ export function useNotificationsLive(): LiveStatus {
           applyRead(queryClient, message.id, message.ambito);
           return;
         case "notification.dismissed":
-          applyDismissed(queryClient, message.id, message.ambito);
+          applyDismissed(queryClient, message.id, message.ambito, { all: message.todas === true });
           return;
         case "sync.required":
           refetchEverything(queryClient);
