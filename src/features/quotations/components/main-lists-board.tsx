@@ -281,6 +281,7 @@ export default function MainListsBoard() {
               options={listOptions}
               value={filters.lists.map((code) => listOptions.find((label) => byLabel.get(label) === code) ?? code)}
               onValueChange={(labels) => change({ lists: labels.map((label) => byLabel.get(label) ?? label) })}
+              selectAll
               className="min-w-0 @3xl:flex-1"
             />
             {(overview.data?.suppliers.length ?? 0) > 0 && (
@@ -377,6 +378,15 @@ export default function MainListsBoard() {
               title="Referencias activas con existencia en las bodegas de la lista que la lista aún no tiene. Ponles precio y valídalas: al cargar el plano quedan en la lista de SIESA."
             >
               Por asignar
+            </ToggleChip>
+            {/* One of the chips of the figures below in the API (`chip`): another figure turns it off. */}
+            <ToggleChip
+              active={filters.chip === "bajo_umbral"}
+              onClick={() => change({ chip: filters.chip === "bajo_umbral" ? null : "bajo_umbral" })}
+              count={page_?.counts.bajo_umbral ?? null}
+              title="Referencias sin cargar cuyo precio nuevo cambia menos del 1 % frente al actual, al subir o al bajar. Es solo un aviso: se validan y se cargan igual."
+            >
+              Bajo el umbral
             </ToggleChip>
             {/* Said in words, not an icon alone: it also clears the figures below. */}
             <Button variant="outline" onClick={clear} disabled={!filtered} className="ml-auto shrink-0 max-md:h-11">
