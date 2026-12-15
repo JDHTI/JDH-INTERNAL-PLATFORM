@@ -34,6 +34,7 @@ export function MultiSelect({
   excluded = null,
   onExcludedChange,
   counts,
+  selectAll = false,
   className,
   disabled,
 }: {
@@ -52,6 +53,11 @@ export function MultiSelect({
   onExcludedChange?: (excluded: string[] | null) => void;
   /** How many items each option has under the other filters, shown beside it. */
   counts?: ReadonlyMap<string, number>;
+  /**
+   * A first checkbox that ticks every option, to untick the few that do not go; with all of
+   * them ticked it unticks them all. Not with `onExcludedChange`, which has «Marcar todos».
+   */
+  selectAll?: boolean;
   className?: string;
   disabled?: boolean;
 }) {
@@ -64,6 +70,7 @@ export function MultiSelect({
   const q = query.trim().toLowerCase();
   const shown = q === "" ? options : options.filter((option) => option.toLowerCase().includes(q));
   const isChecked = (option: string) => (excluding ? !left.has(option) : selected.has(option));
+  const allTicked = options.length > 0 && options.every((option) => selected.has(option));
 
   const toggle = (option: string) => {
     // Keep the options' order, not the clicking order.
@@ -185,6 +192,23 @@ export function MultiSelect({
             </span>
           </div>
           <ul className="max-h-64 overflow-y-auto">
+            {/* Every option, so it hides while a search narrows the list, like «Marcar todos». */}
+            {selectAll && !excluding && q === "" && (
+              <li className="border-b border-border pb-1 mb-1">
+                <label className="flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-2 text-sm font-medium hover:bg-canvas-subtle max-md:min-h-11">
+                  <input
+                    type="checkbox"
+                    checked={allTicked}
+                    ref={(box) => {
+                      if (box) box.indeterminate = value.length > 0 && !allTicked;
+                    }}
+                    onChange={() => onValueChange(allTicked ? [] : [...options])}
+                    className="size-4 shrink-0 accent-[var(--primary)]"
+                  />
+                  <span className="min-w-0 flex-1 truncate">Seleccionar {allWord}</span>
+                </label>
+              </li>
+            )}
             {shown.map((option) => {
               const n = counts?.get(option);
               return (

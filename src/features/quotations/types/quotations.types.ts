@@ -199,7 +199,17 @@ export interface StockBreakdown {
 }
 
 /** The chips of a list update's table: the item's review and where its price leaves the margin. */
-export type BoardChip = "sin_marcar" | "por_validar" | "validada" | "cargada" | "alza" | "objetivo" | "encima" | "alerta";
+export type BoardChip =
+  | "sin_marcar"
+  | "por_validar"
+  | "validada"
+  | "cargada"
+  | "alza"
+  | "objetivo"
+  | "encima"
+  | "alerta"
+  /** Not loaded, and the new price moves the current one less than the threshold (1 %) either way: a warning only (API #205). */
+  | "bajo_umbral";
 
 /** A main list on the board of Listas principales, with its update once built. */
 export interface BoardList {

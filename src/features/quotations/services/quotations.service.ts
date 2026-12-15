@@ -112,6 +112,26 @@ export function createLoad(kind: ListKind, priceListId: string, lineIds: string[
   });
 }
 
+/**
+ * Every list's staging in one workbook or import file, by list and reference (API #205). With one
+ * list pending it comes under that list's name. 404 when nothing is waiting.
+ */
+export function downloadAllStagingFile(kind: ListKind, format: "xlsx" | "txt", activationDate: string): Promise<void> {
+  const day = activationDate.replaceAll("-", "");
+  return apiDownload(`${UPDATES}/staging/file.${format}`, {
+    query: { kind, activation_date: activationDate },
+    fallbackName: format === "xlsx" ? `ACTUALIZACION LISTAS_${day}.xlsx` : `precios-listas-staging-${day}.txt`,
+  });
+}
+
+/** The items of the one file, a load per list, all or none: 409 when one left the staging. */
+export function createAllLoads(kind: ListKind, lineIds: string[], activationDate: string): Promise<PriceListLoad[]> {
+  return apiFetch<PriceListLoad[]>(`${UPDATES}/staging/loads`, {
+    method: "POST",
+    body: { kind, line_ids: lineIds, activation_date: activationDate },
+  });
+}
+
 export function listLoads(kind: ListKind): Promise<PriceListLoad[]> {
   return apiFetch<PriceListLoad[]>(`${UPDATES}/loads`, { query: { kind } });
 }

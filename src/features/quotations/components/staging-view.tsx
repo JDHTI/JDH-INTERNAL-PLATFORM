@@ -10,15 +10,15 @@ import TableSkeleton from "@/shared/components/table-skeleton";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { Input } from "@/shared/components/ui/input";
-import { errorMessage } from "@/shared/lib/api-client";
+import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { toIso } from "@/shared/lib/iso-date";
 
 import { useActiveArea } from "@/features/areas/hooks/use-areas";
 
-import { useCreateLoad, useLiquorUpdates, useLoads, useStaging } from "../hooks/use-list-review";
+import { useCreateAllLoads, useCreateLoad, useLiquorUpdates, useLoads, useStaging } from "../hooks/use-list-review";
 import { useQuotationPermissions } from "../hooks/use-quotations";
 import { formatCount, formatDateTime, formatDay, formatMoney, formatVariation } from "../lib/format";
-import { downloadStagingFile } from "../services/quotations.service";
+import { downloadAllStagingFile, downloadStagingFile } from "../services/quotations.service";
 import type { ListKind, StagedList } from "../types/quotations.types";
 import { LiquorToLoad, isLiquorToLoad } from "./liquor-updates";
 import { QuotationLoadError } from "./quotations-gate";
@@ -27,7 +27,8 @@ import { tomorrow } from "./review-dialogs";
 /**
  * What was validated and is not in SIESA yet, list by list. Whoever validates
  * picks the activation date, downloads the list's two SIESA pages (prices and
- * value taxes), loads them, and marks them loaded: the items leave this page
+ * value taxes), or one file with every list when several wait (API #205),
+ * loads them, and marks them loaded: the items leave this page
  * and the load stays in the history below. In Listas principales the liquor
  * tax changes wait here as well, each with its own files.
  */
@@ -62,6 +63,8 @@ export default function StagingView({
   }
   const groups = staging.data;
   const total = groups.reduce((sum, group) => sum + group.item_count, 0);
+  // With one list its own buttons are the whole file; the combined ones would repeat them.
+  const several = groups.length > 1;
   const liquorToLoad = withLiquor ? (liquor.data ?? []).filter(isLiquorToLoad) : [];
 
   return (
@@ -91,24 +94,40 @@ export default function StagingView({
                 <span className="font-semibold tabular-nums">{formatCount(total)}</span> {total === 1 ? "ítem validado" : "ítems validados"} en{" "}
                 <span className="font-semibold tabular-nums">{formatCount(groups.length)}</span> {groups.length === 1 ? "lista" : "listas"}.
                 {!canValidate && " Quien valida descarga los archivos y los carga en SIESA."}
+                {canValidate && several && (
+                  <span className="block text-[13px] text-text-secondary">
+                    Un solo archivo con todas las listas. Para actualizar solo una, usa los botones de su lista.
+                  </span>
+                )}
               </p>
               {canValidate && (
-                <div className="space-y-1">
-                  <label htmlFor={dateId} className="block text-xs text-text-secondary">Fecha de activación en SIESA</label>
-                  <Input
-                    id={dateId}
-                    type="date"
-                    value={activation}
-                    min={today}
-                    onChange={(event) => setActivation(event.target.value)}
-                    className="w-44 max-md:h-11"
-                  />
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="space-y-1">
+                    <label htmlFor={dateId} className="block text-xs text-text-secondary">Fecha de activación en SIESA</label>
+                    <Input
+                      id={dateId}
+                      type="date"
+                      value={activation}
+                      min={today}
+                      onChange={(event) => setActivation(event.target.value)}
+                      className="w-44 max-md:h-11"
+                    />
+                  </div>
+                  {several && <AllListsActions kind={kind} groups={groups} activation={activation} />}
                 </div>
               )}
             </div>
           )}
           {groups.map((group) => (
-            <StagedListCard key={group.price_list_id} kind={kind} group={group} basePath={basePath} canValidate={canValidate} activation={activation} />
+            <StagedListCard
+              key={group.price_list_id}
+              kind={kind}
+              group={group}
+              basePath={basePath}
+              canValidate={canValidate}
+              activation={activation}
+              secondary={several}
+            />
           ))}
           <LiquorToLoad items={liquorToLoad} canManage={canManageLiquor} />
         </>
@@ -163,12 +182,15 @@ function StagedListCard({
   basePath,
   canValidate,
   activation,
+  secondary,
 }: {
   kind: ListKind;
   group: StagedList;
   basePath: string;
   canValidate: boolean;
   activation: string;
+  /** Under the buttons for every list: this list's load is the secondary way, to update it alone. */
+  secondary: boolean;
 }) {
   const [downloading, setDownloading] = useState<"xlsx" | "txt" | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -205,7 +227,7 @@ function StagedListCard({
               {downloading === "txt" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
               Plano SIESA
             </Button>
-            <Button onClick={() => setConfirming(true)} className="max-md:h-11">
+            <Button variant={secondary ? "outline" : "primary"} onClick={() => setConfirming(true)} className="max-md:h-11">
               <FileCheck2 aria-hidden="true" /> Marcar cargada
             </Button>
           </div>
@@ -263,6 +285,105 @@ function StagedListCard({
       </div>
       <LoadDialog kind={kind} group={group} activation={activation} open={confirming} onOpenChange={setConfirming} />
     </section>
+  );
+}
+
+/** The one file with every list pending, and its load: a load per list, all or none. */
+function AllListsActions({ kind, groups, activation }: { kind: ListKind; groups: StagedList[]; activation: string }) {
+  const [downloading, setDownloading] = useState<"xlsx" | "txt" | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const download = async (format: "xlsx" | "txt") => {
+    setDownloading(format);
+    try {
+      await downloadAllStagingFile(kind, format, activation);
+    } catch (failure) {
+      toast.error(errorMessage(failure), { duration: Infinity });
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => void download("xlsx")} disabled={downloading !== null} className="max-md:h-11">
+        {downloading === "xlsx" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />}
+        Excel de todas
+      </Button>
+      <Button variant="outline" onClick={() => void download("txt")} disabled={downloading !== null} className="max-md:h-11">
+        {downloading === "txt" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
+        Plano de todas
+      </Button>
+      <Button onClick={() => setConfirming(true)} className="max-md:h-11">
+        <FileCheck2 aria-hidden="true" /> Marcar todas cargadas
+      </Button>
+      <LoadAllDialog kind={kind} groups={groups} activation={activation} open={confirming} onOpenChange={setConfirming} />
+    </>
+  );
+}
+
+function LoadAllDialog({
+  kind,
+  groups,
+  activation,
+  open,
+  onOpenChange,
+}: {
+  kind: ListKind;
+  groups: StagedList[];
+  activation: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const load = useCreateAllLoads(kind);
+  const [error, setError] = useState<string | null>(null);
+  const total = groups.reduce((sum, group) => sum + group.item_count, 0);
+  const submit = () => {
+    setError(null);
+    load.mutate(
+      { lineIds: groups.flatMap((group) => group.items.map((item) => item.line_id)), activationDate: activation },
+      {
+        onSuccess: (result) => {
+          const items = result.reduce((sum, item) => sum + item.line_count, 0);
+          toast.success(`Carga registrada: ${formatCount(result.length)} listas, ${formatCount(items)} ítems.`);
+          onOpenChange(false);
+        },
+        onError: (failure) =>
+          setError(
+            failure instanceof ApiError && failure.status === 409
+              ? "Algún ítem ya no estaba por cargar, así que no se marcó ninguna lista. «Por cargar» se actualizó: descarga el archivo de nuevo antes de marcar."
+              : errorMessage(failure)
+          ),
+      }
+    );
+  };
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && load.isPending) return;
+        setError(null);
+        onOpenChange(next);
+      }}
+      isForm={false}
+      title={`¿Ya cargaste las ${formatCount(groups.length)} listas en SIESA?`}
+    >
+      <div className="space-y-4 text-sm">
+        <p>
+          Se marcan como cargados los {formatCount(total)} ítems de todas las listas, con activación el {formatDay(activation)}. Salen de
+          «Por cargar» y queda una carga por lista en el historial. Usa la misma fecha del archivo que cargaste.
+        </p>
+        <DialogError message={error} />
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={load.isPending} className="max-md:h-11">
+            Cancelar
+          </Button>
+          <Button onClick={submit} disabled={load.isPending} className="max-md:h-11">
+            {load.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CloudUpload aria-hidden="true" />} Marcar todas cargadas
+          </Button>
+        </DialogFooter>
+      </div>
+    </Dialog>
   );
 }
 

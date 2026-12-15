@@ -12,6 +12,7 @@ import {
   markLiquorUploaded,
 } from "../services/liquor.service";
 import {
+  createAllLoads,
   createLoad,
   getLineInsight,
   getStockTotals,
@@ -105,12 +106,30 @@ export function useCreateLoad(kind: ListKind) {
   return useMutation({
     mutationFn: ({ priceListId, lineIds, activationDate }: { priceListId: string; lineIds: string[]; activationDate: string }) =>
       createLoad(kind, priceListId, lineIds, activationDate),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: listKeys.staging(kind) });
-      void client.invalidateQueries({ queryKey: listKeys.loads(kind) });
-      void client.invalidateQueries({ queryKey: [...quotationKeys.all, "detail"] });
+    onSuccess: () => afterLoad(client, kind),
+  });
+}
+
+/**
+ * Every list at once, the items of the one file. A 409 marks none: the staging is read again so
+ * the file is downloaded again from what is really waiting.
+ */
+export function useCreateAllLoads(kind: ListKind) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ lineIds, activationDate }: { lineIds: string[]; activationDate: string }) =>
+      createAllLoads(kind, lineIds, activationDate),
+    onSuccess: () => afterLoad(client, kind),
+    onError: (failure) => {
+      if (failure instanceof ApiError && failure.status === 409) void client.invalidateQueries({ queryKey: listKeys.staging(kind) });
     },
   });
+}
+
+function afterLoad(client: ReturnType<typeof useQueryClient>, kind: ListKind) {
+  void client.invalidateQueries({ queryKey: listKeys.staging(kind) });
+  void client.invalidateQueries({ queryKey: listKeys.loads(kind) });
+  void client.invalidateQueries({ queryKey: [...quotationKeys.all, "detail"] });
 }
 
 export function useLiquorOverview() {
