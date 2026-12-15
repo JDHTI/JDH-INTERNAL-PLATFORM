@@ -113,8 +113,8 @@ function AreaSwitcherCard({ activeArea, areas }: { activeArea?: Area; areas: Are
       className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-active"
       aria-hidden="true"
     >
-      {/* The area you are in, in the accent blue; the prompt with no area stays white. */}
-      <ActiveIcon className={cn("size-4", activeArea ? "text-sidebar-accent" : "text-sidebar-foreground")} />
+      {/* The switcher stays gray: the blue is for the menu below it. */}
+      <ActiveIcon className="size-4 text-sidebar-foreground" />
     </span>
   );
 
@@ -303,7 +303,7 @@ function AreaOption({
         className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-sidebar-active"
         aria-hidden="true"
       >
-        <Icon className={cn("size-4", isActive && "text-sidebar-accent")} />
+        <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1 truncate font-medium">{area.name}</span>
       {isActive && (

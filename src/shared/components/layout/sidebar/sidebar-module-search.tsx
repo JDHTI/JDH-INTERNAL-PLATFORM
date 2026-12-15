@@ -175,7 +175,9 @@ export function SidebarSearchHit({ hit, onNavigate }: { hit: ModuleHit; onNaviga
           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
       )}
     >
-      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      {/* The result you are on stays neutral, not blue: its gray second line would
+          fall to 4.14:1 on the blue fill. Its icon is blue like every other one. */}
+      <Icon className="size-4 shrink-0 text-sidebar-brand" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block truncate">{hit.label}</span>
         <span className="block truncate text-xs font-normal text-sidebar-muted">{hit.parent}</span>

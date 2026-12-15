@@ -36,7 +36,8 @@ export default function SessionAvatar({
       aria-hidden="true"
       className={cn(
         box,
-        "flex items-center justify-center bg-sidebar-active text-[11px] font-semibold text-sidebar-foreground"
+        // Initials on the accent blue: white on #28568C, 7.5:1.
+        "flex items-center justify-center bg-sidebar-current text-[11px] font-semibold text-sidebar-current-foreground"
       )}
     >
       {getInitials(user.displayName)}

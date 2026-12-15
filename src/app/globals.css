@@ -37,6 +37,9 @@
      fondos oscuros no llega (2.25:1 sobre #1d1d1b) y ahí va el 300. */
   --blue-900: #1f4570;
   --blue-700: #28568c;
+  /* Mismo matiz, más saturado: el color de los íconos de la sidebar, que con el
+     300 se leían grises a 16px. */
+  --blue-400: #6a9fe3;
   --blue-300: #8fb0d9;
   --blue-200: #b3cae6;
 }
@@ -90,11 +93,18 @@
   --sidebar-active: var(--overlay-on-dark-12);
   /* La página en la que estás, y solo esa: relleno azul con texto blanco,
      7.5:1. Sobre la sidebar el azul 700 no sirve como texto ni ícono (2.25:1);
-     el acento de un ícono va en --sidebar-accent: 7.54:1 sobre #1d1d1b, 8.17:1
-     sobre #151513 y 5.25:1 sobre --sidebar-active (5.82:1 en oscuro). */
+     los íconos, «Volver a PIPOL» y el acento de la tarjeta de usuario van en
+     --sidebar-brand (#6a9fe3): 6.18:1 sobre #1d1d1b y 6.69:1 sobre #151513, 4.91:1
+     y 5.40:1 en hover; sobre --sidebar-active, solo ícono: 4.30:1 y 4.77:1. Sobre
+     la fila actual el ícono va blanco. (No es `--sidebar-accent`: ese nombre es
+     de shadcn, el hover de la sidebar de la intranet.) */
   --sidebar-current: var(--blue-700);
   --sidebar-current-foreground: var(--neutral-0);
-  --sidebar-accent: var(--blue-300);
+  --sidebar-brand: var(--blue-400);
+  /* Tinte azul de la tarjeta de usuario: el 700 al 24 % sobre la sidebar
+     (#202b36; #1a2530 en oscuro). Encima, blanco 14.38:1 (15.54:1), el secundario
+     6.82:1 (6.95:1) y el ícono de salir 5.26:1 (5.68:1). */
+  --sidebar-brand-subtle: color-mix(in srgb, var(--blue-700) 24%, transparent);
   /* Borde de un campo sobre la sidebar (el buscador de módulos). Claro: 3.56:1 contra
      la sidebar, 3.19:1 contra el relleno subtle; oscuro: 3.58:1 y 3.23:1. Cumple
      WCAG 1.4.11 sin el blanco del 64 %, que en un borde pesaba como texto. */
@@ -309,7 +319,8 @@
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-current: var(--sidebar-current);
   --color-sidebar-current-foreground: var(--sidebar-current-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-brand: var(--sidebar-brand);
+  --color-sidebar-brand-subtle: var(--sidebar-brand-subtle);
 
   --color-success: var(--success);
   --color-success-surface: var(--success-surface);

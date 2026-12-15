@@ -25,7 +25,8 @@ export default function SidebarFooter() {
         isActive={false}
         isCollapsed={isSidebarCollapsed}
         onNavigate={() => setMobileMenuOpen(false)}
-        labelClassName="font-light"
+        // The way out to the intranet reads in the accent blue, icon and label (6.18:1).
+        labelClassName="font-light text-sidebar-brand"
       />
 
       {isSidebarCollapsed ? (

@@ -83,7 +83,10 @@ export default function SidebarModuleGroup({
   );
   const labelContent = (
     <>
-      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <Icon
+        className={cn("size-4 shrink-0", isModulePage ? "text-sidebar-current-foreground" : "text-sidebar-brand")}
+        aria-hidden="true"
+      />
       <span className="truncate">{module.name}</span>
       {/* The tray is closed: the unread count would otherwise be hidden. */}
       {!isOpen && unread > 0 && (
