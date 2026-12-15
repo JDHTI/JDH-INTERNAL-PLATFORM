@@ -114,10 +114,16 @@ export function HomeView({
             `HomeHero` (258px de chrome, aires y titular), es `--home-card-h`,
             o `100svh − 498px` cuando el hero está en su mínimo de 240px. Alto
             fijo y no mínimo: con un título largo la tarjeta crecía y se salía
-            de la pantalla; el título y el resumen se cortan a dos líneas. */}
+            de la pantalla; el título y el resumen se cortan a dos líneas.
+
+            Con piso de 300px, lo que piden dos líneas de título, dos de
+            resumen, los datos y el botón: en un portátil de pantalla baja
+            (~600px útiles) `100svh − 498px` daba ~100px, y la tarjeta quedaba
+            en una franja con el contenido recortado. Ahí la primera pantalla
+            ya no termina en la tarjeta: se desplaza un poco. */}
         <NoticiaDestacada
           noticia={noticiaDestacada}
-          className="lg:h-[min(var(--home-card-h),calc(100svh_-_498px))] lg:overflow-hidden"
+          className="lg:h-[max(300px,min(var(--home-card-h),calc(100svh_-_498px)))] lg:overflow-hidden"
         />
       </section>
 
