@@ -54,8 +54,8 @@ const th = "px-3 py-2.5 text-left text-xs font-semibold text-text-secondary";
 const td = "px-3 py-2.5 align-top";
 
 /**
- * Whose requests the list holds: all of them (BI), the ones assigned to a coordinator or
- * director of the commercial master, or the ones the person asked for.
+ * Whose requests the list holds: all of them (BI), the ones assigned to a director of the
+ * commercial master, or the ones the person asked for.
  */
 export type RequestScope = "review" | "assigned" | "own";
 
@@ -64,7 +64,7 @@ const decidable = (request: InternalSupportRequest, review: boolean, me: Session
   request.can_decide ?? (review && request.status === "pendiente" && !askedBy(request, me));
 
 /**
- * BI reviews every request; a coordinator or director, the ones assigned to them; whoever quotes
+ * BI reviews every request; a director, the ones assigned to them; whoever quotes
  * sees their own. Two tabs: «Solicitudes pendientes» and «Histórico de excepciones» (approved or
  * rejected). Whoever may delete (`can_delete`: BI's leader, superadmins) ticks requests and
  * deletes them.

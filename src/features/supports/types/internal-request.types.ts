@@ -78,8 +78,8 @@ export interface InternalSupportRequest {
 }
 
 /**
- * A coordinator or director of the commercial master (`consumo.supervisores`) a request is
- * assigned to. With `admins_decide` the admins decide it instead of that person.
+ * A director of the commercial master (`consumo.supervisores`) a request is assigned to; older
+ * requests may name a coordinator. With `admins_decide` the admins decide it instead of that person.
  */
 export interface RequestApprover {
   code: string;
@@ -91,7 +91,10 @@ export interface RequestApprover {
   admins_decide: boolean;
 }
 
-/** `GET /internal-support-requests/approvers?customer_nit=`: the suggested one is the customer's salesperson's coordinator, when the master has it. */
+/**
+ * `GET /internal-support-requests/approvers?customer_nit=`: directors only (API #210). The
+ * suggested one is the customer's salesperson's coordinator when they are also a director.
+ */
 export interface RequestApprovers {
   items: RequestApprover[];
   suggested_code: string | null;
@@ -127,7 +130,7 @@ export interface InternalRequestParams {
   status?: RequestStatus;
   q?: string;
   mine?: boolean;
-  /** The ones assigned to whoever asks (403 if they are no coordinator or director of the master). */
+  /** The ones assigned to whoever asks (403 if they are no director of the master). */
   assigned?: boolean;
 }
 

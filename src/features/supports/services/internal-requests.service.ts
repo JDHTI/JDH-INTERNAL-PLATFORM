@@ -32,7 +32,7 @@ export const createInternalRequest = (quotationId: string, body: InternalRequest
 export const createDirectRequest = (body: DirectRequestInput) =>
   apiFetch<InternalSupportRequest>("/internal-support-requests", { method: "POST", body });
 
-/** The coordinators and directors a request can be assigned to; 503 when the DWH does not answer. */
+/** The directors a request can be assigned to (API #210); 503 when the DWH does not answer. */
 export const getRequestApprovers = (customerNit: string | null) =>
   apiFetch<RequestApprovers>("/internal-support-requests/approvers", { query: customerNit ? { customer_nit: customerNit } : {} });
 

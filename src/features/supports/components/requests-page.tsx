@@ -16,7 +16,7 @@ import MarginRequestDialog from "./margin-request-dialog";
 
 /**
  * The internal supports asked from the quoter or from here: pending ones and the history,
- * nothing else. BI reviews them all; a coordinator or director of the commercial master, the
+ * nothing else. BI reviews them all; a director of the commercial master, the
  * ones assigned to them; whoever quotes, their own. The older JDH requests no longer show
  * here (2026-12-16). The API decides who sees what.
  */
@@ -25,7 +25,7 @@ export default function RequestsPage() {
   const data = permissions.data;
   const review = data?.can_review_internal === true;
   const requester = data?.can_request_internal === true;
-  // BI's view already holds the assigned ones; this is for the coordinators and directors.
+  // BI's view already holds the assigned ones; this is for the directors (API #210).
   const assignedReviewer = data?.can_review_assigned === true && !review;
   const allowed = review || requester || assignedReviewer;
   // Whoever quotes asks (BI, who approves, does not): by customer and reference, with no quotation.

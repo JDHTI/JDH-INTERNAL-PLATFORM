@@ -65,7 +65,7 @@ function belowMinimum(line: QuotationLine): boolean {
  * Asks for an internal support: one customer (the quotation's) and one or
  * more references, each with the supported margin asked. The API takes one
  * supplier per request, so references of several suppliers become one request
- * each, all assigned to the same coordinator or director (BI may decide them
+ * each, all assigned to the same director (BI may decide them
  * too). Approving registers it as a support or holds it only on the order's day.
  */
 export default function SupportRequestDialog({
