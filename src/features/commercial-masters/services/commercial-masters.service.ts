@@ -8,6 +8,7 @@ import type {
   CommercialProduct,
   MarginReport,
   ProductFilterOptions,
+  CustomerFilterOptions,
   ProductMarginsInput,
   ProductPatch,
 } from "../types/commercial-master.types";
@@ -56,6 +57,11 @@ export async function getCommercialPermissions(): Promise<CommercialPermissions>
 /** The suppliers and categories the products master's dropdowns offer, from the master itself. */
 export async function getProductFilterOptions(): Promise<ProductFilterOptions> {
   return apiFetch<ProductFilterOptions>("/commercial/products/options");
+}
+
+/** The channels and billing centers the customers master's dropdowns offer. */
+export async function getCustomerFilterOptions(): Promise<CustomerFilterOptions> {
+  return apiFetch<CustomerFilterOptions>("/commercial/customers/options");
 }
 
 const productPath = (sku: string) => `/commercial/products/${encodeURIComponent(sku)}`;
