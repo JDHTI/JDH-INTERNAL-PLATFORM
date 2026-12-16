@@ -221,9 +221,11 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
         label="Fecha de activación"
         htmlFor={activationId}
         hint={
-          quotation.activation_date
-            ? `El asesor pidió el ${formatDay(quotation.activation_date)}. Puedes cambiarla; no antes de hoy.`
-            : "El asesor no pidió fecha. Puedes cambiarla; no antes de hoy."
+          overdue
+            ? `El asesor pidió el ${formatDay(quotation.activation_date!)}, que ya pasó, así que se propone hoy. Puedes dejar hoy o elegir un día posterior.`
+            : quotation.activation_date
+              ? `El asesor pidió el ${formatDay(quotation.activation_date)}. Puedes dejar esa fecha o elegir otra desde hoy.`
+              : "El asesor no pidió fecha. Puedes elegir cualquier día desde hoy."
         }
       >
         <DatePicker
@@ -235,11 +237,6 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
           className="sm:max-w-56 max-md:h-11"
         />
       </Field>
-      {overdue && (
-        <p className="rounded-md bg-warning-surface px-3 py-2 text-sm">
-          La vigencia pedida ya pasó y SIESA no acepta cargar fechas vencidas: arranca hoy, a menos que elijas otro día.
-        </p>
-      )}
       {quotation.below_rule_count > 0 && (
         <p className="rounded-md bg-warning-surface px-3 py-2 text-sm">
           {quotation.below_rule_count === 1 ? "1 referencia con precio nuevo queda" : `${formatCount(quotation.below_rule_count)} referencias con precio nuevo quedan`}{" "}
