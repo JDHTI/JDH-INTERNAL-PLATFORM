@@ -5,6 +5,7 @@ import { CheckCircle2, FileCheck2, Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/shared/components/ui/button";
+import { DatePicker } from "@/shared/components/ui/date-picker";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { Field, Textarea } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
@@ -12,9 +13,9 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { toIso } from "@/shared/lib/iso-date";
 
 import { useMarkUploaded, useReturnQuotation, useValidateQuotation } from "../hooks/use-quotations";
-import { activationPassed } from "../lib/activation";
+import { bogotaToday } from "../lib/activation";
 import { formatCount, formatDay } from "../lib/format";
-import type { Quotation } from "../types/quotations.types";
+import type { Quotation, ValidateOptions } from "../types/quotations.types";
 import FreeListCodes from "./free-list-codes";
 
 export const LIST_CODE = /^[A-Z0-9]{1,3}$/;
@@ -146,7 +147,7 @@ function ReturnForm({ quotation, asValidator, onClose }: { quotation: Quotation;
  */
 export function ValidateDialog({ quotation, open, onOpenChange }: { quotation: Quotation; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} isForm={quotation.list_action === "creacion"} title="Validar la lista de precios" description="Libera el Excel y el plano para cargarlos en SIESA.">
+    <Dialog open={open} onOpenChange={onOpenChange} isForm title="Validar la lista de precios" description="Libera el Excel y el plano para cargarlos en SIESA.">
       {open && <ValidateForm quotation={quotation} onClose={() => onOpenChange(false)} />}
     </Dialog>
   );
@@ -162,10 +163,13 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
   const [codeError, setCodeError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A start already past moves to the validation day: SIESA does not load past dates (decided 2026-11-20).
-  // The API applies it on validating; this only says so beforehand.
-  const today = toIso(new Date());
-  const overdue = activationPassed(quotation.activation_date);
+  const activationId = useId();
+  // SIESA does not load past dates (decided 2026-11-20): a start already past opens on today, and no
+  // earlier day can be picked. Without a requested day the API starts it tomorrow, as before.
+  const today = bogotaToday();
+  const overdue = Boolean(quotation.activation_date && quotation.activation_date < today);
+  const initialActivation = quotation.activation_date ? (overdue ? today : quotation.activation_date) : tomorrow();
+  const [activation, setActivation] = useState(initialActivation);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -182,8 +186,11 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
       if (!valid) return;
     }
     setError(null);
+    const options: ValidateOptions = creates ? { price_list_id: code.trim().toUpperCase(), new_list_name: name.trim() } : {};
+    // Only a day the validator changed goes; otherwise the API keeps the advisor's (or today, when it passed).
+    if (activation !== initialActivation) options.activation_date = activation;
     validate.mutate(
-      { version: quotation.version, options: creates ? { price_list_id: code.trim().toUpperCase(), new_list_name: name.trim() } : {} },
+      { version: quotation.version, options },
       {
         onSuccess: () => {
           toast.success("Validada. Descarga el Excel y el plano, cárgalos en SIESA y márcala como cargada.");
@@ -205,27 +212,32 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
             <dd className="font-mono">{quotation.price_list_id ?? "—"}</dd>
           </>
         )}
-        <dt className="text-text-secondary">Activación</dt>
-        <dd>
-          {overdue ? (
-            <>
-              Hoy, {formatDay(today)} <span className="text-text-secondary">(pedía el {formatDay(quotation.activation_date!)})</span>
-            </>
-          ) : quotation.activation_date ? (
-            formatDay(quotation.activation_date)
-          ) : (
-            "Mañana"
-          )}
-        </dd>
         <dt className="text-text-secondary">Precios nuevos</dt>
         <dd className="tabular-nums">{formatCount(quotation.changed_count)}</dd>
         <dt className="text-text-secondary">Confirmó</dt>
         <dd>{quotation.confirmed_by ?? "—"}</dd>
       </dl>
+      <Field
+        label="Fecha de activación"
+        htmlFor={activationId}
+        hint={
+          quotation.activation_date
+            ? `El asesor pidió el ${formatDay(quotation.activation_date)}. Puedes cambiarla; no antes de hoy.`
+            : "El asesor no pidió fecha. Puedes cambiarla; no antes de hoy."
+        }
+      >
+        <DatePicker
+          id={activationId}
+          value={activation}
+          onChange={(next) => next && setActivation(next)}
+          min={today}
+          aria-describedby={`${activationId}-hint`}
+          className="sm:max-w-56 max-md:h-11"
+        />
+      </Field>
       {overdue && (
         <p className="rounded-md bg-warning-surface px-3 py-2 text-sm">
-          La vigencia pedida ya pasó y SIESA no acepta cargar fechas vencidas: al validar, los precios quedan vigentes desde hoy,
-          el día de la validación.
+          La vigencia pedida ya pasó y SIESA no acepta cargar fechas vencidas: arranca hoy, a menos que elijas otro día.
         </p>
       )}
       {quotation.below_rule_count > 0 && (

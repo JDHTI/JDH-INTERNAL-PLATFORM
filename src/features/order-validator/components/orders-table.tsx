@@ -176,7 +176,7 @@ const RECOMPOSED_MARGIN_HELP =
 function OrderMeta({ order }: { order: ValidationOrder }) {
   const parts = [
     formatOrderDate(order.order_date),
-    order.salesperson,
+    order.salesperson && order.team ? `${order.salesperson} (${order.team})` : order.salesperson,
     order.channel,
     order.operation_center ? `C.O. ${order.operation_center}` : null,
     order.status_text,

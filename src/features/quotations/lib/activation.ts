@@ -5,6 +5,11 @@ import { toIso } from "@/shared/lib/iso-date";
  * validation day when validating, and to the download day in the files of one still to load
  * (API #101, decided 2026-11-20). The browser's date only decides whether to say so.
  */
+/** Today in Bogotá, "YYYY-MM-DD": the first day the validator may set as the start (API #213). */
+export function bogotaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+}
+
 export function activationPassed(activation: string | null | undefined): boolean {
   return Boolean(activation && activation < toIso(new Date()));
 }
