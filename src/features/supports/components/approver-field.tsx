@@ -10,11 +10,12 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { useRequestApprovers } from "../hooks/use-internal-requests";
 import type { RequestApprover } from "../types/internal-request.types";
 
-/** «NAME (Coordinador)», as the tables and the detail show who decides. */
+/** «NAME (Director)», as the tables and the detail show who decides. */
 export const approverText = (approver: RequestApprover) => `${approver.name} (${approver.role})`;
 
 /**
- * Who a new request goes to: picked by hand, else the customer's suggested coordinator. Required
+ * Who a new request goes to: picked by hand, else the customer's suggested director (only
+ * directors decide since API #210). Required
  * in both forms; `problem` says what is missing while there is none.
  */
 export function useApproverChoice(customerNit: string | null) {
@@ -42,7 +43,7 @@ export function ApproverField({ id, choice, disabled }: { id: string; choice: Ap
       <label htmlFor={id} className="block text-[13px] font-medium">Quién aprueba</label>
       {query.isError ? (
         <Alert severity="danger">
-          No se pudo leer la lista de coordinadores y directores: {errorMessage(query.error)}{" "}
+          No se pudo leer la lista de directores: {errorMessage(query.error)}{" "}
           <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>Reintentar</Button>
         </Alert>
       ) : (
@@ -51,7 +52,7 @@ export function ApproverField({ id, choice, disabled }: { id: string; choice: Ap
           value={code}
           onValueChange={setCode}
           disabled={disabled || query.isPending}
-          placeholder={query.isPending ? "Cargando…" : "Elige un coordinador o director"}
+          placeholder={query.isPending ? "Cargando…" : "Elige un director"}
           searchable
           searchPlaceholder="Buscar por nombre o equipo"
           options={(query.data?.items ?? []).map((item) => ({
@@ -65,7 +66,7 @@ export function ApproverField({ id, choice, disabled }: { id: string; choice: Ap
         {selected?.admins_decide
           ? "La deciden los administradores, no la persona elegida."
           : selected && selected.code === suggested
-            ? "Sugerido: el coordinador del vendedor del cliente. Le llega a la campana; BI también puede decidirla."
+            ? "Sugerido: el director a cargo del vendedor del cliente. Le llega a la campana; BI también puede decidirla."
             : "Le llega a la campana. BI también puede decidirla."}
       </p>
     </div>

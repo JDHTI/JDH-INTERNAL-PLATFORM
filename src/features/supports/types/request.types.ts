@@ -8,8 +8,8 @@ export interface SupportPermissions {
   /** Asked internal supports from the quoter: sees their own. */
   can_request_internal?: boolean;
   /**
-   * A coordinator or director of the commercial master who decides the requests assigned to
-   * them (`?assigned=true`). False for one whose requests the admins decide.
+   * A director of the commercial master who decides the requests assigned to them
+   * (`?assigned=true`). False for a coordinator (API #210) and for one whose requests the admins decide.
    */
   can_review_assigned?: boolean;
   /**
