@@ -12,6 +12,7 @@ import { Button } from "@/shared/components/ui/button";
 import { DateRangePicker, type IsoDateRange } from "@/shared/components/ui/date-range-picker";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
+import { MultiSelect } from "@/shared/components/ui/multi-select";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useStoredPreference } from "@/shared/hooks/use-stored-preference";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
@@ -27,7 +28,7 @@ import {
   useValidatorCatalogs,
 } from "../hooks/use-order-validator";
 import { formatDateTime, parseThresholdPoints } from "../lib/format";
-import type { OrderSort, ThresholdScope, ValidationBatch, ValidationStatus } from "../types/order-validator.types";
+import type { OrderSort, TeamCount, ThresholdScope, ValidationBatch, ValidationStatus } from "../types/order-validator.types";
 import ApprovalDialog, { type ApprovalAction } from "./approval-dialog";
 import DeleteBatchDialog from "./delete-batch-dialog";
 import { OrdersList, OrdersTable } from "./orders-table";
@@ -72,6 +73,7 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   const [text, setText] = useState("");
   const [operationCenter, setOperationCenter] = useState(ALL);
   const [salesperson, setSalesperson] = useState(ALL);
+  const [teams, setTeams] = useState<string[]>([]);
   // Order dates, inclusive (API #147); bounded by the file's first and last order.
   const [dates, setDates] = useState<IsoDateRange>({});
   const [thresholdText, setThresholdText] = useState("");
@@ -101,6 +103,11 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   const scopePreview = canManage && scopeChoice !== null ? scopeChoice : "";
   const thresholdPreview = typedPreview || (scopePreview && savedThreshold !== null ? String(savedThreshold) : "");
 
+  // The file's teams come with every page, whatever the filters (API #213), so they are read back
+  // from the last answer. None ticked, or all of them, sends no team: it is the whole file.
+  const [fileTeams, setFileTeams] = useState<TeamCount[]>([]);
+  const sentTeams = teams.length === 0 || (fileTeams.length > 0 && teams.length >= fileTeams.length) ? [] : teams;
+
   // The rows come in the server's order (the pages are the server's too) and are never re-sorted here.
   const orders = useBatchOrders({
     batchId,
@@ -111,6 +118,7 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
     q,
     operationCenter,
     salesperson,
+    teams: sentTeams,
     dateFrom: dates.from ?? "",
     dateTo: dates.to ?? "",
     page,
@@ -127,6 +135,11 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
       label: `C.O. ${center.code} · ${numberFormat.format(center.order_count)} ${center.order_count === 1 ? "pedido" : "pedidos"}`,
     })),
   ];
+  // Kept for the next request, which needs to know whether every team is ticked.
+  const latestTeams = result?.teams;
+  if (latestTeams && latestTeams !== fileTeams) setFileTeams(latestTeams);
+  const teamNames = fileTeams.map((team) => team.name);
+  const teamCounts = new Map(fileTeams.map((team) => [team.name, team.order_count]));
   // Likewise every salesperson of the file; a file can bring dozens, so the list takes a search box.
   const salespeople = result?.salespeople ?? [];
   const salespersonOptions = [
@@ -147,7 +160,13 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   const statusLabel = (value: ValidationStatus) =>
     catalogs?.statuses.find((entry) => entry.value === value)?.label ?? value;
 
-  const filtered = status !== ALL || q !== "" || operationCenter !== ALL || salesperson !== ALL || Boolean(dates.from || dates.to);
+  const filtered =
+    status !== ALL ||
+    q !== "" ||
+    operationCenter !== ALL ||
+    salesperson !== ALL ||
+    teams.length > 0 ||
+    Boolean(dates.from || dates.to);
   // The file's first and last order dates, whatever the filters; older API builds send none.
   const firstDate = result?.first_date ?? undefined;
   const lastDate = result?.last_date ?? undefined;
@@ -188,6 +207,7 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
     setText("");
     setOperationCenter(ALL);
     setSalesperson(ALL);
+    setTeams([]);
     setDates({});
     setPage(1);
     setSelected(new Set());
@@ -301,6 +321,20 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
             searchable
             searchPlaceholder="Buscar vendedor"
             emptyMessage="Ningún vendedor coincide."
+          />
+        )}
+        {/* Only when the DWH named the teams; the API answers 503 to a team filter without it. */}
+        {(teamNames.length > 0 || teams.length > 0) && (
+          <MultiSelect
+            label="Equipos"
+            allLabel="Todos los equipos"
+            allWord="todos"
+            options={teamNames}
+            counts={teamCounts}
+            value={teams}
+            onValueChange={(next) => reset(() => setTeams(next))}
+            selectAll
+            className="w-full lg:w-60"
           />
         )}
         {(firstDate || dates.from || dates.to) && (

@@ -997,12 +997,14 @@ export interface ConfirmOptions {
   activation_date?: string;
 }
 
-/** Only on a creation: the validator gives the new list its code and description. */
+/** `POST /quotations/{id}/validate`. Code and description only on a creation. */
 export interface ValidateOptions {
   /** 1 to 3 letters or digits, not taken in SIESA. */
   price_list_id?: string;
   /** Up to 40 characters; the API defaults to "COTIZADOR <cliente>". */
   new_list_name?: string;
+  /** "YYYY-MM-DD", today or later; the validator's start of validity (API #213). Without it, the advisor's. */
+  activation_date?: string;
 }
 
 /** `POST /quotations` for a customer SIESA does not have: empty, priced from the chosen CO. */

@@ -216,6 +216,8 @@ export interface ValidationOrder {
   customer_nit: string | null;
   customer_name: string | null;
   salesperson: string | null;
+  /** The salesperson's team, from the DWH (API #213); null when it is not known. */
+  team?: string | null;
   channel: string | null;
   line_count: number;
   ready_line_count: number;
@@ -265,6 +267,8 @@ export interface OrderPage {
   operation_centers?: OperationCenterCount[];
   /** Every salesperson of the file («Nombre vendedor cliente»), by name, whatever the filters. Older API builds send none. */
   salespeople?: SalespersonCount[];
+  /** Every team of the file's salespeople, whatever the filters (API #213). Empty when the DWH did not answer. */
+  teams?: TeamCount[];
   /** The first and last order dates of the whole file, whatever the filters (API #147). */
   first_date?: string | null;
   last_date?: string | null;
@@ -276,6 +280,11 @@ export interface OperationCenterCount {
 }
 
 export interface SalespersonCount {
+  name: string;
+  order_count: number;
+}
+
+export interface TeamCount {
   name: string;
   order_count: number;
 }
@@ -304,6 +313,8 @@ export interface OrderParams {
   operationCenter: string;
   /** One salesperson's orders, by name (the API ignores case and repeated spaces); empty for all. */
   salesperson: string;
+  /** The orders of these teams' salespeople; empty for all. 503 when the DWH does not answer. */
+  teams: string[];
   /** Order dates, "YYYY-MM-DD", inclusive; an order without a date is left out. Empty for none. */
   dateFrom: string;
   dateTo: string;

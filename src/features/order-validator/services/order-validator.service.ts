@@ -58,6 +58,7 @@ export async function listOrders({
   q,
   operationCenter,
   salesperson,
+  teams,
   dateFrom,
   dateTo,
   page,
@@ -72,6 +73,8 @@ export async function listOrders({
       q,
       operation_center: operationCenter,
       salesperson,
+      // Repeated: ?team=A&team=B.
+      team: teams,
       // 422 when the first is after the last; the picker never sends that.
       date_from: dateFrom,
       date_to: dateTo,
