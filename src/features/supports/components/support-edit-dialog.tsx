@@ -27,7 +27,7 @@ import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-marg
 import { overlapsOf } from "../lib/overlaps";
 import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use-commercial-masters";
 
-import { CATEGORY_METHOD, type SupplierSupport, type SupportOverlap, type SupportPatch, type SupportTier, type ValueUnit } from "../types/support.types";
+import { CATEGORY_METHOD, MIN_PRICE_METHOD, type SupplierSupport, type SupportOverlap, type SupportPatch, type SupportTier, type ValueUnit } from "../types/support.types";
 import OverlapDialog from "./overlap-dialog";
 import PromoCheck from "./promo-check";
 
@@ -197,6 +197,7 @@ function EditForm({
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
   // «% Margen Garantizado»: the value is the guaranteed optimal margin (API #187 keeps target_margin_pct equal to it).
   const guaranteed = support.calc_method === "precio_neto";
+  const minPrice = support.calc_method === MIN_PRICE_METHOD;
   const byCategory = isByCategory(support);
   const categories = useProductFilterOptions(byCategory);
   const generalMinimum = useSupportCatalogs().data?.supplier_minimum;
@@ -393,20 +394,38 @@ function EditForm({
             </Field>
           </>
         ) : (
-          !isException(support) && (
+          !isException(support) &&
+          (minPrice ? (
+            <Field
+              label="Precio mínimo autorizado ($)"
+              htmlFor={`${id}-value`}
+              hint="Sin IVA, por la unidad del apoyo. Es el precio más bajo al que se puede vender; el óptimo sigue siendo el de lista."
+            >
+              <Input
+                id={`${id}-value`}
+                inputMode="decimal"
+                value={draft.supplier_value}
+                onChange={(e) => set("supplier_value", e.target.value)}
+                aria-describedby={`${id}-value-hint`}
+              />
+            </Field>
+          ) : (
             <Field label={valuePercent ? "Valor del proveedor (%)" : "Valor del proveedor ($)"} htmlFor={`${id}-value`}>
               <Input id={`${id}-value`} inputMode="decimal" value={draft.supplier_value} onChange={(e) => set("supplier_value", e.target.value)} />
             </Field>
-          )
+          ))
         )}
-        <Field label={`${SUPPORTED_MARGIN_LABEL} (%)`} htmlFor={`${id}-supported`} hint={guaranteed ? GUARANTEED_EXCEPTION_HELP : SUPPORTED_MARGIN_HELP} optional>
-          <Input
-            id={`${id}-supported`}
-            inputMode="decimal"
-            value={draft.supported_margin_pct}
-            onChange={(e) => set("supported_margin_pct", e.target.value)}
-          />
-        </Field>
+        {/* The minimum price is the exception itself: it takes no JDH margin (API #214). */}
+        {!minPrice && (
+          <Field label={`${SUPPORTED_MARGIN_LABEL} (%)`} htmlFor={`${id}-supported`} hint={guaranteed ? GUARANTEED_EXCEPTION_HELP : SUPPORTED_MARGIN_HELP} optional>
+            <Input
+              id={`${id}-supported`}
+              inputMode="decimal"
+              value={draft.supported_margin_pct}
+              onChange={(e) => set("supported_margin_pct", e.target.value)}
+            />
+          </Field>
+        )}
         <Field label="Vigente desde" htmlFor={`${id}-from`}>
           <DatePicker id={`${id}-from`} value={draft.valid_from} onChange={(v) => set("valid_from", v)} max={draft.valid_to || undefined} />
         </Field>
@@ -435,7 +454,8 @@ function EditForm({
         <Field label="Precio de lista de referencia ($)" htmlFor={`${id}-list`} optional>
           <Input id={`${id}-list`} inputMode="decimal" value={draft.reference_list_price} onChange={(e) => set("reference_list_price", e.target.value)} />
         </Field>
-        {!guaranteed && (
+        {/* With a minimum price the optimal one is the list's: no target margin of its own. */}
+        {!guaranteed && !minPrice && (
           <Field label="Margen objetivo (%)" htmlFor={`${id}-target`} optional>
             <Input id={`${id}-target`} inputMode="decimal" value={draft.target_margin_pct} onChange={(e) => set("target_margin_pct", e.target.value)} />
           </Field>
