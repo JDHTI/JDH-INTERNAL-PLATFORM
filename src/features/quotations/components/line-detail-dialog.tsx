@@ -12,6 +12,7 @@ import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { calcMethodLabel, choiceLabel } from "@/features/supports/lib/format";
 import { internalStatusLabel } from "@/features/supports/lib/internal-requests";
+import { MIN_PRICE_METHOD } from "@/features/supports/types/support.types";
 
 import { useLineInsight } from "../hooks/use-list-review";
 import { MARGIN_BASIS_LABELS, categoryExceptionText, formatCount, formatDateTime, formatDay, formatMargin, formatMoney } from "../lib/format";
@@ -408,7 +409,13 @@ function Detail({
         </Row>
         {line.cost_transition === true && <CostTransitionRow line={line} showCost={showCost} />}
         <Row label="Precio mínimo">
-          {formatMoney(line.min_price)} <span className="text-text-secondary">· por debajo no se puede confirmar</span>
+          {formatMoney(line.min_price)}{" "}
+          <span className="text-text-secondary">
+            {/* API #214: the price JDH authorized is the floor; the optimal stays the list's. */}
+            {support?.calc_method === MIN_PRICE_METHOD
+              ? "· precio mínimo autorizado; el óptimo es el de lista"
+              : "· por debajo no se puede confirmar"}
+          </span>
         </Row>
         {!added && <Row label="Actual sin apoyo">{formatMargin(line.current_margin_pct)}</Row>}
         {line.new_price !== null && <Row label="Nuevo sin apoyo">{formatMargin(line.new_margin_pct)}</Row>}

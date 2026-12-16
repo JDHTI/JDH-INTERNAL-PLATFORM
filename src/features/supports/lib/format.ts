@@ -105,6 +105,7 @@ export const CALC_METHOD_LABELS: Record<string, string> = {
   precio_neto: "% Margen Garantizado",
   margen_minimo: "Margen mínimo autorizado",
   margen_minimo_categoria: "Margen mínimo por categoría",
+  precio_minimo: "Precio mínimo autorizado",
   puntos_margen: "Puntos de margen",
   pct_ventas: "% sobre ventas",
 };
@@ -185,9 +186,11 @@ export function authorizedMargin(support: {
   calc_method: string | null;
   supported_margin_pct?: Decimal | null;
   min_margin_pct: Decimal | null;
-  derived: { supported_margin_pct?: Decimal | null } | null;
+  derived: { supported_margin_pct?: Decimal | null; min_margin_pct?: Decimal | null } | null;
 }): Decimal | null {
   if (MIN_MARGIN_METHODS.includes(support.calc_method ?? "")) return support.min_margin_pct ?? support.supported_margin_pct ?? null;
+  // «Precio mínimo autorizado»: the margin its price leaves, which the API derives (API #214).
+  if (support.calc_method === "precio_minimo") return support.derived?.min_margin_pct ?? null;
   return support.derived?.supported_margin_pct ?? support.supported_margin_pct ?? null;
 }
 
@@ -267,6 +270,7 @@ export function formatSupplierValue(
     case "valor_unidad":
     case "valor_precio_lista":
     case "costo_neto":
+    case "precio_minimo":
       return formatCop(value);
     default:
       return formatNumber(value);
@@ -285,6 +289,10 @@ export function supportValueText(support: {
   if (support.calc_method === "precio_neto") {
     const margin = toNumber(support.supplier_value) !== null ? support.supplier_value : support.target_margin_pct;
     return toNumber(margin) === null ? "—" : `${formatPct(margin)} garantizado óptimo`;
+  }
+  if (support.calc_method === "precio_minimo") {
+    const price = formatSupplierValue(support.calc_method, support.supplier_value);
+    return price === "—" ? price : `${price} mínimo`;
   }
   return formatSupplierValue(support.calc_method, support.supplier_value);
 }

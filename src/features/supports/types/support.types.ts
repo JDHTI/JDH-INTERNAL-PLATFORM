@@ -25,7 +25,15 @@ export type CalcMethod =
   | "puntos_margen"
   | "pct_ventas"
   | "margen_minimo"
-  | "margen_minimo_categoria";
+  | "margen_minimo_categoria"
+  | "precio_minimo";
+
+/**
+ * «Precio mínimo autorizado» (API #214): a JDH exception in price, no supplier money. Its value is
+ * the lowest price without VAT, per unit or box; the quoter's minimum price is it and the optimal
+ * stays the list's. `derived.min_margin_pct` is the margin it leaves (1 − cost / price).
+ */
+export const MIN_PRICE_METHOD = "precio_minimo";
 
 /**
  * «Margen mínimo por categoría» (API #211): a JDH margin exception for one customer (NIT) on every

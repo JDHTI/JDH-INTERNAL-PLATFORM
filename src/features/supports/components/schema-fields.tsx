@@ -99,6 +99,9 @@ function hintFor(spec: FormFieldSpec, rule: CalcMethodRule | undefined): string 
   // The API's help for this field speaks about the bulk file, not about typing it here.
   if (spec.name === "supplier_value") {
     // «% Margen Garantizado»: the value is the margin the supplier guarantees (API #187).
+    // «Precio mínimo autorizado» (API #214): a price, not the supplier's money.
+    if (rule?.value_label && rule.value_kind === "money")
+      return "En pesos, sin IVA ni separador de miles, por la unidad que elijas. Es el precio más bajo al que se puede vender.";
     if (rule?.value_label) return "En porcentaje: 18 es 18 %. El margen con el apoyo que el proveedor garantiza.";
     return rule?.value_kind === "percent" ? "En porcentaje: 4,8 es 4,8 %." : "En pesos, sin separador de miles: 12500 o 12500,50.";
   }

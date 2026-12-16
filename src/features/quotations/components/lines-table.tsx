@@ -32,6 +32,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Menu, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@/shared/components/ui/menu";
 import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
+import { MIN_PRICE_METHOD } from "@/features/supports/types/support.types";
 
 import { type ColumnKey, useColumnWidths } from "../hooks/use-column-widths";
 import type { LineEditor } from "../hooks/use-line-editor";
@@ -680,6 +681,17 @@ export function MinimumNote({ line, standing }: { line: QuotationLine; standing:
     );
   }
   if (standing !== "minimo" || toNumber(line.min_margin_pct) === null) return null;
+  // «Precio mínimo autorizado» (API #214): JDH authorized a price, so the floor reads as that price.
+  if (line.support?.calc_method === MIN_PRICE_METHOD && toNumber(line.min_price) !== null) {
+    return (
+      <span
+        className="block whitespace-nowrap text-xs text-text-secondary"
+        title={`Precio mínimo autorizado ${formatMoney(line.min_price)} (margen ${formatMargin(line.min_margin_pct)}). Precio óptimo: el de lista.`}
+      >
+        mín. {formatMoney(line.min_price)}
+      </span>
+    );
+  }
   return (
     <span
       className="block whitespace-nowrap text-xs text-text-secondary"
