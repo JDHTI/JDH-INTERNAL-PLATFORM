@@ -60,7 +60,18 @@ export const PRIORITY_LABELS: Record<string, string> = {
  * Methods whose supplier value is a fraction, entered and shown as a percentage. «% Margen
  * Garantizado» joined them with API #187: its value is the guaranteed optimal margin.
  */
-export const PERCENT_METHODS = ["pct_costo", "pct_precio_lista", "pct_ventas", "puntos_margen", "margen_minimo", "precio_neto"];
+export const PERCENT_METHODS = [
+  "pct_costo",
+  "pct_precio_lista",
+  "pct_ventas",
+  "puntos_margen",
+  "margen_minimo",
+  "margen_minimo_categoria",
+  "precio_neto",
+];
+
+/** The JDH margin exceptions: their margin is `min_margin_pct`, kept equal to `supported_margin_pct` (API #211). */
+export const MIN_MARGIN_METHODS = ["margen_minimo", "margen_minimo_categoria"];
 
 /** What a «% Margen Garantizado»'s value is called everywhere (API #187's `value_label`). */
 export const GUARANTEED_VALUE_LABEL = "Margen garantizado óptimo";
@@ -93,6 +104,7 @@ export const CALC_METHOD_LABELS: Record<string, string> = {
   costo_neto: "$ Costo Apoyado",
   precio_neto: "% Margen Garantizado",
   margen_minimo: "Margen mínimo autorizado",
+  margen_minimo_categoria: "Margen mínimo por categoría",
   puntos_margen: "Puntos de margen",
   pct_ventas: "% sobre ventas",
 };
@@ -166,7 +178,8 @@ export const RECOMPOSED_HELP =
 
 /**
  * JDH's authorized minimum margin of a support: `supported_margin_pct`, or for a margin
- * exception (`margen_minimo`) its `min_margin_pct`, where the quoter and the validator read it.
+ * exception (`margen_minimo`, `margen_minimo_categoria`) its `min_margin_pct`, where the quoter
+ * and the validator read it.
  */
 export function authorizedMargin(support: {
   calc_method: string | null;
@@ -174,7 +187,7 @@ export function authorizedMargin(support: {
   min_margin_pct: Decimal | null;
   derived: { supported_margin_pct?: Decimal | null } | null;
 }): Decimal | null {
-  if (support.calc_method === "margen_minimo") return support.min_margin_pct;
+  if (MIN_MARGIN_METHODS.includes(support.calc_method ?? "")) return support.min_margin_pct ?? support.supported_margin_pct ?? null;
   return support.derived?.supported_margin_pct ?? support.supported_margin_pct ?? null;
 }
 
@@ -246,6 +259,7 @@ export function formatSupplierValue(
     case "pct_precio_lista":
     case "pct_ventas":
     case "margen_minimo":
+    case "margen_minimo_categoria":
     case "precio_neto":
       return formatPct(value);
     case "puntos_margen":

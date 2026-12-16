@@ -24,7 +24,15 @@ export type CalcMethod =
   | "precio_neto"
   | "puntos_margen"
   | "pct_ventas"
-  | "margen_minimo";
+  | "margen_minimo"
+  | "margen_minimo_categoria";
+
+/**
+ * «Margen mínimo por categoría» (API #211): a JDH margin exception for one customer (NIT) on every
+ * product of a category of the products master. No supplier and no reference; it is the line's
+ * minimum margin, the optimal one stays the support's or the list's.
+ */
+export const CATEGORY_METHOD = "margen_minimo_categoria";
 
 export interface SupportIssue {
   code: string;
@@ -128,6 +136,8 @@ export interface SupplierSupport {
   product_brand: string | null;
   supplier_sku: string | null;
   brand: string | null;
+  /** Only a margin exception by category (`margen_minimo_categoria`, API #211): the products master's category. */
+  product_category?: string | null;
   regionals: string[];
   business_units: string[];
   channels: string[];
@@ -426,6 +436,8 @@ export interface SupportPatch {
   supplier_min_margin_pct?: Decimal | null;
   /** A margin exception's authorized minimum (margen_minimo keeps it here). */
   min_margin_pct?: Decimal | null;
+  /** Only a margin exception by category: another category of the products master. */
+  product_category?: string;
   program?: string | null;
   notes?: string | null;
   authorized_by?: string | null;
@@ -474,10 +486,11 @@ export interface SupportFormSchema {
 }
 
 /** A new support. Percentages are fractions (0.05 = 5%); a missing key is left to the API. */
+/** A margin exception by category goes without `supplier_code`. */
 export type SupportCreateBody = {
   kind: string;
   calc_method: string;
-  supplier_code: string;
+  supplier_code?: string;
 } & Record<string, string | number | boolean | string[]>;
 
 /**

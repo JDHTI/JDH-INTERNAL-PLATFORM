@@ -14,7 +14,7 @@ import { calcMethodLabel, choiceLabel } from "@/features/supports/lib/format";
 import { internalStatusLabel } from "@/features/supports/lib/internal-requests";
 
 import { useLineInsight } from "../hooks/use-list-review";
-import { MARGIN_BASIS_LABELS, formatCount, formatDateTime, formatDay, formatMargin, formatMoney } from "../lib/format";
+import { MARGIN_BASIS_LABELS, categoryExceptionText, formatCount, formatDateTime, formatDay, formatMargin, formatMoney } from "../lib/format";
 import { APPLIED_LOOK, type AppliedKind, appliedKinds } from "../lib/support-kinds";
 import type { LineInsight, QuotationLine, SupportOption } from "../types/quotations.types";
 import {
@@ -391,7 +391,13 @@ function Detail({
 
       <Section title="Margen">
         <Row label="Objetivo">{formatMargin(line.target_margin_pct)}{basis ? ` · ${basis}` : ""}</Row>
-        <Row label="Mínimo permitido">{formatMargin(line.min_margin_pct)}</Row>
+        <Row label="Mínimo permitido">
+          {formatMargin(line.min_margin_pct)}
+          {line.category_exception && (
+            // The customer's exception by category sets it (API #211); the optimal margin stays above.
+            <span className="text-text-secondary"> · {categoryExceptionText(line.category_exception)}</span>
+          )}
+        </Row>
         <Row label="Precio óptimo">
           {formatMoney(line.optimal_price)}{" "}
           {line.cost_transition === true ? (

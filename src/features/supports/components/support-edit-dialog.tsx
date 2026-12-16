@@ -16,6 +16,7 @@ import { useCalcMethodLabel, useSupportCatalogs, useUpdateSupport } from "../hoo
 import {
   GUARANTEED_EXCEPTION_HELP,
   GUARANTEED_VALUE_LABEL,
+  MIN_MARGIN_METHODS,
   PERCENT_METHODS,
   SUPPORTED_MARGIN_HELP,
   SUPPORTED_MARGIN_LABEL,
@@ -24,7 +25,9 @@ import {
 import { NUMBER_ERROR, toDecimal, toInput } from "../lib/form-values";
 import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
 import { overlapsOf } from "../lib/overlaps";
-import type { SupplierSupport, SupportOverlap, SupportPatch, SupportTier, ValueUnit } from "../types/support.types";
+import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use-commercial-masters";
+
+import { CATEGORY_METHOD, type SupplierSupport, type SupportOverlap, type SupportPatch, type SupportTier, type ValueUnit } from "../types/support.types";
 import OverlapDialog from "./overlap-dialog";
 import PromoCheck from "./promo-check";
 
@@ -44,6 +47,7 @@ interface TierDraft {
 }
 
 interface Draft {
+  product_category: string;
   supplier_value: string;
   supported_margin_pct: string;
   valid_from: string;
@@ -61,8 +65,11 @@ interface Draft {
   tiers: TierDraft[];
 }
 
-/** «Excepción margen JDH»: no supplier money, only the authorized minimum margin. */
-const isException = (support: SupplierSupport) => support.calc_method === "margen_minimo";
+/** «Excepción margen JDH», by reference or by category: no supplier money, only the authorized minimum margin. */
+const isException = (support: SupplierSupport) => MIN_MARGIN_METHODS.includes(support.calc_method ?? "");
+
+/** The exception by category (API #211): one NIT and a category, no supplier, unit, prices or tiers. */
+const isByCategory = (support: SupplierSupport) => support.calc_method === CATEGORY_METHOD;
 
 function draftOf(support: SupplierSupport): Draft {
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
@@ -70,9 +77,10 @@ function draftOf(support: SupplierSupport): Draft {
   // may only have it in target_margin_pct.
   const value = support.calc_method === "precio_neto" ? (support.supplier_value ?? support.target_margin_pct) : support.supplier_value;
   return {
+    product_category: support.product_category ?? "",
     supplier_value: toInput(value, valuePercent),
     // A margin exception keeps its margin in min_margin_pct (what the quoter and the validator read).
-    supported_margin_pct: toInput(isException(support) ? support.min_margin_pct : support.supported_margin_pct, true),
+    supported_margin_pct: toInput(isException(support) ? (support.min_margin_pct ?? support.supported_margin_pct) : support.supported_margin_pct, true),
     valid_from: support.valid_from ?? "",
     valid_to: support.valid_to ?? "",
     value_unit: support.value_unit ?? NO_UNIT,
@@ -100,6 +108,7 @@ function buildPatch(support: SupplierSupport, initial: Draft, draft: Draft): Sup
   const patch: SupportPatch = { version: support.version };
   const changed = <K extends keyof Draft>(key: K) => JSON.stringify(initial[key]) !== JSON.stringify(draft[key]);
 
+  if (changed("product_category") && draft.product_category) patch.product_category = draft.product_category;
   if (changed("supplier_value")) patch.supplier_value = toDecimal(draft.supplier_value, valuePercent);
   // The JDH percentage is not edited here: it changes through the JDH requests panel.
   if (changed("supported_margin_pct")) {
@@ -152,7 +161,13 @@ export default function SupportEditDialog({
         if (!open) onClose();
       }}
       title="Editar apoyo"
-      description={support ? `${support.supplier_name ?? "Proveedor"} · ${calcMethodLabel(support.calc_method)}` : undefined}
+      description={
+        support
+          ? isByCategory(support)
+            ? `${support.customer_name ?? `NIT ${support.customer_nit ?? ""}`} · ${calcMethodLabel(support.calc_method)}`
+            : `${support.supplier_name ?? "Proveedor"} · ${calcMethodLabel(support.calc_method)}`
+          : undefined
+      }
       isForm
       wide
     >
@@ -182,6 +197,8 @@ function EditForm({
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
   // «% Margen Garantizado»: the value is the guaranteed optimal margin (API #187 keeps target_margin_pct equal to it).
   const guaranteed = support.calc_method === "precio_neto";
+  const byCategory = isByCategory(support);
+  const categories = useProductFilterOptions(byCategory);
   const generalMinimum = useSupportCatalogs().data?.supplier_minimum;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const setTier = (index: number, patch: Partial<TierDraft>) =>
@@ -233,11 +250,100 @@ function EditForm({
     }
   };
 
+  // The exception by category cannot lose its margin: it is the line's minimum.
+  const categoryMarginError =
+    byCategory && draft.supported_margin_pct.trim() === ""
+      ? "Escribe el margen mínimo de la categoría."
+      : byCategory && toDecimal(draft.supported_margin_pct, true) === null
+        ? NUMBER_ERROR
+        : null;
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (supplierMinError || valueError) return;
+    if (supplierMinError || valueError || categoryMarginError) return;
     void save(patch);
   };
+
+  if (byCategory) {
+    const options = categories.data?.categories ?? [];
+    return (
+      <form onSubmit={submit} className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Categoría" htmlFor={`${id}-category`} hint="Aplica a todos los productos de esta categoría del maestro de productos.">
+            {categories.isError ? (
+              <Input id={`${id}-category`} maxLength={200} value={draft.product_category} onChange={(e) => set("product_category", e.target.value)} />
+            ) : (
+              <Dropdown
+                id={`${id}-category`}
+                value={draft.product_category}
+                onValueChange={(v) => set("product_category", v)}
+                disabled={categories.isPending}
+                placeholder={categories.isPending ? "Cargando categorías…" : "Elige una categoría"}
+                searchable
+                searchPlaceholder="Buscar categoría"
+                emptyMessage="Ninguna categoría coincide."
+                options={[
+                  ...options.map((category) => ({ value: category, label: category })),
+                  ...(draft.product_category && !options.includes(draft.product_category)
+                    ? [{ value: draft.product_category, label: draft.product_category }]
+                    : []),
+                ]}
+              />
+            )}
+          </Field>
+          <Field
+            label={`${SUPPORTED_MARGIN_LABEL} (%)`}
+            htmlFor={`${id}-supported`}
+            hint="El margen mínimo de los productos de la categoría para este cliente. El óptimo sigue siendo el del apoyo o el de la lista."
+            error={categoryMarginError}
+          >
+            <Input
+              id={`${id}-supported`}
+              inputMode="decimal"
+              value={draft.supported_margin_pct}
+              onChange={(e) => set("supported_margin_pct", e.target.value)}
+              aria-invalid={categoryMarginError ? true : undefined}
+            />
+          </Field>
+          <Field label="Vigente desde" htmlFor={`${id}-from`}>
+            <DatePicker id={`${id}-from`} value={draft.valid_from} onChange={(v) => set("valid_from", v)} max={draft.valid_to || undefined} />
+          </Field>
+          <Field label="Vigente hasta" htmlFor={`${id}-to`} hint="Vacío significa indefinido." optional>
+            <DatePicker id={`${id}-to`} value={draft.valid_to} onChange={(v) => set("valid_to", v)} min={draft.valid_from || undefined} clearable placeholder="Indefinido" />
+          </Field>
+          <Field label="Programa" htmlFor={`${id}-program`} optional>
+            <Input id={`${id}-program`} value={draft.program} onChange={(e) => set("program", e.target.value)} />
+          </Field>
+          <Field label="Autorizado por" htmlFor={`${id}-auth`} optional>
+            <Input id={`${id}-auth`} value={draft.authorized_by} onChange={(e) => set("authorized_by", e.target.value)} />
+          </Field>
+        </div>
+        <Field label="Notas" htmlFor={`${id}-notes`} optional>
+          <Textarea id={`${id}-notes`} rows={3} value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
+        </Field>
+        <OverlapDialog
+          overlaps={crossing?.overlaps ?? null}
+          pending={update.isPending}
+          error={crossing?.error ?? null}
+          onCancel={() => setCrossing(null)}
+          onResolve={(choice) => void save({ ...patch, ...choice })}
+        />
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={update.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!dirty || update.isPending || categoryMarginError !== null}>
+            {update.isPending ? "Guardando" : "Guardar cambios"}
+          </Button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <>

@@ -197,8 +197,15 @@ function Body({
         </Row>
         <Row label="Grupo empresarial">{support.customer_group ?? support.business_group ?? "—"}</Row>
         {support.margin_list !== undefined && <Row label="Lista de márgenes">{marginListLabel(support.margin_list) ?? "—"}</Row>}
-        <Row label="Referencia (SKU)" mono>{support.product_sku ?? "Todas"}</Row>
-        <Row label="Marca">{support.product_brand ?? support.brand ?? "—"}</Row>
+        {support.product_category ? (
+          // The exception by category (API #211) covers every product of the category: no reference or brand.
+          <Row label="Categoría">{support.product_category}</Row>
+        ) : (
+          <>
+            <Row label="Referencia (SKU)" mono>{support.product_sku ?? "Todas"}</Row>
+            <Row label="Marca">{support.product_brand ?? support.brand ?? "—"}</Row>
+          </>
+        )}
         <Row label="Regional">{list(support.regionals)}</Row>
         <Row label="SKU del proveedor" mono>{support.supplier_sku ?? "—"}</Row>
         <Row label="Unidades de negocio">{list(support.business_units)}</Row>
