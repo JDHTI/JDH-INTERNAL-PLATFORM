@@ -597,7 +597,15 @@ function Product({ line, onOpenDetail, onRemove, removing, canRemove, editable, 
           {meta}
         </p>
         <Stock line={line} stockOf={stockOf} />
-        {listMeta && <ListItemMeta line={line} meta={listMeta} onOpenDetail={onOpenDetail} />}
+        {listMeta ? (
+          <ListItemMeta line={line} meta={listMeta} onOpenDetail={onOpenDetail} />
+        ) : (
+          upcomingIncrease(line) && (
+            <p className="text-xs text-text-secondary">
+              <IncreaseMark line={line} />
+            </p>
+          )
+        )}
       </div>
       {editable && removable(line) && (
         <button
@@ -616,6 +624,42 @@ function Product({ line, onOpenDetail, onRemove, removing, canRemove, editable, 
 }
 
 const units = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+const bogotaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" });
+
+/**
+ * A supplier increase still ahead for the SKU: it takes effect today or later, or SIESA does not
+ * have its new cost yet (`increase_cost`). One that already took effect and is loaded is the cost in force.
+ */
+function upcomingIncrease(line: QuotationLine): boolean {
+  if (toNumber(line.increase_cost) !== null) return true;
+  return Boolean(line.increase_on && line.increase_on >= bogotaDay.format(new Date()));
+}
+
+/**
+ * «Alza 1 ene», as on the main lists board: the product's price is about to rise, so the quote
+ * reads with that in view. No cost here, the commercial view sees it too.
+ */
+function IncreaseMark({ line }: { line: QuotationLine }) {
+  const pending = toNumber(line.increase_cost) !== null;
+  const when = line.increase_on;
+  const title = [
+    when ? `Alza del proveedor: rige desde el ${formatDay(when)}.` : "Alza del proveedor.",
+    pending ? "SIESA aún no tiene el costo nuevo." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1 tabular-nums", pending && "text-warning")}
+      title={title}
+    >
+      <TrendingUp className="size-3.5 shrink-0" aria-hidden="true" />
+      Alza{when ? ` ${formatShortDay(when)}` : ""}
+      <span className="sr-only">. {title}</span>
+    </span>
+  );
+}
 
 /**
  * Units on hand and available, summed over the saleable warehouses of the
@@ -921,6 +965,7 @@ function ListItemMeta({ line, meta, onOpenDetail }: { line: QuotationLine; meta:
           )}
         </span>
       )}
+      {upcomingIncrease(line) && <IncreaseMark line={line} />}
       {line.note && (
         <button
           type="button"
