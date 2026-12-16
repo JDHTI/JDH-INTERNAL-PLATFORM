@@ -27,7 +27,7 @@ import {
   useValidatorCatalogs,
 } from "../hooks/use-order-validator";
 import { formatDateTime, parseThresholdPoints } from "../lib/format";
-import type { OrderSort, ValidationBatch, ValidationStatus } from "../types/order-validator.types";
+import type { OrderSort, ThresholdScope, ValidationBatch, ValidationStatus } from "../types/order-validator.types";
 import ApprovalDialog, { type ApprovalAction } from "./approval-dialog";
 import DeleteBatchDialog from "./delete-batch-dialog";
 import { OrdersList, OrdersTable } from "./orders-table";
@@ -75,6 +75,8 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   // Order dates, inclusive (API #147); bounded by the file's first and last order.
   const [dates, setDates] = useState<IsoDateRange>({});
   const [thresholdText, setThresholdText] = useState("");
+  // Where the threshold acts, picked and not saved yet; null is the file's own.
+  const [scopeChoice, setScopeChoice] = useState<ThresholdScope | null>(null);
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [supportId, setSupportId] = useState<string | null>(null);
@@ -91,10 +93,13 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   const typedThreshold = useDebouncedValue(thresholdText);
   const parsedThreshold = canManage ? parseThresholdPoints(typedThreshold) : null;
   const savedThreshold = batch.data ? Number(batch.data.margin_threshold_points) : null;
-  const thresholdPreview =
+  const typedPreview =
     parsedThreshold !== null && parsedThreshold !== "invalid" && Number(parsedThreshold) !== savedThreshold
       ? parsedThreshold
       : "";
+  // The scope is tried the same way (API #207); trying it alone sends the saved points along.
+  const scopePreview = canManage && scopeChoice !== null ? scopeChoice : "";
+  const thresholdPreview = typedPreview || (scopePreview && savedThreshold !== null ? String(savedThreshold) : "");
 
   // The rows come in the server's order (the pages are the server's too) and are never re-sorted here.
   const orders = useBatchOrders({
@@ -102,6 +107,7 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
     sort,
     status,
     thresholdPreview,
+    scopePreview,
     q,
     operationCenter,
     salesperson,
@@ -322,6 +328,8 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
           canManage={canManage}
           value={thresholdText}
           onChange={setThresholdText}
+          scope={scopeChoice}
+          onScopeChange={setScopeChoice}
           previewing={thresholdPreview !== ""}
         />
         {filtered && (

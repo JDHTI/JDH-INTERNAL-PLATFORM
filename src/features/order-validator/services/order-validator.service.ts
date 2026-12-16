@@ -5,6 +5,7 @@ import type {
   OrderPage,
   OrderParams,
   RuleSection,
+  ThresholdScope,
   ValidationBatch,
   ValidatorCatalogs,
 } from "../types/order-validator.types";
@@ -33,11 +34,12 @@ export async function getBatch(id: string): Promise<ValidationBatch> {
 }
 
 /** 422 carries a Spanish `detail` about what is wrong with the file; it is shown as is. */
-export async function uploadBatch(file: File, thresholdPoints: string | null): Promise<ValidationBatch> {
+export async function uploadBatch(file: File, thresholdPoints: string | null, scope: ThresholdScope): Promise<ValidationBatch> {
   const body = new FormData();
   body.append("file", file);
   // Left out, the API uses its default threshold.
   if (thresholdPoints) body.append("margin_threshold_points", thresholdPoints);
+  body.append("threshold_scope", scope);
   return apiFetch<ValidationBatch>(BASE, { method: "POST", body });
 }
 
@@ -52,6 +54,7 @@ export async function listOrders({
   sort,
   status,
   thresholdPreview,
+  scopePreview,
   q,
   operationCenter,
   salesperson,
@@ -65,6 +68,7 @@ export async function listOrders({
       sort,
       status,
       margin_threshold_points: thresholdPreview,
+      threshold_scope: scopePreview,
       q,
       operation_center: operationCenter,
       salesperson,
@@ -78,14 +82,14 @@ export async function listOrders({
 }
 
 /**
- * Saves the file's margin threshold and recalculates which orders it releases.
- * The lines are not validated again, and manual approvals stay. 422 when it is
+ * Saves the file's margin threshold and where it acts, and recalculates which orders it
+ * releases. The lines are not validated again, and manual approvals stay. 422 when it is
  * outside 0 to 20.
  */
-export async function setMarginThreshold(id: string, thresholdPoints: number): Promise<ValidationBatch> {
+export async function setMarginThreshold(id: string, thresholdPoints: number, scope: ThresholdScope): Promise<ValidationBatch> {
   return apiFetch<ValidationBatch>(`${BASE}/${encodeURIComponent(id)}/margin-threshold`, {
     method: "PUT",
-    body: { margin_threshold_points: thresholdPoints },
+    body: { margin_threshold_points: thresholdPoints, threshold_scope: scope },
   });
 }
 

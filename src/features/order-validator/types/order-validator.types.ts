@@ -80,12 +80,20 @@ export interface ValidationBatch {
   /** Orders a person marked as released; counted in neither ready nor pending. Older API builds send none. */
   released_order_count?: number;
   /**
-   * Points added to each order's margin before it is compared with its target:
-   * an order at 19.5% against 20% with a threshold of 0.50 is released. It acts
-   * on the order, never on a line. A decimal string such as "0.50", 0 to 20.
+   * Points of margin a file forgives, a decimal string such as "0.50", 0 to 20. Where they act
+   * is `threshold_scope`.
    */
   margin_threshold_points: Decimal;
+  /** Missing on API builds before #207: those act on the order. */
+  threshold_scope?: ThresholdScope;
 }
+
+/**
+ * Where a file's threshold acts, one or the other (API #207). `pedido`: it is added to each
+ * order's margin (19.5 % against 20 % with 0.50 is released). `item`: to the margin of each line
+ * under its target, up to 4 points short; an order whose short lines all reach it is released.
+ */
+export type ThresholdScope = "pedido" | "item";
 
 export interface BatchPage {
   items: ValidationBatch[];
@@ -110,7 +118,8 @@ export interface SupportCheck {
   no_effect?: boolean;
 }
 
-export type ReleaseBasis = "lineas" | "manual" | "margen" | "tolerancia";
+/** `umbral_item`: the threshold on each line covered every line short of its target (API #207). */
+export type ReleaseBasis = "lineas" | "manual" | "margen" | "umbral_item" | "tolerancia";
 
 /** Which of the product's margins the line was compared against. */
 export type MarginBasis = "lista" | "mayoristas" | "salsamentarias" | "masivo_food" | "market";
@@ -177,6 +186,11 @@ export interface OrderLine {
   file_cost?: Decimal | null;
   /** `file_cost` is more than 1 % away from `inventory_cost`. */
   cost_differs?: boolean;
+  /**
+   * With the threshold on each line (`item`): the line is under its target and reaches it with
+   * the threshold. Its own status does not change (API #207).
+   */
+  released_by_threshold?: boolean;
 }
 
 /**
@@ -217,7 +231,7 @@ export interface ValidationOrder {
    */
   recomposed_margin_pct?: Decimal | null;
   required_margin_pct: Decimal | null;
-  /** `margin_pct` plus the file's threshold; only present when the threshold is above zero. */
+  /** `margin_pct` plus the file's threshold; only with a threshold above zero on the order (null on `item`). */
   margin_with_threshold_pct?: Decimal | null;
   /**
    * Why the order is ready: all its lines are, a person approved it, its margin
@@ -283,6 +297,8 @@ export interface OrderParams {
   status: ValidationStatus | "";
   /** Points of a threshold to try without saving it; empty uses the saved one. */
   thresholdPreview: string;
+  /** Where to try it; empty uses the saved scope. */
+  scopePreview: ThresholdScope | "";
   q: string;
   /** One operation center's orders; empty for all. */
   operationCenter: string;

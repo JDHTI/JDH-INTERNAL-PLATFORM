@@ -10,6 +10,7 @@ import StatePanel from "@/shared/components/state-panel";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Menu, MenuItem } from "@/shared/components/ui/menu";
+import { Segmented } from "@/shared/components/ui/segmented";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -20,9 +21,11 @@ import {
   THRESHOLD_MIN,
   formatDateTime,
   hasAcceptedExtension,
+  SCOPE_EXPLANATION,
+  SCOPE_OPTIONS,
   parseThresholdPoints,
 } from "../lib/format";
-import type { ValidationBatch } from "../types/order-validator.types";
+import type { ThresholdScope, ValidationBatch } from "../types/order-validator.types";
 import DeleteBatchDialog from "./delete-batch-dialog";
 
 const PAGE_SIZE = 20;
@@ -150,6 +153,7 @@ function UploadZone({ basePath }: { basePath: string }) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [threshold, setThreshold] = useState("");
+  const [scope, setScope] = useState<ThresholdScope>("pedido");
   const thresholdId = useId();
   const upload = useUploadBatch();
 
@@ -165,7 +169,7 @@ function UploadZone({ basePath }: { basePath: string }) {
       return;
     }
     setError(null);
-    upload.mutate({ file, thresholdPoints }, {
+    upload.mutate({ file, thresholdPoints, scope }, {
       onSuccess: (batch) => router.push(`${basePath}/${batch.id}`),
       onError: (failure) => setError(errorMessage(failure)),
     });
@@ -216,6 +220,10 @@ function UploadZone({ basePath }: { basePath: string }) {
             aria-describedby={`${thresholdId}-hint`}
           />
         </div>
+        <div className="space-y-1">
+          <span aria-hidden="true" className="block text-[13px] font-medium">Aplicar a</span>
+          <Segmented label="Aplicar el umbral a" value={scope} options={SCOPE_OPTIONS} onChange={setScope} disabled={upload.isPending} />
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -234,8 +242,7 @@ function UploadZone({ basePath }: { basePath: string }) {
         </Button>
       </div>
       <p id={`${thresholdId}-hint`} className="w-full text-[13px] text-text-secondary sm:order-last">
-        El umbral son puntos que se suman al margen de cada pedido: con 0,5, un pedido al 19,5 % frente a un objetivo del 20 % queda
-        listo. Vacío usa el del servicio.
+        {SCOPE_EXPLANATION[scope]} Vacío usa el umbral del servicio.
       </p>
 
       {error && (
