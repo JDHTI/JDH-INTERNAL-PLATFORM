@@ -15,6 +15,7 @@ import {
   getPriceIncreaseOptions,
   getCommercialPermissions,
   getProduct,
+  getCustomerFilterOptions,
   getProductFilterOptions,
   getSiesaLoad,
   listCommercialMaster,
@@ -86,6 +87,17 @@ function useCommercialPermissions() {
  */
 export function useCanSeeProductMargins(): boolean {
   return useCommercialPermissions().data?.can_see_margins === true;
+}
+
+/** The options of the customers master's channel and billing center dropdowns. */
+export function useCustomerFilterOptions(enabled: boolean) {
+  return useQuery({
+    queryKey: [...commercialMasterKeys.all, "customer-options"] as const,
+    queryFn: getCustomerFilterOptions,
+    enabled,
+    staleTime: 10 * 60_000,
+    retry: retryTransient,
+  });
 }
 
 /** The options of the products master's supplier and category dropdowns; they change with the nightly sync. */

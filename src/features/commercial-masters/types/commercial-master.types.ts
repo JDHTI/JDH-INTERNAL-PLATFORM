@@ -170,6 +170,12 @@ export interface ProductFilterOptions {
   categories: string[];
 }
 
+/** `GET /commercial/customers/options`: the values the customers master's dropdowns offer (API #208). */
+export interface CustomerFilterOptions {
+  channels: string[];
+  billing_centers: { code: string; name: string | null }[];
+}
+
 /**
  * PUT /commercial/products/{sku}/margins: every field is required but
  * `margin_employee`, which the API keeps as is when it does not arrive. Margins
@@ -224,8 +230,8 @@ export interface MarginReport {
 export interface CommercialMasterParams {
   master: CommercialMasterKey;
   q: string;
-  /** API query parameter to value; an empty value means no filter. */
-  filters: Record<string, string>;
+  /** API query parameter to value; an empty value means no filter. A list repeats the parameter. */
+  filters: Record<string, string | string[]>;
   page: number;
   size: number;
 }
