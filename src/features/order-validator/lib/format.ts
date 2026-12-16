@@ -1,7 +1,7 @@
 import { formatPct } from "@/features/supports/lib/format";
 import { toNumber, type Decimal } from "@/shared/lib/format";
 
-import type { AlertCode, CheckOutcome, MarginBasis, OrderLine, RuleEffect, ValidationOrder } from "../types/order-validator.types";
+import type { AlertCode, CheckOutcome, MarginBasis, OrderLine, RuleEffect, ThresholdScope, ValidationOrder } from "../types/order-validator.types";
 
 /** Alerts that only inform (API #147): they never mark a line's edge as one to review. */
 export const INFO_ALERTS: ReadonlySet<AlertCode> = new Set<AlertCode>(["costo_distinto"]);
@@ -84,6 +84,23 @@ export const MARGIN_BASIS_LABELS: Record<MarginBasis, string> = {
 
 export const THRESHOLD_MIN = 0;
 export const THRESHOLD_MAX = 20;
+
+/** Where the threshold acts, one or the other (API #207), as the segmented control offers it. */
+export const SCOPE_OPTIONS: { value: ThresholdScope; label: string; title: string }[] = [
+  { value: "pedido", label: "Pedido", title: "Se suma al margen de cada pedido" },
+  { value: "item", label: "Ítem", title: "Se suma al margen de cada línea bajo su objetivo, hasta 4 puntos" },
+];
+
+/** What the threshold does on each scope, for the hints and tooltips. */
+export const SCOPE_EXPLANATION: Record<ThresholdScope, string> = {
+  pedido:
+    "Puntos que se suman al margen de cada pedido antes de compararlo con su objetivo: con 0,5, un pedido al 19,5 % frente a un objetivo del 20 % queda listo.",
+  item:
+    "Puntos que se suman al margen de cada línea bajo su objetivo: si todas esas líneas lo alcanzan, el pedido queda listo. Una línea a más de 4 puntos de su objetivo no se cubre.",
+};
+
+/** The scope of a file; API builds before #207 send none, and those act on the order. */
+export const scopeOf = (batch: { threshold_scope?: ThresholdScope }): ThresholdScope => batch.threshold_scope ?? "pedido";
 
 /**
  * Points of margin typed by a person, "0,5" or "0.5", as the text the API takes.

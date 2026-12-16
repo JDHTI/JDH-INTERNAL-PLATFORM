@@ -82,6 +82,32 @@ export function MarginReleaseBadge({ compact = false }: { compact?: boolean }) {
 }
 
 /**
+ * Ready by the threshold on each line (API #207): every line short of its target reaches it
+ * with the threshold. The lines keep their own status; the covered ones carry a chip.
+ */
+export function ItemThresholdReleaseBadge({ compact = false }: { compact?: boolean }) {
+  const help = "Cada línea bajo su objetivo lo alcanza al sumarle el umbral, hasta 4 puntos.";
+  return (
+    <Badge tone="info" title={help}>
+      <SlidersHorizontal aria-hidden="true" />
+      {compact ? "Umbral por ítem" : "Liberado por umbral por ítem"}
+      <span className="sr-only">: {help}</span>
+    </Badge>
+  );
+}
+
+/** A line under its target that reaches it with the threshold on each line; its status stays. */
+export function ThresholdCoveredChip() {
+  const help = "Está bajo su objetivo y lo alcanza al sumarle el umbral del archivo. Su estado no cambia.";
+  return (
+    <Badge tone="info" className="py-0 text-xs" title={help}>
+      <SlidersHorizontal aria-hidden="true" /> Cubierta por umbral
+      <span className="sr-only">: {help}</span>
+    </Badge>
+  );
+}
+
+/**
  * Ready by tolerance: the order's margin reaches the minimum and only a few
  * lines fall a little short of their target. The lines keep their reasons.
  */

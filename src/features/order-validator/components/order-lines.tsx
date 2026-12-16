@@ -12,7 +12,7 @@ import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
 import type { OrderLine, SupportCheck } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
-import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, StatusBadge } from "./status-badges";
+import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, StatusBadge, ThresholdCoveredChip } from "./status-badges";
 
 /**
  * The lines of one order, each with its decision. A line is a block rather
@@ -81,6 +81,7 @@ function LineBlock({ line, onOpenSupport }: { line: OrderLine; onOpenSupport: (s
           <StatusBadge status={line.status} label={line.status_label} />
           <span className="text-sm text-text-secondary">{line.reason_label}</span>
           <LineAlertBadges codes={line.alerts ?? []} pointsBelow={line.points_below_target} />
+          {line.released_by_threshold && <ThresholdCoveredChip />}
           {line.liquor_tax && <LiquorTaxBadge amount={line.liquor_tax_amount} />}
         </div>
       </div>

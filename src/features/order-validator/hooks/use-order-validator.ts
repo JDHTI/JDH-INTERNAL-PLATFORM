@@ -18,7 +18,7 @@ import {
   setMarginThreshold,
   uploadBatch,
 } from "../services/order-validator.service";
-import type { OrderParams } from "../types/order-validator.types";
+import type { OrderParams, ThresholdScope } from "../types/order-validator.types";
 
 export const validatorKeys = {
   all: ["order-validations"] as const,
@@ -91,7 +91,8 @@ export function useBatchOrders(params: OrderParams) {
 export function useUploadBatch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, thresholdPoints }: { file: File; thresholdPoints: string | null }) => uploadBatch(file, thresholdPoints),
+    mutationFn: ({ file, thresholdPoints, scope }: { file: File; thresholdPoints: string | null; scope: ThresholdScope }) =>
+      uploadBatch(file, thresholdPoints, scope),
     onSuccess: () => client.invalidateQueries({ queryKey: [...validatorKeys.all, "batches"] }),
   });
 }
@@ -137,7 +138,8 @@ export function useDeleteBatch() {
 export function useSetMarginThreshold() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, thresholdPoints }: { id: string; thresholdPoints: number }) => setMarginThreshold(id, thresholdPoints),
+    mutationFn: ({ id, thresholdPoints, scope }: { id: string; thresholdPoints: number; scope: ThresholdScope }) =>
+      setMarginThreshold(id, thresholdPoints, scope),
     onSuccess: () => client.invalidateQueries({ queryKey: validatorKeys.all }),
   });
 }

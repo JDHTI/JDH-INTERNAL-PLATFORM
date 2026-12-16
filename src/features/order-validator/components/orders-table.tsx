@@ -16,6 +16,7 @@ import OrderLinesTable from "./order-lines-table";
 import SelectBox from "./select-box";
 import {
   AlertBadge,
+  ItemThresholdReleaseBadge,
   MarginReleaseBadge,
   StatusBadge,
   ThresholdReleaseIcon,
@@ -48,7 +49,9 @@ function OrderBadges({ order, compact = false }: { order: ValidationOrder; compa
       {/* "Por margen" stays; an order the threshold tipped over gets a small icon after it. */}
       {order.release_basis === "margen" && <MarginReleaseBadge compact={compact} />}
       {order.release_basis === "tolerancia" && <ToleranceReleaseBadge compact={compact} />}
-      {order.released_by_threshold && <ThresholdReleaseIcon />}
+      {order.release_basis === "umbral_item" && <ItemThresholdReleaseBadge compact={compact} />}
+      {/* The item threshold already says it in its badge; the icon is for the order threshold. */}
+      {order.released_by_threshold && order.release_basis !== "umbral_item" && <ThresholdReleaseIcon />}
     </>
   );
 }

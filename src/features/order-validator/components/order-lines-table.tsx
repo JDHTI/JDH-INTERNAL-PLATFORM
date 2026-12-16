@@ -12,7 +12,7 @@ import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
 import type { OrderLine } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
-import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge } from "./status-badges";
+import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, ThresholdCoveredChip } from "./status-badges";
 
 /**
  * The lines of one order as a dense table, in the order the API sends them.
@@ -172,6 +172,7 @@ function LineRow({
             {line.reason_label}
           </span>
           <LineAlertBadges codes={alerts} pointsBelow={line.points_below_target} />
+          {line.released_by_threshold && <ThresholdCoveredChip />}
         </span>
       </td>
       <td className="whitespace-nowrap py-1 pl-2 pr-4 text-right">

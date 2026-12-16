@@ -10,6 +10,7 @@ import StatePanel from "@/shared/components/state-panel";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
+import { Segmented } from "@/shared/components/ui/segmented";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -396,39 +397,6 @@ function Field({ label, className, children }: { label: string; className?: stri
         {label}
       </span>
       {children}
-    </div>
-  );
-}
-
-/** One choice among a few, in a single 36 px box like the inputs beside it. */
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T | "";
-  options: { value: T; label: string; title?: string }[];
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex h-9 items-stretch rounded-md border border-border-control p-0.5 max-md:h-11">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          title={option.title}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "rounded-sm px-2.5 text-sm font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none",
-            value === option.value ? "bg-primary text-text-on-primary" : "hover:bg-canvas-subtle"
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
     </div>
   );
 }
