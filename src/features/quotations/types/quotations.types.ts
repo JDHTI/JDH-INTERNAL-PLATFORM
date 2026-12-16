@@ -491,6 +491,8 @@ export interface LineSupportRequest {
   status: "pendiente" | "aprobada" | "rechazada";
   decision: "persistente" | "unica_vez" | null;
   approved_margin_pct: DecimalText | null;
+  /** A reference that asked a price: the approved one, per inventory unit without VAT (API #216). */
+  approved_price?: DecimalText | null;
 }
 
 export interface QuotationCustomer {

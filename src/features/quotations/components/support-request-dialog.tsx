@@ -5,17 +5,25 @@ import { toast } from "sonner";
 
 import { ApproverField, useApproverChoice } from "@/features/supports/components/approver-field";
 import { useCreateInternalRequest, useTargetMargins } from "@/features/supports/hooks/use-internal-requests";
-import { marginPointsText, todayInBogota } from "@/features/supports/lib/internal-requests";
+import {
+  ITEM_MODE_OPTIONS,
+  marginAtPrice,
+  marginPointsText,
+  parseRequestPrice,
+  priceInputText,
+  todayInBogota,
+} from "@/features/supports/lib/internal-requests";
 import { Alert } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { DatePicker } from "@/shared/components/ui/date-picker";
 import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
+import { Segmented } from "@/shared/components/ui/segmented";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
-import type { InternalRequestKind } from "@/features/supports/types/internal-request.types";
+import type { InternalRequestKind, RequestedItem, RequestItemMode } from "@/features/supports/types/internal-request.types";
 
 import { formatMargin, formatMoney, parseMarginInput, parseSupplierMarginInput } from "../lib/format";
 import type { Quotation, QuotationLine } from "../types/quotations.types";
@@ -40,7 +48,8 @@ export function canAskSupport(line: QuotationLine): boolean {
   if (line.origin === "local" || !line.is_active || !line.supplier_code) return false;
   const asked = line.support_request;
   // Pending, or approved for this reference; one BI left out of an approved request can be asked again.
-  return !(asked && (asked.status === "pendiente" || (asked.status === "aprobada" && asked.approved_margin_pct !== null)));
+  const approved = asked?.approved_margin_pct != null || asked?.approved_price != null;
+  return !(asked && (asked.status === "pendiente" || (asked.status === "aprobada" && approved)));
 }
 
 /**
@@ -111,12 +120,12 @@ export default function SupportRequestDialog({
       title={
         kind === "proveedor"
           ? `Solicitud de margen proveedor${supplierNames.length === 1 ? ` ${supplierNames[0]}` : ""}`
-          : "Solicitar margen autorizado"
+          : "Solicitar excepción JDH (margen o precio)"
       }
       description={
         kind === "proveedor"
           ? `Para ${quotation.customer_name}: un margen mínimo del proveedor menor que el vigente de su % Margen Garantizado. Si se aprueba, la referencia toma una copia del apoyo para este cliente con ese mínimo; el apoyo base no cambia.`
-          : `Para ${quotation.customer_name}: un margen menor que el actual de cada referencia. Quien aprueba decide si se registra como apoyo o si vale solo para este pedido.`
+          : `Para ${quotation.customer_name}: por cada referencia, un margen menor que el actual o un precio mínimo sin IVA. Quien aprueba decide si se registra como apoyo o si vale solo para este pedido.`
       }
       wide
       isForm
@@ -157,6 +166,14 @@ export default function SupportRequestDialog({
       )}
     </Dialog>
   );
+}
+
+/** Under a price being asked: the margin it leaves over the line's cost, when the line has one. */
+function PriceMargin({ line, text }: { line: QuotationLine; text: string }) {
+  const parsed = parseRequestPrice(text);
+  const margin = "value" in parsed ? marginAtPrice(line.cost, parsed.value) : null;
+  if (margin === null) return null;
+  return <p className="text-right text-xs tabular-nums text-text-secondary">Deja {formatMargin(String(margin))}</p>;
 }
 
 function RequestForm({
@@ -202,6 +219,13 @@ function RequestForm({
       candidates.map((line) => [line.sku, !forSupplier && belowMinimum(line) ? marginPointsText(quotedMargin(line)) : ""])
     )
   );
+  // JDH only (API #216): each reference asks a margin or a minimum price per inventory unit, without
+  // VAT. A price starts at the line's quoted price.
+  const [modes, setModes] = useState<Record<string, RequestItemMode>>({});
+  const modeOf = (sku: string): RequestItemMode => (forSupplier ? "margen" : (modes[sku] ?? "margen"));
+  const [prices, setPrices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(candidates.map((line) => [line.sku, priceInputText(line.offer_price)]))
+  );
   // JDH: the current margin of each reference (the product's on the customer's list), asked for the
   // ticked ones and the rows on screen while they fit in one request. Supplier: the minimum in force,
   // already on the line. Either way the request must ask less.
@@ -227,12 +251,21 @@ function RequestForm({
   }, [chosen]);
   // A supplier's minimum may be 0 or negative; JDH's stays above 0.
   const parse = forSupplier ? parseSupplierMarginInput : parseMarginInput;
-  const parsed = chosen.map((line) => ({ sku: line.sku, result: parse(margins[line.sku] ?? "") }));
+  const parsed = chosen.map((line) => {
+    const mode = modeOf(line.sku);
+    return { sku: line.sku, mode, result: mode === "precio" ? parseRequestPrice(prices[line.sku] ?? "") : parse(margins[line.sku] ?? "") };
+  });
   const badMargin = parsed.find((item) => "error" in item.result);
+  // The margin each one asks: typed, or the one the price leaves over the line's cost (null without it).
+  const askedMargin = (item: (typeof parsed)[number]): number | null => {
+    if (!("value" in item.result)) return null;
+    return item.mode === "precio" ? marginAtPrice(lineOf(item.sku)?.cost, item.result.value) : Number(item.result.value);
+  };
   // The current margin must be known to check that the request asks less; the API checks it too.
   const notLower = parsed.find((item) => {
     const current = currentOf(item.sku);
-    return "value" in item.result && current != null && Number(item.result.value) >= Number(current);
+    const asked = askedMargin(item);
+    return asked !== null && current != null && asked >= Number(current);
   });
   const problem =
     chosen.length === 0
@@ -242,7 +275,9 @@ function RequestForm({
         : notLower
           ? forSupplier
             ? `${notLower.sku}: el margen pedido debe ser menor que el mínimo vigente del proveedor (${formatMargin(currentOf(notLower.sku))}).`
-            : `${notLower.sku}: el margen pedido debe ser menor que su margen actual (${formatMargin(currentOf(notLower.sku))}).`
+            : notLower.mode === "precio"
+              ? `${notLower.sku}: el precio pedido deja un margen de ${formatMargin(String(askedMargin(notLower)))}, y debe quedar bajo su margen actual (${formatMargin(currentOf(notLower.sku))}). Pide un precio menor.`
+              : `${notLower.sku}: el margen pedido debe ser menor que su margen actual (${formatMargin(currentOf(notLower.sku))}).`
           : !requestedFor
           ? "Elige la fecha del pedido."
           : agreedWith.trim().length < 3
@@ -263,7 +298,13 @@ function RequestForm({
     setSending(true);
     setFailure(null);
     const created: number[] = [];
-    const marginOf = new Map(parsed.map((item) => [item.sku, "value" in item.result ? item.result.value : ""]));
+    const asked = new Map(parsed.map((item) => [item.sku, item]));
+    const itemOf = (sku: string): RequestedItem => {
+      const item = asked.get(sku);
+      const value = item && "value" in item.result ? item.result.value : "";
+      // `mode` only on a price: a margin item leaves it out, as older API builds expect.
+      return item?.mode === "precio" ? { sku, mode: "precio", requested_price: value } : { sku, requested_margin_pct: value };
+    };
     for (const [code, group] of groups) {
       try {
         const request = await mutation.mutateAsync({
@@ -274,7 +315,7 @@ function RequestForm({
           requested_for: requestedFor,
           agreed_with: agreedWith.trim(),
           reason: reason.trim(),
-          items: group.map((line) => ({ sku: line.sku, requested_margin_pct: marginOf.get(line.sku) ?? "" })),
+          items: group.map((line) => itemOf(line.sku)),
           // Every request of a split quotation goes to the same person.
           approver_code: approver.code,
         });
@@ -339,12 +380,12 @@ function RequestForm({
         <p className="text-[13px] text-text-secondary">
           {forSupplier
             ? "Son las referencias con % Margen Garantizado. Marca una o varias y pide un margen mínimo del proveedor menor que el vigente; puede ser 0 o negativo."
-            : "Marca una o varias y pide un margen menor que el actual, el del producto en la lista del cliente. Las que se cotizan bajo su mínimo arrancan en el margen cotizado."}
+            : "Marca una o varias y, en cada una, pide un margen menor que el actual (el del producto en la lista del cliente) o un precio mínimo sin IVA por unidad. Las que se cotizan bajo su mínimo arrancan en el margen cotizado; el precio arranca en el cotizado."}
           {suppliers.length > 1 && " Se crea una solicitud por proveedor."}
         </p>
         {targets.isError && <Alert severity="warning">No se pudo leer el margen actual: {errorMessage(targets.error)}</Alert>}
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[680px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <caption className="sr-only">Referencias para la solicitud</caption>
             <thead className="bg-canvas-subtle">
               <tr>
@@ -353,8 +394,8 @@ function RequestForm({
                 <th scope="col" className={`${th} text-right`}>Precio</th>
                 <th scope="col" className={`${th} text-right`}>Margen cotizado</th>
                 <th scope="col" className={`${th} text-right`}>{forSupplier ? "Mínimo proveedor vigente" : "Margen actual"}</th>
-                <th scope="col" className={`${th} ${forSupplier ? "w-40" : "w-32"}`}>
-                  {forSupplier ? "Margen mínimo proveedor solicitado (%)" : "Margen pedido (%)"}
+                <th scope="col" className={`${th} ${forSupplier ? "w-40" : "w-48"}`}>
+                  {forSupplier ? "Margen mínimo proveedor solicitado (%)" : "Se pide"}
                 </th>
               </tr>
             </thead>
@@ -399,16 +440,40 @@ function RequestForm({
                         {targetOf(line.sku) && <span className="block text-xs text-text-secondary">{targetOf(line.sku)?.margin_label}</span>}
                       </td>
                     )}
-                    <td className={td}>
-                      <Input
-                        // The decimal pad has no minus sign on iOS, and a supplier's minimum may be negative.
-                        inputMode={forSupplier ? "text" : "decimal"}
-                        aria-label={`${forSupplier ? "Margen mínimo proveedor solicitado" : "Margen pedido"} para ${line.sku}`}
-                        disabled={!on}
-                        value={margins[line.sku] ?? ""}
-                        onChange={(event) => setMargins((current) => ({ ...current, [line.sku]: event.target.value }))}
-                        className="text-right tabular-nums"
-                      />
+                    <td className={`${td} space-y-1.5`}>
+                      {!forSupplier && (
+                        <Segmented
+                          label={`Qué se pide para ${line.sku}`}
+                          value={modeOf(line.sku)}
+                          options={ITEM_MODE_OPTIONS}
+                          onChange={(next) => setModes((current) => ({ ...current, [line.sku]: next }))}
+                          disabled={!on}
+                          className="w-full [&>button]:flex-1"
+                        />
+                      )}
+                      {modeOf(line.sku) === "precio" ? (
+                        <>
+                          <Input
+                            inputMode="numeric"
+                            aria-label={`Precio sin IVA por unidad pedido para ${line.sku}`}
+                            disabled={!on}
+                            value={prices[line.sku] ?? ""}
+                            onChange={(event) => setPrices((current) => ({ ...current, [line.sku]: event.target.value }))}
+                            className="text-right tabular-nums"
+                          />
+                          <PriceMargin line={line} text={prices[line.sku] ?? ""} />
+                        </>
+                      ) : (
+                        <Input
+                          // The decimal pad has no minus sign on iOS, and a supplier's minimum may be negative.
+                          inputMode={forSupplier ? "text" : "decimal"}
+                          aria-label={`${forSupplier ? "Margen mínimo proveedor solicitado" : "Margen pedido (%)"} para ${line.sku}`}
+                          disabled={!on}
+                          value={margins[line.sku] ?? ""}
+                          onChange={(event) => setMargins((current) => ({ ...current, [line.sku]: event.target.value }))}
+                          className="text-right tabular-nums"
+                        />
+                      )}
                     </td>
                   </tr>
                 );

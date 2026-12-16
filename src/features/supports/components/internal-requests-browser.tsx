@@ -30,9 +30,23 @@ import {
   useInternalRequests,
 } from "../hooks/use-internal-requests";
 import { useSupportPermissions } from "../hooks/use-supports";
-import { internalStatusLabel, internalStatusTone, marginPointsText } from "../lib/internal-requests";
+import {
+  approvedText,
+  internalStatusLabel,
+  internalStatusTone,
+  itemMode,
+  marginPointsText,
+  parseRequestPrice,
+  priceInputText,
+  requestedText,
+} from "../lib/internal-requests";
 import { attachToRequest } from "../services/internal-requests.service";
-import { MAX_REQUEST_ATTACHMENTS, type InternalRequestItem, type InternalSupportRequest } from "../types/internal-request.types";
+import {
+  MAX_REQUEST_ATTACHMENTS,
+  type ApprovedItem,
+  type InternalRequestItem,
+  type InternalSupportRequest,
+} from "../types/internal-request.types";
 import type { RequestStatus } from "../types/request.types";
 import DeleteRequestsDialog from "./delete-requests-dialog";
 import DiscardDialog from "./discard-dialog";
@@ -373,7 +387,8 @@ function marginColumns(request: InternalSupportRequest) {
         floor: { label: "Mínimo proveedor vigente", of: (item: InternalRequestItem) => item.target_margin_pct ?? null },
         asked: "Mínimo proveedor solicitado",
       }
-    : { floor: { label: "Mínimo", of: (item: InternalRequestItem) => item.min_margin_pct }, asked: "Margen mínimo autorizado" };
+    : // A JDH reference asks a margin or a price (API #216): «15,00 %» or «$9.500».
+      { floor: { label: "Mínimo", of: (item: InternalRequestItem) => item.min_margin_pct }, asked: "Pedido (margen o precio)" };
 }
 
 function ItemsTable({ request }: { request: InternalSupportRequest }) {
@@ -400,8 +415,8 @@ function ItemsTable({ request }: { request: InternalSupportRequest }) {
               <td className={`${td} text-right tabular-nums`}>{formatMoney(item.quoted_price)}</td>
               <td className={`${td} text-right tabular-nums`}>{formatMargin(item.margin_pct)}</td>
               <td className={`${td} text-right tabular-nums`}>{formatMargin(columns.floor.of(item))}</td>
-              <td className={`${td} text-right tabular-nums`}>{formatMargin(item.requested_margin_pct)}</td>
-              {decided &&<td className={`${td} text-right tabular-nums`}>{item.approved_margin_pct === null ? "No aprobado" : formatMargin(item.approved_margin_pct)}</td>}
+              <td className={`${td} text-right tabular-nums`}>{requestedText(item)}</td>
+              {decided && <td className={`${td} text-right tabular-nums`}>{approvedText(item)}</td>}
             </tr>
           ))}
         </tbody>
@@ -439,8 +454,14 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
   const mutation = useDecideInternalRequest();
   const queryClient = useQueryClient();
   const [choice, setChoice] = useState<Choice | null>(null);
+  // Each reference is approved in the kind it asked (API #216): a margin, or a price.
   const [margins, setMargins] = useState<Record<string, string>>(() =>
-    Object.fromEntries(request.items.map((item) => [item.sku, marginPointsText(item.requested_margin_pct)]))
+    Object.fromEntries(
+      request.items.map((item) => [
+        item.sku,
+        itemMode(item) === "precio" ? priceInputText(item.requested_price) : marginPointsText(item.requested_margin_pct),
+      ])
+    )
   );
   const [included, setIncluded] = useState<Set<string>>(() => new Set(request.items.map((item) => item.sku)));
   // A support registered from a request starts, by default, on the order's day.
@@ -458,6 +479,7 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
   const columns = marginColumns(request);
   // A supplier's minimum may be 0 or negative, and must stay under the one in force when it was asked.
   const parseOne = (item: InternalRequestItem): { value: string } | { error: string } => {
+    if (itemMode(item) === "precio") return parseRequestPrice(margins[item.sku] ?? "");
     const result = (forSupplier ? parseSupplierMarginInput : parseMarginInput)(margins[item.sku] ?? "");
     const floor = item.target_margin_pct;
     if (forSupplier && "value" in result && floor != null && Number(result.value) >= Number(floor)) {
@@ -467,7 +489,7 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
   };
   const parsed = request.items
     .filter((item) => included.has(item.sku))
-    .map((item) => ({ sku: item.sku, result: parseOne(item) }));
+    .map((item) => ({ sku: item.sku, mode: itemMode(item), result: parseOne(item) }));
   const marginError = parsed.find((item) => "error" in item.result);
   const noteRequired = choice === "unica_vez" || choice === "rechazar";
   const errors = [
@@ -509,7 +531,10 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
             decision: choice,
             ...(choice === "persistente" ? { valid_from: validFrom, valid_to: validTo || null } : {}),
             note: note.trim(),
-            items: parsed.map((item) => ({ sku: item.sku, approved_margin_pct: "value" in item.result ? item.result.value : "" })),
+            items: parsed.map((item): ApprovedItem => {
+              const value = "value" in item.result ? item.result.value : "";
+              return item.mode === "precio" ? { sku: item.sku, approved_price: value } : { sku: item.sku, approved_margin_pct: value };
+            }),
           },
         });
       }
@@ -564,9 +589,13 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
         {approving ? (
           <fieldset className="space-y-2" disabled={mutation.isPending}>
             <legend className="text-sm font-medium">
-              {forSupplier ? "Referencias y margen mínimo proveedor aprobado" : "Referencias y margen apoyado aprobado"}
+              {forSupplier ? "Referencias y margen mínimo proveedor aprobado" : "Referencias y lo aprobado"}
             </legend>
-            <p className="text-[13px] text-text-secondary">Puedes ajustar el margen de cada referencia o quitar las que no se aprueban.</p>
+            <p className="text-[13px] text-text-secondary">
+              {forSupplier
+                ? "Puedes ajustar el margen de cada referencia o quitar las que no se aprueban."
+                : "Puedes ajustar el margen o el precio de cada referencia, según lo que pidió, o quitar las que no se aprueban. Un precio aprobado queda como «Precio mínimo autorizado»."}
+            </p>
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[680px] text-sm">
                 <caption className="sr-only">Referencias a aprobar</caption>
@@ -577,7 +606,7 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
                     <th scope="col" className={`${th} text-right`}>Margen cotizado</th>
                     <th scope="col" className={`${th} text-right`}>{columns.floor.label}</th>
                     <th scope="col" className={`${th} text-right`}>{columns.asked}</th>
-                    <th scope="col" className={`${th} w-32`}>Aprobado (%)</th>
+                    <th scope="col" className={`${th} w-36`}>Aprobado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -602,12 +631,17 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
                         <td className={td}><p className="font-mono text-xs">{item.sku}</p><p>{item.description ?? "Sin descripción"}</p></td>
                         <td className={`${td} text-right tabular-nums`}>{formatMargin(item.margin_pct)}</td>
                         <td className={`${td} text-right tabular-nums`}>{formatMargin(columns.floor.of(item))}</td>
-                        <td className={`${td} text-right tabular-nums`}>{formatMargin(item.requested_margin_pct)}</td>
+                        <td className={`${td} text-right tabular-nums`}>{requestedText(item)}</td>
                         <td className={td}>
                           <Input
                             // The decimal pad has no minus sign on iOS, and a supplier's minimum may be negative.
-                            inputMode={forSupplier ? "text" : "decimal"}
-                            aria-label={`Margen aprobado para ${item.sku}`}
+                            inputMode={itemMode(item) === "precio" ? "numeric" : forSupplier ? "text" : "decimal"}
+                            aria-label={
+                              itemMode(item) === "precio"
+                                ? `Precio sin IVA por unidad aprobado para ${item.sku}`
+                                : `Margen aprobado (%) para ${item.sku}`
+                            }
+                            placeholder={itemMode(item) === "precio" ? "$ sin IVA" : "%"}
                             disabled={!on}
                             value={margins[item.sku] ?? ""}
                             onChange={(event) => setMargins((current) => ({ ...current, [item.sku]: event.target.value }))}
