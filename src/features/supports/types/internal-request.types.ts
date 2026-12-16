@@ -13,6 +13,20 @@ import type { RequestStatus } from "./request.types";
 
 export type InternalDecision = "persistente" | "unica_vez";
 
+/**
+ * What one reference of a JDH request asks (API #216): a lower margin, or a minimum price per
+ * inventory unit without VAT. A supplier request only asks `margen`.
+ */
+export type RequestItemMode = "margen" | "precio";
+
+/** One reference as it is asked: its margin, or its price. */
+export type RequestedItem =
+  | { sku: string; mode?: "margen"; requested_margin_pct: Decimal }
+  | { sku: string; mode: "precio"; requested_price: Decimal };
+
+/** One reference as it is approved, in the kind it was asked. */
+export type ApprovedItem = { sku: string; approved_margin_pct: Decimal } | { sku: string; approved_price: Decimal };
+
 export interface InternalRequestItem {
   sku: string;
   description: string | null;
@@ -24,7 +38,12 @@ export interface InternalRequestItem {
   margin_pct: Decimal | null;
   /** The minimum the rule asks for the product. */
   min_margin_pct: Decimal | null;
-  requested_margin_pct: Decimal;
+  /** What the reference asks (API #216); missing on older builds, which are all `margen`. */
+  mode?: RequestItemMode;
+  /** On a `precio` item, the margin the price leaves over the cost, or null without a cost. */
+  requested_margin_pct: Decimal | null;
+  /** Only `precio`: per inventory unit, without VAT. */
+  requested_price?: Decimal | null;
   /**
    * The current margin it had to be under: the product's on the customer's margin list, or on a
    * supplier request the supplier's minimum in force when it was asked.
@@ -34,6 +53,8 @@ export interface InternalRequestItem {
   base_support_id?: string | null;
   /** Null while pending, or when BI left this reference out. */
   approved_margin_pct: Decimal | null;
+  /** A `precio` item's approved price; on approval it becomes a «Precio mínimo autorizado» (API #214). */
+  approved_price?: Decimal | null;
   /** The support the approval registered. */
   support_id: string | null;
 }
@@ -150,7 +171,8 @@ export interface InternalRequestInput {
   requested_for: string;
   agreed_with: string;
   reason: string;
-  items: { sku: string; requested_margin_pct: Decimal }[];
+  /** `precio` only on a JDH request: the API answers 422 to it on a supplier one. */
+  items: RequestedItem[];
   /** Who decides it (a code of `/approvers`); null leaves it to BI. The UI always sends one. */
   approver_code?: string | null;
 }
@@ -161,7 +183,7 @@ export interface DirectRequestInput {
   requested_for?: string;
   agreed_with: string;
   reason: string;
-  items: { sku: string; requested_margin_pct: Decimal }[];
+  items: RequestedItem[];
   approver_code?: string | null;
 }
 
@@ -193,5 +215,6 @@ export interface InternalApproval {
   valid_from?: string;
   valid_to?: string | null;
   note: string;
-  items: { sku: string; approved_margin_pct: Decimal }[];
+  /** 422 when an item is approved in another kind than it was asked. */
+  items: ApprovedItem[];
 }

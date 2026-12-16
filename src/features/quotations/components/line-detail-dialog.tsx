@@ -479,12 +479,19 @@ function Detail({
       {!forList && line.support_request && (
         <Section title="Apoyo interno solicitado">
           <Row label="Estado">
-            {line.support_request.status === "aprobada" && line.support_request.approved_margin_pct === null
+            {line.support_request.status === "aprobada" &&
+            line.support_request.approved_margin_pct === null &&
+            line.support_request.approved_price == null
               ? "No aprobada: BI la dejó fuera de la solicitud"
               : internalStatusLabel(line.support_request)}
           </Row>
-          {line.support_request.approved_margin_pct !== null && (
-            <Row label="Margen aprobado">{formatMargin(line.support_request.approved_margin_pct)}</Row>
+          {/* A reference that asked a price shows the price approved, not a margin (API #216). */}
+          {line.support_request.approved_price != null ? (
+            <Row label="Precio aprobado">{formatMoney(line.support_request.approved_price)} sin IVA por unidad</Row>
+          ) : (
+            line.support_request.approved_margin_pct !== null && (
+              <Row label="Margen aprobado">{formatMargin(line.support_request.approved_margin_pct)}</Row>
+            )
           )}
         </Section>
       )}

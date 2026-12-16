@@ -12,12 +12,14 @@ import { Button } from "@/shared/components/ui/button";
 import { DatePicker } from "@/shared/components/ui/date-picker";
 import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { Input } from "@/shared/components/ui/input";
+import { Segmented } from "@/shared/components/ui/segmented";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { errorMessage } from "@/shared/lib/api-client";
 
 import { useCreateDirectRequest, useTargetMargins } from "../hooks/use-internal-requests";
 import { formatPct } from "../lib/format";
-import { todayInBogota } from "../lib/internal-requests";
+import { ITEM_MODE_OPTIONS, parseRequestPrice, todayInBogota } from "../lib/internal-requests";
+import type { RequestedItem, RequestItemMode } from "../types/internal-request.types";
 import { ApproverField, useApproverChoice } from "./approver-field";
 
 const th = "px-3 py-2.5 text-left text-xs font-semibold text-text-secondary";
@@ -36,8 +38,8 @@ export default function MarginRequestDialog({ open, onClose }: { open: boolean; 
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Pedir margen autorizado"
-      description="Para un cliente y una o varias referencias de un mismo proveedor. Quien aprueba decide si se registra como apoyo o si vale solo para el pedido."
+      title="Pedir excepción JDH (margen o precio)"
+      description="Para un cliente y una o varias referencias de un mismo proveedor; en cada una, un margen menor que el actual o un precio mínimo sin IVA. Quien aprueba decide si se registra como apoyo o si vale solo para el pedido."
       wide
       isForm
     >
@@ -53,6 +55,11 @@ function RequestForm({ onDone }: { onDone: () => void }) {
   // A fresh picker after each pick, so it is ready for the next reference.
   const [pickerKey, setPickerKey] = useState(0);
   const [margins, setMargins] = useState<Record<string, string>>({});
+  // Each reference asks a margin or a price (API #216). Without a quotation there is no cost, so a
+  // price is not compared with the current margin here; the approver sees it.
+  const [modes, setModes] = useState<Record<string, RequestItemMode>>({});
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const modeOf = (sku: string): RequestItemMode => modes[sku] ?? "margen";
   const [requestedFor, setRequestedFor] = useState(todayInBogota());
   const [agreedWith, setAgreedWith] = useState("");
   const [reason, setReason] = useState("");
@@ -63,10 +70,14 @@ function RequestForm({ onDone }: { onDone: () => void }) {
   const found = targets.data?.items ?? [];
   const targetOf = (sku: string) => found.find((item) => item.sku === sku);
   const suppliers = new Set(found.map((item) => item.supplier_code).filter(Boolean));
-  const parsed = found.map((item) => ({ item, result: parseMarginInput(margins[item.sku] ?? "") }));
+  const parsed = found.map((item) => {
+    const mode = modeOf(item.sku);
+    return { item, mode, result: mode === "precio" ? parseRequestPrice(prices[item.sku] ?? "") : parseMarginInput(margins[item.sku] ?? "") };
+  });
   const bad = parsed.find(({ result }) => "error" in result);
   const notLower = parsed.find(
-    ({ item, result }) => "value" in result && item.margin_pct != null && Number(result.value) >= Number(item.margin_pct)
+    ({ item, mode, result }) =>
+      mode === "margen" && "value" in result && item.margin_pct != null && Number(result.value) >= Number(item.margin_pct)
   );
   const problem = !customer
     ? "Elige el cliente."
@@ -97,7 +108,10 @@ function RequestForm({ onDone }: { onDone: () => void }) {
         requested_for: requestedFor || undefined,
         agreed_with: agreedWith.trim(),
         reason: reason.trim(),
-        items: parsed.map(({ item, result }) => ({ sku: item.sku, requested_margin_pct: "value" in result ? result.value : "" })),
+        items: parsed.map(({ item, mode, result }): RequestedItem => {
+          const value = "value" in result ? result.value : "";
+          return mode === "precio" ? { sku: item.sku, mode: "precio", requested_price: value } : { sku: item.sku, requested_margin_pct: value };
+        }),
         approver_code: approver.code,
       });
       const who = approver.selected?.admins_decide ? "los administradores" : (approver.selected?.name ?? "BI");
@@ -147,18 +161,19 @@ function RequestForm({ onDone }: { onDone: () => void }) {
 
       {customer && skus.length > 0 && found.length > 0 && (
         <fieldset className="space-y-2" disabled={mutation.isPending}>
-          <legend className="text-sm font-medium">Margen pedido por referencia</legend>
+          <legend className="text-sm font-medium">Qué se pide por referencia</legend>
           <p className="text-[13px] text-text-secondary">
-            Debe ser menor que el margen actual: el del producto en la lista de márgenes del cliente.
+            Un margen menor que el actual (el del producto en la lista de márgenes del cliente) o un precio mínimo sin IVA por
+            unidad de inventario.
           </p>
           <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[560px] text-sm">
-              <caption className="sr-only">Referencias y margen pedido</caption>
+            <table className="w-full min-w-[620px] text-sm">
+              <caption className="sr-only">Referencias y lo que se pide</caption>
               <thead className="bg-canvas-subtle">
                 <tr>
                   <th scope="col" className={th}>Referencia</th>
                   <th scope="col" className={`${th} text-right`}>Margen actual</th>
-                  <th scope="col" className={`${th} w-36`}>Margen pedido (%)</th>
+                  <th scope="col" className={`${th} w-48`}>Se pide</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -174,15 +189,36 @@ function RequestForm({ onDone }: { onDone: () => void }) {
                         {formatPct(item?.margin_pct)}
                         {item && <span className="block text-xs text-text-secondary">{item.margin_label}</span>}
                       </td>
-                      <td className={td}>
+                      <td className={`${td} space-y-1.5`}>
                         {item && (
-                          <Input
-                            inputMode="decimal"
-                            aria-label={`Margen pedido para ${sku}`}
-                            value={margins[sku] ?? ""}
-                            onChange={(event) => setMargins((current) => ({ ...current, [sku]: event.target.value }))}
-                            className="text-right tabular-nums"
-                          />
+                          <>
+                            <Segmented
+                              label={`Qué se pide para ${sku}`}
+                              value={modeOf(sku)}
+                              options={ITEM_MODE_OPTIONS}
+                              onChange={(next) => setModes((current) => ({ ...current, [sku]: next }))}
+                              className="w-full [&>button]:flex-1"
+                            />
+                            {modeOf(sku) === "precio" ? (
+                              <Input
+                                inputMode="numeric"
+                                aria-label={`Precio sin IVA por unidad pedido para ${sku}`}
+                                placeholder="Precio sin IVA"
+                                value={prices[sku] ?? ""}
+                                onChange={(event) => setPrices((current) => ({ ...current, [sku]: event.target.value }))}
+                                className="text-right tabular-nums"
+                              />
+                            ) : (
+                              <Input
+                                inputMode="decimal"
+                                aria-label={`Margen pedido (%) para ${sku}`}
+                                placeholder="Margen %"
+                                value={margins[sku] ?? ""}
+                                onChange={(event) => setMargins((current) => ({ ...current, [sku]: event.target.value }))}
+                                className="text-right tabular-nums"
+                              />
+                            )}
+                          </>
                         )}
                       </td>
                     </tr>
