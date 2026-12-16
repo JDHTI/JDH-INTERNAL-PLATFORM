@@ -1,13 +1,10 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { approveRequest, cancelJdh, createRequest, createRequestBatch, deleteRequests, getJdhHistory, getRequest, listRequests, rejectRequest } from "../services/requests.service";
-import type { BatchRequestItem, RequestParams } from "../types/request.types";
+import { approveRequest, cancelJdh, createRequest, createRequestBatch, getJdhHistory, getRequest, rejectRequest } from "../services/requests.service";
+import type { BatchRequestItem } from "../types/request.types";
 import { supportKeys } from "./use-supports";
 
 export const requestKeys = { all: ["support-requests"] as const, detail: (id: string) => ["support-requests", "detail", id] as const };
-export function useRequests(params: RequestParams, enabled: boolean, scope: string) {
-  return useQuery({ queryKey: [...requestKeys.all, scope, params], queryFn: () => listRequests(params), enabled, retry: false });
-}
 export function useRequest(id: string | null, mine = false) {
   return useQuery({ queryKey: [...requestKeys.detail(id ?? ""), { mine }], queryFn: () => getRequest(id!, mine), enabled: !!id, retry: false });
 }
@@ -28,16 +25,6 @@ export function useRequestAction() {
         case "cancel": return cancelJdh(id, { version, reason: action.reason });
       }
     },
-    onSettled: async () => { await Promise.all([client.invalidateQueries({ queryKey: supportKeys.all }), client.invalidateQueries({ queryKey: requestKeys.all })]); },
-  });
-}
-
-/** Deletes JDH requests for good; the supports' JDH history is refreshed too. */
-export function useDeleteRequests() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (ids: string[]) => deleteRequests(ids),
-    retry: false,
     onSettled: async () => { await Promise.all([client.invalidateQueries({ queryKey: supportKeys.all }), client.invalidateQueries({ queryKey: requestKeys.all })]); },
   });
 }

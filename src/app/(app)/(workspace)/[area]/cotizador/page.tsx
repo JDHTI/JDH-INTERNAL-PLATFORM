@@ -14,7 +14,7 @@ export default async function CotizadorPage({ params }: { params: Promise<{ area
     <div className="space-y-6">
       <PageHeader
         title="Cotizador"
-        description="La lista de precios que cada cliente viene pagando, contra el costo de hoy, el margen objetivo y los apoyos vigentes, y el formato para actualizarla en SIESA."
+        description="Cotizaciones para clientes: el precio de cada referencia contra el costo de hoy, el margen objetivo y los apoyos vigentes. Si un precio necesita un margen menor, se pide un margen autorizado."
         aside={<QuotationRulesLink basePath={basePath} />}
       />
       <QuotationsGate basePath={basePath}>

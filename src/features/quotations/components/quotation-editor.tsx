@@ -48,6 +48,7 @@ import { InfoPopover } from "@/shared/components/ui/info-popover";
 import { Input } from "@/shared/components/ui/input";
 import { Menu, MenuItem } from "@/shared/components/ui/menu";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
+import { Switch } from "@/shared/components/ui/switch";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useStoredPreference } from "@/shared/hooks/use-stored-preference";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
@@ -67,6 +68,7 @@ import {
   useQuotationPermissions,
   useRefreshQuotation,
   useRemoveLine,
+  useUpdateOffer,
 } from "../hooks/use-quotations";
 import { useLineNote, useReviewLines, useStockTotals } from "../hooks/use-list-review";
 import { formatCount, formatDateTime, formatDay, isValidated, sentAgoText } from "../lib/format";
@@ -1119,6 +1121,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
             {/* Shows only while references are selected (it renders nothing otherwise). */}
             {editable && <RemoveSelected quotation={quotation} selected={selected} onSelectionChange={setSelected} disabled={busy} />}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+              {offerEditable && !isList && <QuantitiesSwitch quotation={quotation} disabled={busy} />}
               {supportCandidates > 0 && (
                 <Button variant="outline" onClick={() => setAskingSupport(true)} disabled={busy} className="max-md:h-11">
                   <HandCoins aria-hidden="true" /> Solicitar margen autorizado
@@ -1297,7 +1300,24 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
   );
 }
 
-type Fact = [label: string, value: React.ReactNode];
+type Fact = [label: string, value: React.ReactNode, hint?: React.ReactNode];
+
+/**
+ * What the family is, from the API (`pricing.family` / `customer_family`): it comes from the SIESA
+ * list, not from the product, and decides the cost factor and the margin column used as target.
+ */
+const FAMILY_HINT = (
+  <span className="space-y-2">
+    <span className="block">
+      El grupo de la lista de precios: Generales, Mayoristas o Market. Sale de la lista SIESA; si la lista no es de ninguno, del
+      canal del cliente. En una cotización, un cliente con margen Mayoristas es siempre Mayoristas.
+    </span>
+    <span className="block">
+      Define dos cosas en cada referencia: el incremento sobre el costo (en «Ajuste de criterios») y qué margen del maestro de
+      productos es el objetivo: Food Service en Generales, Mayoristas en Mayoristas y Market Apartadó en Market.
+    </span>
+  </span>
+);
 
 /**
  * The customer's facts in three groups, each answering one question: who the
@@ -1324,7 +1344,7 @@ function CustomerCards({
         {quotation.price_list_name && <span className="text-text-secondary"> · {quotation.price_list_name}</span>}
       </span>,
     ],
-    ["Familia", quotation.price_family_label ?? "—"],
+    ["Familia", quotation.price_family_label ?? "—", FAMILY_HINT],
   ];
   const groups: { title: string; badge?: React.ReactNode; action?: React.ReactNode; facts: Fact[] }[] =
     isListKind(quotation.kind)
@@ -1421,7 +1441,7 @@ function CustomerCards({
                 {quotation.price_list_name && <span className="text-text-secondary"> · {quotation.price_list_name}</span>}
               </span>,
             ],
-            ["Familia", quotation.price_family_label ?? "—"],
+            ["Familia", quotation.price_family_label ?? "—", FAMILY_HINT],
             [
               "Ventana",
               `${quotation.window_months} meses${sharedList && sharedList > 1 ? ` · lista de ${formatCount(sharedList)} clientes` : ""}`,
@@ -1449,9 +1469,16 @@ function CustomerCards({
             {group.action && <span className="ml-auto">{group.action}</span>}
           </div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-            {group.facts.map(([label, value]) => (
+            {group.facts.map(([label, value, hint]) => (
               <div key={label} className="contents">
-                <dt className="text-text-secondary">{label}</dt>
+                <dt className="flex items-center gap-0.5 text-text-secondary">
+                  {label}
+                  {hint && (
+                    <InfoPopover label={`Qué es «${label}»`} iconOnly className="-my-1 size-5">
+                      {hint}
+                    </InfoPopover>
+                  )}
+                </dt>
                 <dd className="min-w-0">{value}</dd>
               </div>
             ))}
@@ -1886,5 +1913,37 @@ function SaveStatus({ editor }: { editor: LineEditor }) {
         </span>
       )}
     </p>
+  );
+}
+
+/**
+ * «Cotizar con cantidades», on the quotation's panel: it changes the table (a quantity column)
+ * as well as the offer, so it saves at once with `PATCH /offer`. Off while prices are still being
+ * saved, so it never races the autosave for the version.
+ */
+function QuantitiesSwitch({ quotation, disabled }: { quotation: Quotation; disabled: boolean }) {
+  const id = useId();
+  const offer = useUpdateOffer(quotation.id);
+  const toggle = (next: boolean) =>
+    offer.mutate(
+      { version: quotation.version, settings: { quote_quantities: next } },
+      { onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }) }
+    );
+  return (
+    <div className="flex min-h-9 items-center gap-1.5 max-md:min-h-11">
+      <span id={`${id}-label`} className="text-sm font-medium">
+        Cotizar con cantidades
+      </span>
+      <InfoPopover label="Qué hace «Cotizar con cantidades»" iconOnly>
+        La tabla pide una cantidad por referencia, y el PDF y el Excel suman el total con el IVA de cada tarifa.
+      </InfoPopover>
+      <Switch
+        className="ml-1"
+        checked={quotation.quote_quantities}
+        onCheckedChange={toggle}
+        disabled={disabled || offer.isPending}
+        aria-labelledby={`${id}-label`}
+      />
+    </div>
   );
 }
