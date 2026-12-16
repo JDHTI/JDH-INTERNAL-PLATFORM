@@ -1,6 +1,6 @@
 import { toNumber } from "@/shared/lib/format";
 
-import type { Compliance, MarginBasis, QuotationStatus } from "../types/quotations.types";
+import type { CategoryException, Compliance, MarginBasis, QuotationStatus } from "../types/quotations.types";
 
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("es-CO", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -30,6 +30,12 @@ export const formatMoney = withNumber((value) => money.format(value));
 
 /** Fractions: 0.18 is "18,0 %". A value that rounds to zero never prints "-0". */
 export const formatMargin = withNumber((value) => percent.format(Math.abs(value) < 0.00005 ? 0 : value));
+
+/** «Mín. por categoría ASEO: 12,0 %», with its program and end date when it has them (API #211). */
+export function categoryExceptionText(exception: CategoryException): string {
+  const extra = [exception.program, exception.valid_to ? `hasta el ${formatDay(exception.valid_to)}` : null].filter(Boolean).join(" · ");
+  return `Mín. por categoría ${exception.category}: ${formatMargin(exception.margin_pct)}${extra ? ` (${extra})` : ""}`;
+}
 
 /** Variation with its sign: "+4,2 %", "-1,5 %". */
 export const formatVariation = withNumber((value) => signedPercent.format(Math.abs(value) < 0.00005 ? 0 : value));

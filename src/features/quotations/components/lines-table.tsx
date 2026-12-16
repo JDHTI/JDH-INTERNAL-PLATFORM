@@ -35,7 +35,7 @@ import { cn } from "@/shared/lib/utils";
 
 import { type ColumnKey, useColumnWidths } from "../hooks/use-column-widths";
 import type { LineEditor } from "../hooks/use-line-editor";
-import { formatDay, formatMargin, formatMoney, formatShortDay, formatVariation, parsePriceInput } from "../lib/format";
+import { categoryExceptionText, formatDay, formatMargin, formatMoney, formatShortDay, formatVariation, parsePriceInput } from "../lib/format";
 import {
   type Sort,
   type SortKey,
@@ -670,8 +670,25 @@ export function MarginMark({ value, standing, hint = true }: { value: string | n
  * detail: «mín. 18,0 %». Nothing for any other standing or without a minimum.
  */
 export function MinimumNote({ line, standing }: { line: QuotationLine; standing: Standing | null }) {
+  // A customer's exception by category sets the minimum (API #211): it says so wherever the minimum shows.
+  const byCategory = line.category_exception;
+  if (byCategory && standing !== "minimo") {
+    return (
+      <span className="block whitespace-nowrap text-xs text-text-secondary" title={categoryExceptionText(byCategory)}>
+        mín. cat. {formatMargin(byCategory.margin_pct)}
+      </span>
+    );
+  }
   if (standing !== "minimo" || toNumber(line.min_margin_pct) === null) return null;
-  return <span className="block whitespace-nowrap text-xs text-text-secondary">mín. {formatMargin(line.min_margin_pct)}</span>;
+  return (
+    <span
+      className="block whitespace-nowrap text-xs text-text-secondary"
+      title={byCategory ? categoryExceptionText(byCategory) : undefined}
+    >
+      mín. {byCategory ? "cat. " : ""}
+      {formatMargin(line.min_margin_pct)}
+    </span>
+  );
 }
 
 /**

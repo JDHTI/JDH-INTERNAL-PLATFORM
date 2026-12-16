@@ -65,8 +65,10 @@ const secondary = "block truncate text-xs text-text-secondary";
  * under it, and the brand and supplier as the quiet line. It opens the detail.
  */
 function ProductCell({ support, open }: { support: SupplierSupport; open: () => void }) {
-  const meta = [support.product_brand ?? support.brand, support.supplier_name].filter(Boolean).join(" · ");
-  const description = support.product_sku ? support.product_description : "Todo el portafolio";
+  // The exception by category (API #211): the category where the reference goes, no supplier.
+  const category = support.product_category ?? null;
+  const meta = category ? "Toda la categoría · sin proveedor" : [support.product_brand ?? support.brand, support.supplier_name].filter(Boolean).join(" · ");
+  const description = category ? null : support.product_sku ? support.product_description : "Todo el portafolio";
   return (
     <div className="min-w-0 space-y-0.5">
       <button
@@ -78,7 +80,7 @@ function ProductCell({ support, open }: { support: SupplierSupport; open: () => 
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         )}
       >
-        <span className="block font-semibold tabular-nums">{support.product_sku ?? "Sin SKU"}</span>
+        <span className="block font-semibold tabular-nums">{category ? `Categoría ${category}` : (support.product_sku ?? "Sin SKU")}</span>
         {description && <span className="block truncate text-[13px]">{description}</span>}
         <span className="sr-only">. Ver el detalle del apoyo</span>
       </button>

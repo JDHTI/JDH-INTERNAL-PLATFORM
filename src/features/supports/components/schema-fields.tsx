@@ -12,6 +12,8 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { cn } from "@/shared/lib/utils";
 
+import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use-commercial-masters";
+
 import { useBusinessGroups, useCalcMethodLabel } from "../hooks/use-supports";
 import { choiceLabel, toOptions } from "../lib/format";
 import { isPercentField, type Draft } from "../lib/form-values";
@@ -148,7 +150,13 @@ function SchemaField({
 
   const picker = PICKERS[spec.name];
   if (picker) {
-    return <PickerField config={{ ...picker, label: spec.label }} value={text} onChange={onChange} hint={hint} error={error} />;
+    return (
+      <PickerField config={{ ...picker, label: spec.label }} value={text} onChange={onChange} hint={hint} error={error} isRequired={isRequired} />
+    );
+  }
+  // A category of the products master, for the margin exception by category (API #211).
+  if (spec.name === "product_category") {
+    return field(<CategoryField {...common} value={text} onChange={onChange} />);
   }
   if (spec.name === "customer_group") {
     return field(<GroupField {...common} value={text} onChange={onChange} />);
@@ -325,25 +333,66 @@ function NitBranchField({
  * A field filled from a master (customer NIT, JDH reference). The form keeps
  * only the code; the name picked stays here to show it in the chip.
  */
+/**
+ * One category of the products master (`GET /commercial/products/options`), searchable. If the
+ * list cannot be read the category is typed; the API checks it exists (422 on `product_category`).
+ */
+function CategoryField({
+  value,
+  onChange,
+  ...control
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  id: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+}) {
+  const options = useProductFilterOptions(true);
+  if (options.isError) {
+    return <Input {...control} value={value} maxLength={200} onChange={(event) => onChange(event.target.value)} />;
+  }
+  const categories = options.data?.categories ?? [];
+  return (
+    <Dropdown
+      {...control}
+      value={value}
+      onValueChange={onChange}
+      disabled={options.isPending}
+      placeholder={options.isPending ? "Cargando categorías…" : "Elige una categoría"}
+      searchable
+      searchPlaceholder="Buscar categoría"
+      emptyMessage="Ninguna categoría coincide."
+      options={[
+        ...categories.map((category) => ({ value: category, label: category })),
+        // A stored category the master no longer lists still shows.
+        ...(value && !categories.includes(value) ? [{ value, label: value }] : []),
+      ]}
+    />
+  );
+}
+
 function PickerField({
   config,
   value,
   onChange,
   hint,
   error,
+  isRequired,
 }: {
   config: BasePickerConfig;
   value: string;
   onChange: (value: string) => void;
   hint: string | undefined;
   error: string | undefined;
+  isRequired: boolean;
 }) {
   const [picked, setPicked] = useState<AutocompleteOption | null>(null);
   const selected = value === "" ? null : picked?.value === value ? picked : { value, label: value };
   return (
     <div className="space-y-1.5">
       <BasePicker
-        config={{ ...config, label: `${config.label} (opcional)` }}
+        config={{ ...config, label: isRequired ? config.label : `${config.label} (opcional)` }}
         selected={selected}
         onSelect={(option) => {
           setPicked(option);

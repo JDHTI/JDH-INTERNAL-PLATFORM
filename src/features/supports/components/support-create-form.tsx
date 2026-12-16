@@ -10,7 +10,7 @@ import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 
 import { useCreateSupport, useFormSchema, useKindLabel, useProfile, useSupportCatalogs } from "../hooks/use-supports";
-import { GUARANTEED_EXCEPTION_HELP, supplierMinimumHint, supportValueText } from "../lib/format";
+import { GUARANTEED_EXCEPTION_HELP, authorizedMargin, formatPct, supplierMinimumHint, supportValueText } from "../lib/format";
 import {
   draftFromDefaults,
   fieldErrorsFrom,
@@ -23,13 +23,15 @@ import {
 } from "../lib/form-values";
 import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
 import { overlapsOf } from "../lib/overlaps";
-import type {
-  SupplierSupport,
-  SupportCatalogs,
-  SupportCreateBody,
-  SupportFormSchema,
-  SupportOverlap,
+import {
+  CATEGORY_METHOD,
+  type SupplierSupport,
+  type SupportCatalogs,
+  type SupportCreateBody,
+  type SupportFormSchema,
+  type SupportOverlap,
 } from "../types/support.types";
+import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import BasePicker, { SUPPLIER_PICKER } from "@/shared/components/pickers/base-picker";
 import { useCustomerMasterBranches } from "@/shared/components/pickers/branch-select";
 import DiscardDialog from "./discard-dialog";
@@ -70,6 +72,8 @@ const CREATE_FIELDS: { name: string; section: "Apoyo" | "Alcance"; label?: strin
   { name: "customer_group", section: "Alcance" },
   { name: "product_sku", section: "Alcance" },
   { name: "supplier_sku", section: "Alcance" },
+  // Only the margin exception by category shows it (the schema gates it by type).
+  { name: "product_category", section: "Alcance", label: "Categoría" },
   { name: "regionals", section: "Alcance" },
   { name: "business_units", section: "Alcance" },
   { name: "channels", section: "Alcance" },
@@ -93,6 +97,29 @@ const HELP: Record<string, string> = {
     "Vacía, vale para todo el NIT. Con una sucursal vale solo para ella, y en sus cotizaciones reemplaza al apoyo del NIT y al del grupo.",
   customer_group: "Crea un apoyo por cada cliente activo del grupo.",
   product_sku: "Vacío, el SKU del proveedor lo identifica.",
+  product_category: "Aplica a todos los productos de esta categoría del maestro de productos.",
+};
+
+/** The class and type of the margin exception by category: fixed, with no supplier (API #211). */
+const CATEGORY_KIND = "excepcion_margen";
+
+/** What the margin exception by category does not take: it is one NIT and a category, nothing else. */
+const NOT_IN_CATEGORY = new Set([
+  "kind",
+  "calc_method",
+  "supplier_value",
+  "supplier_min_margin_pct",
+  "value_unit",
+  "customer_branch_id",
+  "customer_group",
+  "product_sku",
+  "supplier_sku",
+]);
+
+/** In the margin exception by category the customer is required and the empty-NIT help does not apply. */
+const CATEGORY_HELP: Record<string, string> = {
+  customer_nit: "La excepción es para este cliente, en todas sus sucursales.",
+  supported_margin_pct: "El margen mínimo de los productos de la categoría para este cliente. El óptimo sigue siendo el del apoyo o el de la lista.",
 };
 
 /**
@@ -180,6 +207,10 @@ function CreateForm({
 }) {
   const catalogs = useSupportCatalogs().data;
   const create = useCreateSupport();
+  // The margin exception by category has no supplier: it is chosen above the supplier picker,
+  // and its class and type are fixed.
+  const offersCategory = Boolean(schema.methods[CATEGORY_METHOD]);
+  const [byCategory, setByCategory] = useState(false);
   const [supplier, setSupplier] = useState<AutocompleteOption | null>(null);
   const profile = useProfile(supplier?.value ?? null);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -197,8 +228,9 @@ function CreateForm({
 
   // The profile is applied once per supplier (and per profile version) as it arrives. If it
   // cannot be read the form still opens, empty: the profile only saves typing.
-  const profileReady = supplier !== null && (profile.isSuccess || profile.isError);
-  const profileKey = profileReady ? `${supplier.value}:${profile.data?.version ?? "sin perfil"}` : null;
+  const supplierReady = supplier !== null && (profile.isSuccess || profile.isError);
+  const profileReady = byCategory || supplierReady;
+  const profileKey = supplierReady ? `${supplier.value}:${profile.data?.version ?? "sin perfil"}` : null;
   if (profileKey !== null && profileKey !== appliedKey) {
     setAppliedKey(profileKey);
     setForm((current) => {
@@ -215,7 +247,8 @@ function CreateForm({
   const method = typeof form.draft.calc_method === "string" ? form.draft.calc_method : "";
   const kind = typeof form.draft.kind === "string" ? form.draft.kind : "";
   const rule = schema.methods[method];
-  const methodsFor = (code: string) => methodsOfKind(catalogs, code);
+  // With a supplier, the type by category is not offered: it goes without one, from its own choice.
+  const methodsFor = (code: string) => methodsOfKind(catalogs, code)?.filter((item) => item !== CATEGORY_METHOD) ?? null;
   const hasGroup = !isEmptyValue(form.draft.customer_group);
   const hasCustomer = !isEmptyValue(form.draft.customer_nit);
   const branches = useCustomerMasterBranches(hasCustomer ? String(form.draft.customer_nit) : null);
@@ -226,6 +259,11 @@ function CreateForm({
   const specs = CREATE_FIELDS.flatMap(({ name, section, label }) => {
     const spec = schema.fields.find((candidate) => candidate.name === name);
     if (!spec || !isFieldVisible(name, rule, gated)) return [];
+    if (byCategory) {
+      if (NOT_IN_CATEGORY.has(name)) return [];
+      return [{ ...spec, group: section, label: label ?? spec.label, help: CATEGORY_HELP[name] ?? HELP[name] ?? "" }];
+    }
+    if (name === "product_category") return [];
     if (hasGroup && CUSTOMER_FIELDS.includes(name)) return [];
     if (name === "customer_branch_id" && !asksBranch) return [];
     if (hasCustomer && name === "customer_group") return [];
@@ -257,8 +295,11 @@ function CreateForm({
   const isGuaranteed = method === "precio_neto";
   // Promotional warehouses (group 23): off unless ticked here or in the supplier's profile.
   const promo = form.draft.promo_warehouses === "true";
-  const toBody = (values: Record<string, string | number | string[]>, supplierCode: string): SupportCreateBody => {
-    const body: SupportCreateBody = { ...(values as SupportCreateBody), supplier_code: supplierCode };
+  const toBody = (values: Record<string, string | number | string[]>, supplierCode: string | null): SupportCreateBody => {
+    // The margin exception by category goes without a supplier (the API answers 422 with one).
+    const body: SupportCreateBody = supplierCode
+      ? { ...(values as SupportCreateBody), supplier_code: supplierCode }
+      : { ...(values as SupportCreateBody), kind: CATEGORY_KIND, calc_method: CATEGORY_METHOD };
     if (promo) body.promo_warehouses = true;
     if (isException && body.supported_margin_pct !== undefined) {
       body.min_margin_pct = body.supported_margin_pct;
@@ -276,8 +317,9 @@ function CreateForm({
     rule && rule.value_kind !== "none" && typed.values.supplier_value === undefined && "el valor",
     isException && typed.values.supported_margin_pct === undefined && "el margen mínimo autorizado",
   ].filter((part): part is string => Boolean(part));
+  // The preview prices one reference; the exception by category has none, so it has no preview.
   const previewBody: SupportCreateBody | null =
-    supplier && missing.length === 0 && Object.keys(typed.errors).length === 0 ? toBody(typed.values, supplier.value) : null;
+    supplier && !byCategory && missing.length === 0 && Object.keys(typed.errors).length === 0 ? toBody(typed.values, supplier.value) : null;
   const missingText =
     Object.keys(typed.errors).length > 0
       ? "Corrige los números marcados para ver las cifras."
@@ -339,7 +381,19 @@ function CreateForm({
     );
   };
 
+  /** Switches between a supplier's support and the exception by category; each starts empty. */
+  const chooseCategory = (next: boolean) => {
+    if (next === byCategory) return;
+    setByCategory(next);
+    setSupplier(null);
+    setAppliedKey(null);
+    setForm(next ? { draft: { kind: CATEGORY_KIND, calc_method: CATEGORY_METHOD }, touched: [], fromProfile: [] } : EMPTY);
+    setErrors({});
+    setFormError(null);
+  };
+
   const restart = () => {
+    setByCategory(false);
     setForm(EMPTY);
     setAppliedKey(null);
     setErrors({});
@@ -351,7 +405,7 @@ function CreateForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
-    if (!supplier) return;
+    if (!supplier && !byCategory) return;
     const { values, errors: found } = readDraft(specs, form.draft, rule);
     for (const name of required) {
       if (isEmptyValue(form.draft[name]) && specs.some((spec) => spec.name === name)) {
@@ -372,8 +426,8 @@ function CreateForm({
       setFormError(`Revisa ${Object.keys(found).length === 1 ? "el campo marcado" : `los ${Object.keys(found).length} campos marcados`}.`);
       return;
     }
-    const byGroup = typeof values.customer_group === "string" && !values.customer_nit;
-    send(toBody(values, supplier.value), byGroup);
+    const byGroup = !byCategory && typeof values.customer_group === "string" && !values.customer_nit;
+    send(toBody(values, byCategory ? null : (supplier?.value ?? null)), byGroup);
   };
 
   if (created) {
@@ -386,21 +440,38 @@ function CreateForm({
   return (
     <>
     <form onSubmit={submit} noValidate className="space-y-6">
-      <div className="space-y-2">
-        <BasePicker
-          config={SUPPLIER_PICKER}
-          selected={supplier}
-          onSelect={(option) => {
-            onDirtyChange(true);
-            setSupplier(option);
-          }}
-          onClear={() => {
-            setSupplier(null);
-            setAppliedKey(null);
-          }}
-        />
-        <ProfileNote supplier={supplier} isPending={profile.isFetching} isError={profile.isError} hasProfile={Boolean(profile.data)} filled={filled} />
-      </div>
+      {offersCategory && (
+        <div role="group" aria-label="Qué se crea" className="flex flex-wrap gap-2">
+          <ToggleChip active={!byCategory} onClick={() => chooseCategory(false)}>
+            Apoyo de un proveedor
+          </ToggleChip>
+          <ToggleChip active={byCategory} onClick={() => chooseCategory(true)}>
+            Margen mínimo por categoría
+          </ToggleChip>
+        </div>
+      )}
+      {byCategory ? (
+        <p className="text-[13px] text-text-secondary">
+          Excepción margen JDH para un cliente en todos los productos de una categoría. No lleva proveedor ni referencia: es el
+          margen mínimo de esas líneas en el cotizador y el validador.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <BasePicker
+            config={SUPPLIER_PICKER}
+            selected={supplier}
+            onSelect={(option) => {
+              onDirtyChange(true);
+              setSupplier(option);
+            }}
+            onClear={() => {
+              setSupplier(null);
+              setAppliedKey(null);
+            }}
+          />
+          <ProfileNote supplier={supplier} isPending={profile.isFetching} isError={profile.isError} hasProfile={Boolean(profile.data)} filled={filled} />
+        </div>
+      )}
 
       {profileReady && (
         <>
@@ -418,7 +489,7 @@ function CreateForm({
               ),
             }}
           />
-          <SupportPreview body={previewBody} missing={missingText} />
+          {!byCategory && <SupportPreview body={previewBody} missing={missingText} />}
         </>
       )}
 
@@ -526,8 +597,9 @@ function Created({
       }
     >
       <p>
-        {support.supplier_name ?? supplierName} · {kindLabel(support.kind)} ·{" "}
-        {supportValueText(support)}
+        {support.calc_method === CATEGORY_METHOD
+          ? `Categoría ${support.product_category ?? ""} · ${support.customer_name ?? `NIT ${support.customer_nit ?? ""}`} · mínimo ${formatPct(authorizedMargin(support))}`
+          : `${support.supplier_name ?? supplierName} · ${kindLabel(support.kind)} · ${supportValueText(support)}`}
       </p>
       {many && (
         <p className="mt-1">

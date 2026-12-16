@@ -729,6 +729,16 @@ export interface SupportOption {
 /** `alza`: a price increase the product master has and SIESA does not yet (no system update date). */
 export type CostSource = "cotizacion" | "inventario" | "alza";
 
+/** A JDH margin exception for the customer on the line's product category (API #211). */
+export interface CategoryException {
+  support_id: string;
+  category: string;
+  /** Fraction: the line's minimum margin. */
+  margin_pct: DecimalText;
+  program: string | null;
+  valid_to: string | null;
+}
+
 export interface QuotationLine {
   /**
    * Units on hand and available, summed over the saleable warehouses of the chosen centers
@@ -756,6 +766,11 @@ export interface QuotationLine {
   list_price: DecimalText | null;
   /** The product's category in the DWH (`consumo.productos.categoria`); null when unknown or local. */
   category: string | null;
+  /**
+   * The customer's margin exception for this category (API #211): when present, `min_margin_pct`
+   * is its margin and `min_price` is taken with it. The optimal margin stays the support's or the list's.
+   */
+  category_exception?: CategoryException | null;
   /** Sales VAT in points (19 is 19 %). Prices stay before VAT; this only builds the price with VAT. */
   vat_pct: DecimalText | null;
   /** Liquor consumption tax only (`0011` imported, `0024` national); null for every other product. */
