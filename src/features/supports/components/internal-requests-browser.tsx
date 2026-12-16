@@ -319,7 +319,7 @@ function InternalRequestDialog({ id, scope, onClose }: { id: string; scope: Requ
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>Reintentar</Button>
         </Alert>
       ) : !data ? null : canDecide ? (
-        <DecisionForm key={data.version} request={data} canRemove={review} onDone={onClose} onConflict={() => void query.refetch()} />
+        <DecisionForm key={data.version} request={data} onDone={onClose} onConflict={() => void query.refetch()} />
       ) : (
         <div className="space-y-4">
           <RequestSummary request={data} />
@@ -329,7 +329,7 @@ function InternalRequestDialog({ id, scope, onClose }: { id: string; scope: Requ
           ) : (
             <DecisionSummary request={data} />
           )}
-          <RequestSupport request={data} canRemove={review} />
+          <RequestSupport request={data} canRemove={review || data.can_decide === true} />
         </div>
       )}
     </Dialog>
@@ -435,18 +435,7 @@ function DecisionSummary({ request }: { request: InternalSupportRequest }) {
   );
 }
 
-function DecisionForm({
-  request,
-  canRemove,
-  onDone,
-  onConflict,
-}: {
-  request: InternalSupportRequest;
-  /** Removing a file stays with BI; the assigned person attaches only. */
-  canRemove: boolean;
-  onDone: () => void;
-  onConflict: () => void;
-}) {
+function DecisionForm({ request, onDone, onConflict }: { request: InternalSupportRequest; onDone: () => void; onConflict: () => void }) {
   const mutation = useDecideInternalRequest();
   const queryClient = useQueryClient();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -559,7 +548,8 @@ function DecisionForm({
     <>
       <form onSubmit={submit} className="space-y-5">
         <RequestSummary request={request} />
-        <RequestSupport request={request} canRemove={canRemove} />
+        {/* Whoever may decide it may also add and remove its files (API #206, the same rule). */}
+        <RequestSupport request={request} canRemove />
 
         <fieldset className="space-y-2" disabled={mutation.isPending}>
           <legend className="mb-2 text-sm font-medium">Decisión</legend>
