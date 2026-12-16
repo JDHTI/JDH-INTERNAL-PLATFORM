@@ -32,7 +32,7 @@ export default function SupportsToolbar({ area, openNew = false }: { area: strin
     if (!requests) return null;
     // Whoever approves the internal supports without managing the master (the approval module
     // alone) still needs the way to the tray.
-    if (permissions?.can_review_internal === true) {
+    if (permissions?.can_review_internal === true || permissions?.can_review_assigned === true) {
       return (
         <Link href={requests} className={buttonVariants({ variant: "outline" })}>
           Excepciones de margen
@@ -49,7 +49,7 @@ export default function SupportsToolbar({ area, openNew = false }: { area: strin
   const base = `/${area}/apoyos`;
   return (
     <div className="flex flex-wrap gap-2 md:justify-end">
-      {requests && permissions.can_review_internal && (
+      {requests && (permissions.can_review_internal || permissions.can_review_assigned) && (
         <Link href={requests} className={buttonVariants({ variant: "outline" })}>Excepciones de margen</Link>
       )}
       <Link href={`${base}/carga`} className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { ApproverField, useApproverChoice } from "@/features/supports/components/approver-field";
 import { useCreateInternalRequest, useTargetMargins } from "@/features/supports/hooks/use-internal-requests";
 import { marginPointsText, todayInBogota } from "@/features/supports/lib/internal-requests";
 import { Alert } from "@/shared/components/ui/alert";
@@ -20,6 +21,8 @@ import { formatMargin, formatMoney, parseMarginInput, parseSupplierMarginInput }
 import type { Quotation, QuotationLine } from "../types/quotations.types";
 
 const ALL_SUPPLIERS = "";
+/** Case and accents aside, for the search over SKU and description. */
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 /** Rows on screen whose current margin is asked for up front; past it, only the ticked ones. */
 const TARGETS_IN_VIEW = 120;
 
@@ -59,11 +62,11 @@ function belowMinimum(line: QuotationLine): boolean {
 }
 
 /**
- * Asks BI for an internal support: one customer (the quotation's) and one or
+ * Asks for an internal support: one customer (the quotation's) and one or
  * more references, each with the supported margin asked. The API takes one
  * supplier per request, so references of several suppliers become one request
- * each. BI decides whether it is registered as a support or holds only on the
- * order's day.
+ * each, all assigned to the same coordinator or director (BI may decide them
+ * too). Approving registers it as a support or holds it only on the order's day.
  */
 export default function SupportRequestDialog({
   quotation,
@@ -112,8 +115,8 @@ export default function SupportRequestDialog({
       }
       description={
         kind === "proveedor"
-          ? `Para ${quotation.customer_name}: un margen mínimo del proveedor menor que el vigente de su % Margen Garantizado. Si BI lo aprueba, la referencia toma una copia del apoyo para este cliente con ese mínimo; el apoyo base no cambia.`
-          : `Para ${quotation.customer_name}: un margen menor que el actual de cada referencia. BI decide si lo registra como apoyo o si vale solo para este pedido.`
+          ? `Para ${quotation.customer_name}: un margen mínimo del proveedor menor que el vigente de su % Margen Garantizado. Si se aprueba, la referencia toma una copia del apoyo para este cliente con ese mínimo; el apoyo base no cambia.`
+          : `Para ${quotation.customer_name}: un margen menor que el actual de cada referencia. Quien aprueba decide si se registra como apoyo o si vale solo para este pedido.`
       }
       wide
       isForm
@@ -179,9 +182,16 @@ function RequestForm({
     return [...seen].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "es"));
   }, [candidates]);
   const supplierName = (code: string) => suppliers.find((option) => option.value === code)?.label ?? code;
-  // Only narrows the table: ticks of every supplier are kept, and each supplier becomes its own request.
+  // Both only narrow the table: ticks out of view are kept, and each supplier becomes its own request.
   const [supplier, setSupplier] = useState(ALL_SUPPLIERS);
-  const lines = supplier === ALL_SUPPLIERS ? candidates : candidates.filter((line) => line.supplier_code === supplier);
+  const [text, setText] = useState("");
+  const needle = fold(text.trim());
+  const lines = candidates.filter(
+    (line) =>
+      (supplier === ALL_SUPPLIERS || line.supplier_code === supplier) &&
+      (!needle || fold(line.sku).includes(needle) || fold(line.description ?? "").includes(needle))
+  );
+  const approver = useApproverChoice(quotation.customer_nit ?? null);
   const [ticked, setTicked] = useState<Set<string>>(() => {
     const picked = candidates.filter((line) => preselected.has(line.sku)).map((line) => line.sku);
     return new Set(picked.length > 0 ? picked : candidates.length === 1 ? [candidates[0].sku] : []);
@@ -239,7 +249,7 @@ function RequestForm({
             ? "Escribe con quién se acordó."
             : reason.trim().length < 3
               ? "Escribe el motivo."
-              : null;
+              : approver.problem;
 
   /**
    * The API takes one supplier per request, so one POST per supplier, in turn.
@@ -265,6 +275,8 @@ function RequestForm({
           agreed_with: agreedWith.trim(),
           reason: reason.trim(),
           items: group.map((line) => ({ sku: line.sku, requested_margin_pct: marginOf.get(line.sku) ?? "" })),
+          // Every request of a split quotation goes to the same person.
+          approver_code: approver.code,
         });
         created.push(request.number);
         setTicked((current) => {
@@ -283,28 +295,42 @@ function RequestForm({
       }
     }
     setSending(false);
+    const who = approver.selected?.admins_decide ? "los administradores" : (approver.selected?.name ?? "BI");
     toast.success(
       created.length === 1
-        ? `Solicitud #${created[0]} enviada a BI.`
-        : `Se crearon ${created.length} solicitudes, una por proveedor: ${created.map((number) => `#${number}`).join(", ")}.`
+        ? `Solicitud #${created[0]} enviada a ${who}.`
+        : `Se crearon ${created.length} solicitudes, una por proveedor (${created.map((number) => `#${number}`).join(", ")}), para ${who}.`
     );
     onDone();
   }
 
   return (
     <form onSubmit={(event) => void submit(event)} className="space-y-5">
-      {suppliers.length > 1 && (
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <label htmlFor="support-request-supplier" className="block text-[13px] font-medium">Ver proveedor</label>
-          <Dropdown
-            id="support-request-supplier"
-            aria-label="Ver proveedor"
-            value={supplier}
-            options={[{ value: ALL_SUPPLIERS, label: "Todos los proveedores" }, ...suppliers]}
-            onValueChange={setSupplier}
+          <label htmlFor="support-request-search" className="block text-[13px] font-medium">Buscar referencia</label>
+          <Input
+            id="support-request-search"
+            type="search"
+            maxLength={100}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="SKU o descripción"
+            className="max-md:h-11"
           />
         </div>
-      )}
+        <div className="space-y-1.5">
+          <label htmlFor="support-request-supplier" className="block text-[13px] font-medium">Proveedor</label>
+          <Dropdown
+            id="support-request-supplier"
+            value={supplier}
+            options={[{ value: ALL_SUPPLIERS, label: suppliers.length === 1 ? suppliers[0].label : "Todos los proveedores" }, ...(suppliers.length > 1 ? suppliers : [])]}
+            onValueChange={setSupplier}
+            searchable={suppliers.length > 8}
+            searchPlaceholder="Buscar proveedor"
+          />
+        </div>
+      </div>
 
       <fieldset className="space-y-2" disabled={sending}>
         <legend className="text-sm font-medium">
@@ -333,6 +359,13 @@ function RequestForm({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              {lines.length === 0 && (
+                <tr>
+                  <td colSpan={6} className={`${td} text-text-secondary`}>
+                    Ninguna referencia coincide con la búsqueda.{chosen.length > 0 && ` Las ${chosen.length} marcadas siguen en la solicitud.`}
+                  </td>
+                </tr>
+              )}
               {lines.map((line) => {
                 const on = ticked.has(line.sku);
                 return (
@@ -396,7 +429,7 @@ function RequestForm({
             aria-describedby="support-request-day-hint"
           />
           <p id="support-request-day-hint" className="text-[13px] text-text-secondary">
-            Si BI lo aprueba por una sola vez, vale solo para pedidos de este día.
+            Si se aprueba por una sola vez, vale solo para pedidos de este día.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -411,6 +444,8 @@ function RequestForm({
           />
         </div>
       </div>
+
+      <ApproverField id="support-request-approver" choice={approver} disabled={sending} />
 
       <div className="space-y-1.5">
         <label htmlFor="support-request-reason" className="block text-[13px] font-medium">Motivo</label>

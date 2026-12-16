@@ -18,6 +18,7 @@ import { errorMessage } from "@/shared/lib/api-client";
 import { useCreateDirectRequest, useTargetMargins } from "../hooks/use-internal-requests";
 import { formatPct } from "../lib/format";
 import { todayInBogota } from "../lib/internal-requests";
+import { ApproverField, useApproverChoice } from "./approver-field";
 
 const th = "px-3 py-2.5 text-left text-xs font-semibold text-text-secondary";
 const td = "px-3 py-2.5 align-top";
@@ -36,7 +37,7 @@ export default function MarginRequestDialog({ open, onClose }: { open: boolean; 
         if (!next) onClose();
       }}
       title="Pedir margen autorizado"
-      description="Para un cliente y una o varias referencias de un mismo proveedor. BI decide si lo registra como apoyo o si vale solo para el pedido."
+      description="Para un cliente y una o varias referencias de un mismo proveedor. Quien aprueba decide si se registra como apoyo o si vale solo para el pedido."
       wide
       isForm
     >
@@ -58,6 +59,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
 
   const skus = products.map((product) => product.value);
   const targets = useTargetMargins(customer?.value ?? null, skus);
+  const approver = useApproverChoice(customer?.value ?? null);
   const found = targets.data?.items ?? [];
   const targetOf = (sku: string) => found.find((item) => item.sku === sku);
   const suppliers = new Set(found.map((item) => item.supplier_code).filter(Boolean));
@@ -84,7 +86,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
                   ? "Escribe con quién se acordó."
                   : reason.trim().length < 3
                     ? "Escribe el motivo."
-                    : null;
+                    : approver.problem;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -96,8 +98,10 @@ function RequestForm({ onDone }: { onDone: () => void }) {
         agreed_with: agreedWith.trim(),
         reason: reason.trim(),
         items: parsed.map(({ item, result }) => ({ sku: item.sku, requested_margin_pct: "value" in result ? result.value : "" })),
+        approver_code: approver.code,
       });
-      toast.success(`Solicitud #${created.number} enviada a BI.`);
+      const who = approver.selected?.admins_decide ? "los administradores" : (approver.selected?.name ?? "BI");
+      toast.success(`Solicitud #${created.number} enviada a ${who}.`);
       onDone();
     } catch {
       // The API's message shows in the form (409: a reference already pending for this customer).
@@ -194,7 +198,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-1.5">
           <label htmlFor="margin-request-day" className="block text-[13px] font-medium">Fecha del pedido</label>
           <DatePicker id="margin-request-day" value={requestedFor} onChange={setRequestedFor} disabled={mutation.isPending} />
-          <p className="text-[13px] text-text-secondary">Si BI lo aprueba por una sola vez, vale solo para pedidos de este día.</p>
+          <p className="text-[13px] text-text-secondary">Si se aprueba por una sola vez, vale solo para pedidos de este día.</p>
         </div>
         <div className="space-y-1.5">
           <label htmlFor="margin-request-agreed" className="block text-[13px] font-medium">Acordado con</label>
@@ -208,6 +212,8 @@ function RequestForm({ onDone }: { onDone: () => void }) {
           />
         </div>
       </div>
+      <ApproverField id="margin-request-approver" choice={approver} disabled={mutation.isPending} />
+
       <div className="space-y-1.5">
         <label htmlFor="margin-request-reason" className="block text-[13px] font-medium">Motivo</label>
         <Textarea

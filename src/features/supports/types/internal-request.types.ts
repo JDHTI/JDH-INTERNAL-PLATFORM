@@ -71,6 +71,30 @@ export interface InternalSupportRequest {
   items: InternalRequestItem[];
   /** Documents backing the decision (API #195); missing on older builds. They stay on the request only. */
   attachments_count?: number;
+  /** Who it was assigned to; null on the older ones (BI decides those). */
+  approver?: RequestApprover | null;
+  /** Whether whoever reads it may approve or reject it now. Missing on older builds. */
+  can_decide?: boolean;
+}
+
+/**
+ * A coordinator or director of the commercial master (`consumo.supervisores`) a request is
+ * assigned to. With `admins_decide` the admins decide it instead of that person.
+ */
+export interface RequestApprover {
+  code: string;
+  name: string;
+  email: string | null;
+  /** «Coordinador», «Director» or «Coordinador y Director», as the master writes it. */
+  role: string;
+  team: string | null;
+  admins_decide: boolean;
+}
+
+/** `GET /internal-support-requests/approvers?customer_nit=`: the suggested one is the customer's salesperson's coordinator, when the master has it. */
+export interface RequestApprovers {
+  items: RequestApprover[];
+  suggested_code: string | null;
 }
 
 /** A document of the document manager backing a request's decision. */
@@ -103,6 +127,8 @@ export interface InternalRequestParams {
   status?: RequestStatus;
   q?: string;
   mine?: boolean;
+  /** The ones assigned to whoever asks (403 if they are no coordinator or director of the master). */
+  assigned?: boolean;
 }
 
 /**
@@ -122,6 +148,8 @@ export interface InternalRequestInput {
   agreed_with: string;
   reason: string;
   items: { sku: string; requested_margin_pct: Decimal }[];
+  /** Who decides it (a code of `/approvers`); null leaves it to BI. The UI always sends one. */
+  approver_code?: string | null;
 }
 
 /** `POST /internal-support-requests`: by customer and SKU, from the requests panel. */
@@ -131,6 +159,7 @@ export interface DirectRequestInput {
   agreed_with: string;
   reason: string;
   items: { sku: string; requested_margin_pct: Decimal }[];
+  approver_code?: string | null;
 }
 
 /**

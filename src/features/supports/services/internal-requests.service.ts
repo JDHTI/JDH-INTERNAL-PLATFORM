@@ -8,6 +8,7 @@ import type {
   InternalRequestPage,
   InternalRequestParams,
   InternalSupportRequest,
+  RequestApprovers,
   RequestAttachment,
 } from "../types/internal-request.types";
 import type { DeleteResult } from "../types/request.types";
@@ -30,6 +31,10 @@ export const createInternalRequest = (quotationId: string, body: InternalRequest
 /** No quotation: one customer and SKUs of one supplier, each under its current margin. */
 export const createDirectRequest = (body: DirectRequestInput) =>
   apiFetch<InternalSupportRequest>("/internal-support-requests", { method: "POST", body });
+
+/** The coordinators and directors a request can be assigned to; 503 when the DWH does not answer. */
+export const getRequestApprovers = (customerNit: string | null) =>
+  apiFetch<RequestApprovers>("/internal-support-requests/approvers", { query: customerNit ? { customer_nit: customerNit } : {} });
 
 /** 422 for an unknown customer (the NIT may carry its check digit); unknown SKUs are left out. */
 export const getTargetMargins = (customerNit: string, skus: string[]) =>
