@@ -2,9 +2,10 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { CloudUpload, FileCheck2, FileSpreadsheet, FileText, Inbox, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, CloudUpload, FileCheck2, FileSpreadsheet, FileText, History, Inbox, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import Pager from "@/shared/components/pager";
 import StatePanel from "@/shared/components/state-panel";
 import TableSkeleton from "@/shared/components/table-skeleton";
 import { Button } from "@/shared/components/ui/button";
@@ -12,6 +13,7 @@ import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog
 import { Input } from "@/shared/components/ui/input";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { toIso } from "@/shared/lib/iso-date";
+import { cn } from "@/shared/lib/utils";
 
 import { useActiveArea } from "@/features/areas/hooks/use-areas";
 
@@ -28,9 +30,10 @@ import { tomorrow } from "./review-dialogs";
  * What was validated and is not in SIESA yet, list by list. Whoever validates
  * picks the activation date, downloads the list's two SIESA pages (prices and
  * value taxes), or one file with every list when several wait (API #205),
- * loads them, and marks them loaded: the items leave this page
- * and the load stays in the history below. In Listas principales the liquor
- * tax changes wait here as well, each with its own files.
+ * loads them, and marks them loaded: the items leave this page and the load
+ * stays in «Historial de cargas», a paged dialog kept out of the way. Each
+ * list's table folds under its header. In Listas principales the liquor tax
+ * changes wait here as well, each with its own files.
  */
 export default function StagingView({
   kind,
@@ -46,8 +49,10 @@ export default function StagingView({
   legacy?: boolean;
 }) {
   const staging = useStaging(kind);
-  const loads = useLoads(kind);
   const canValidate = useQuotationPermissions(kind).data?.can_validate === true;
+  const [showingHistory, setShowingHistory] = useState(false);
+  // Lists whose table is hidden: the header with its buttons stays.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   // The liquor tax changes of the main lists wait here too, with their own files.
   const withLiquor = kind === "principal" && !legacy;
   const liquor = useLiquorUpdates(withLiquor);
@@ -66,9 +71,33 @@ export default function StagingView({
   // With one list its own buttons are the whole file; the combined ones would repeat them.
   const several = groups.length > 1;
   const liquorToLoad = withLiquor ? (liquor.data ?? []).filter(isLiquorToLoad) : [];
+  const allCollapsed = groups.length > 0 && groups.every((group) => collapsed.has(group.price_list_id));
+  const toggleList = (id: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <div className="space-y-6">
+      {/* The history and the tables' switch stay above, small: the pending lists are what this page is for. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {groups.length > 1 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((group) => group.price_list_id)))}
+            className="max-md:h-11"
+          >
+            {allCollapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
+            {allCollapsed ? "Mostrar las tablas" : "Ocultar las tablas"}
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={() => setShowingHistory(true)} className="max-md:h-11">
+          <History aria-hidden="true" /> Historial de cargas
+        </Button>
+      </div>
       {legacy && groups.length > 0 && (
         <div className="space-y-0.5">
           <h2 className="text-base font-semibold">Ítems validados antes del cambio</h2>
@@ -127,52 +156,100 @@ export default function StagingView({
               canValidate={canValidate}
               activation={activation}
               secondary={several}
+              open={!collapsed.has(group.price_list_id)}
+              onToggle={() => toggleList(group.price_list_id)}
             />
           ))}
           <LiquorToLoad items={liquorToLoad} canManage={canManageLiquor} />
         </>
       )}
 
-      <section aria-labelledby="loads-title" className="space-y-2">
-        <h2 id="loads-title" className="text-base font-semibold">{legacy ? "Historial de cargas por ítem" : "Últimas cargas"}</h2>
-        {loads.isPending ? (
-          <TableSkeleton rows={3} label="Cargando las últimas cargas" />
-        ) : loads.isError ? (
-          <p role="alert" className="text-sm text-danger">{errorMessage(loads.error)}</p>
-        ) : loads.data.length === 0 ? (
-          <p className="text-sm text-text-secondary">Aún no se ha marcado ninguna carga.</p>
-        ) : (
-          <div className="relative overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full min-w-max text-left text-sm">
-              <caption className="sr-only">Últimas cargas en SIESA</caption>
+      <LoadsHistoryDialog
+        kind={kind}
+        title={legacy ? "Historial de cargas por ítem" : "Historial de cargas"}
+        open={showingHistory}
+        onOpenChange={setShowingHistory}
+      />
+    </div>
+  );
+}
+
+const HISTORY_PAGE = 10;
+
+/**
+ * The loads marked in SIESA, kept out of the way in a dialog (like the liquor tax's history):
+ * one compact row per load, newest first, ten per page. The API sends them all; they are paged here.
+ */
+function LoadsHistoryDialog({
+  kind,
+  title,
+  open,
+  onOpenChange,
+}: {
+  kind: ListKind;
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const loads = useLoads(kind);
+  const [page, setPage] = useState(1);
+  const items = loads.data ?? [];
+  const shown = items.slice((page - 1) * HISTORY_PAGE, page * HISTORY_PAGE);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setPage(1);
+        onOpenChange(next);
+      }}
+      isForm={false}
+      wide
+      title={title}
+      description="Cada carga marcada en SIESA: la lista, cuántos ítems, la fecha de activación y quién la marcó."
+    >
+      {loads.isPending ? (
+        <TableSkeleton rows={4} label="Cargando el historial de cargas" />
+      ) : loads.isError ? (
+        <p role="alert" className="text-sm text-danger">{errorMessage(loads.error)}</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-text-secondary">Aún no se ha marcado ninguna carga.</p>
+      ) : (
+        <div className="space-y-3">
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-max text-left text-[13px]">
+              <caption className="sr-only">{title}</caption>
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                 <tr>
-                  <th scope="col" className="px-3 py-2">Lista</th>
-                  <th scope="col" className="px-3 py-2 text-right">Ítems</th>
-                  <th scope="col" className="px-3 py-2">Activación</th>
-                  <th scope="col" className="px-3 py-2">Marcó la carga</th>
+                  <th scope="col" className="px-3 py-1.5">Lista</th>
+                  <th scope="col" className="px-3 py-1.5 text-right">Ítems</th>
+                  <th scope="col" className="px-3 py-1.5">Activación</th>
+                  <th scope="col" className="px-3 py-1.5">Marcó la carga</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {loads.data.map((load) => (
+                {shown.map((load) => (
                   <tr key={load.id}>
-                    <td className="px-3 py-2">
-                      <span className="font-mono">{load.price_list_id}</span>
-                      {load.price_list_name && <span className="text-text-secondary"> · {load.price_list_name}</span>}
+                    <td className="max-w-64 px-3 py-1.5">
+                      <span className="block truncate" title={load.price_list_name ?? undefined}>
+                        <span className="font-mono">{load.price_list_id}</span>
+                        {load.price_list_name && <span className="text-text-secondary"> · {load.price_list_name}</span>}
+                      </span>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(load.line_count)}</td>
-                    <td className="px-3 py-2 tabular-nums">{formatDay(load.activation_date)}</td>
-                    <td className="px-3 py-2">
-                      {load.created_by} <span className="text-text-secondary">· {formatDateTime(load.created_at)}</span>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{formatCount(load.line_count)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{formatDay(load.activation_date)}</td>
+                    <td className="px-3 py-1.5">
+                      <span className="block">{load.created_by}</span>
+                      <span className="block text-xs text-text-secondary">{formatDateTime(load.created_at)}</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </section>
-    </div>
+          <Pager page={page} size={HISTORY_PAGE} total={items.length} count={shown.length} onPageChange={setPage} />
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -183,6 +260,8 @@ function StagedListCard({
   canValidate,
   activation,
   secondary,
+  open,
+  onToggle,
 }: {
   kind: ListKind;
   group: StagedList;
@@ -191,10 +270,14 @@ function StagedListCard({
   activation: string;
   /** Under the buttons for every list: this list's load is the secondary way, to update it alone. */
   secondary: boolean;
+  /** Whether its items' table shows; the header and its buttons always do. */
+  open: boolean;
+  onToggle: () => void;
 }) {
   const [downloading, setDownloading] = useState<"xlsx" | "txt" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const titleId = useId();
+  const tableId = useId();
 
   const download = async (format: "xlsx" | "txt") => {
     setDownloading(format);
@@ -211,11 +294,26 @@ function StagedListCard({
     <section aria-labelledby={titleId} className="space-y-2 rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={titleId} className="text-base font-semibold">
-          <span className="font-mono">Lista {group.price_list_id}</span>
-          {group.price_list_name && <span className="font-normal text-text-secondary"> · {group.price_list_name}</span>}
-          <span className="ml-2 text-sm font-normal tabular-nums text-text-secondary">
-            {formatCount(group.item_count)} {group.item_count === 1 ? "ítem" : "ítems"}
-          </span>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls={tableId}
+            className="inline-flex items-center gap-1.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
+          >
+            <ChevronDown
+              className={cn("size-4 shrink-0 text-text-secondary transition-transform duration-150 motion-reduce:transition-none", !open && "-rotate-90")}
+              aria-hidden="true"
+            />
+            <span>
+              <span className="font-mono">Lista {group.price_list_id}</span>
+              {group.price_list_name && <span className="font-normal text-text-secondary"> · {group.price_list_name}</span>}
+              <span className="ml-2 text-sm font-normal tabular-nums text-text-secondary">
+                {formatCount(group.item_count)} {group.item_count === 1 ? "ítem" : "ítems"}
+              </span>
+              <span className="sr-only">{open ? ", ocultar sus ítems" : ", ver sus ítems"}</span>
+            </span>
+          </button>
         </h2>
         {canValidate && (
           <div className="flex flex-wrap gap-2">
@@ -233,7 +331,7 @@ function StagedListCard({
           </div>
         )}
       </div>
-      <div className="relative overflow-x-auto rounded-md border border-border">
+      <div id={tableId} hidden={!open} className="relative overflow-x-auto rounded-md border border-border">
         <table className="w-full min-w-max text-left text-sm">
           <caption className="sr-only">Ítems por cargar de la lista {group.price_list_id}</caption>
           <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
@@ -308,11 +406,11 @@ function AllListsActions({ kind, groups, activation }: { kind: ListKind; groups:
     <>
       <Button variant="outline" onClick={() => void download("xlsx")} disabled={downloading !== null} className="max-md:h-11">
         {downloading === "xlsx" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />}
-        Excel de todas
+        Excel general
       </Button>
       <Button variant="outline" onClick={() => void download("txt")} disabled={downloading !== null} className="max-md:h-11">
         {downloading === "txt" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
-        Plano de todas
+        Plano general
       </Button>
       <Button onClick={() => setConfirming(true)} className="max-md:h-11">
         <FileCheck2 aria-hidden="true" /> Marcar todas cargadas
