@@ -8,6 +8,7 @@ import {
   createInternalRequest,
   deleteInternalRequests,
   getInternalRequest,
+  getRequestApprovers,
   getTargetMargins,
   listInternalRequests,
   listRequestAttachments,
@@ -64,6 +65,16 @@ export function useCreateDirectRequest() {
     mutationFn: (input: DirectRequestInput) => createDirectRequest(input),
     retry: false,
     onSettled: () => client.invalidateQueries({ queryKey: internalRequestKeys.all }),
+  });
+}
+
+/** Who a request can go to; the suggestion depends on the customer, so it is read again per NIT. */
+export function useRequestApprovers(customerNit: string | null) {
+  return useQuery({
+    queryKey: [...internalRequestKeys.all, "approvers", customerNit],
+    queryFn: () => getRequestApprovers(customerNit),
+    staleTime: 10 * 60_000,
+    retry: false,
   });
 }
 

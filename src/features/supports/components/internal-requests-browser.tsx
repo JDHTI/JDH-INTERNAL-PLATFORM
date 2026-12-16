@@ -37,6 +37,7 @@ import type { RequestStatus } from "../types/request.types";
 import DeleteRequestsDialog from "./delete-requests-dialog";
 import DiscardDialog from "./discard-dialog";
 import { dateTime } from "./jdh-support";
+import { approverText } from "./approver-field";
 import { AttachmentPicker, EMPTY_ATTACHMENTS, RequestSupport, type AttachmentDraft } from "./request-attachments";
 
 /**
@@ -53,11 +54,23 @@ const th = "px-3 py-2.5 text-left text-xs font-semibold text-text-secondary";
 const td = "px-3 py-2.5 align-top";
 
 /**
- * BI reviews every request; whoever quotes sees their own. Two tabs: «Solicitudes pendientes»
- * and «Histórico de excepciones» (approved or rejected). Whoever may delete (`can_delete`: BI's
- * leader, superadmins) ticks requests and deletes them.
+ * Whose requests the list holds: all of them (BI), the ones assigned to a coordinator or
+ * director of the commercial master, or the ones the person asked for.
  */
-export default function InternalRequestsBrowser({ review }: { review: boolean }) {
+export type RequestScope = "review" | "assigned" | "own";
+
+/** Whether the person may decide it now: the API says so; older builds, by BI's permission. */
+const decidable = (request: InternalSupportRequest, review: boolean, me: SessionUser | undefined) =>
+  request.can_decide ?? (review && request.status === "pendiente" && !askedBy(request, me));
+
+/**
+ * BI reviews every request; a coordinator or director, the ones assigned to them; whoever quotes
+ * sees their own. Two tabs: «Solicitudes pendientes» and «Histórico de excepciones» (approved or
+ * rejected). Whoever may delete (`can_delete`: BI's leader, superadmins) ticks requests and
+ * deletes them.
+ */
+export default function InternalRequestsBrowser({ scope }: { scope: RequestScope }) {
+  const review = scope === "review";
   const panelId = useId();
   const [page, setPage] = useState(1);
   const [section, setSection] = useState<Section>("pendientes");
@@ -74,9 +87,15 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
   const me = useSession().data;
   const q = useDebouncedValue(text.trim());
   const query = useInternalRequests(
-    { page, size: 25, status, q: q || undefined, mine: !review },
+    {
+      page,
+      size: 25,
+      status,
+      q: q || undefined,
+      ...(scope === "own" ? { mine: true } : scope === "assigned" ? { assigned: true } : {}),
+    },
     true,
-    review ? "review" : "own"
+    scope
   );
   const chooseSection = (next: Section) => {
     setSection(next);
@@ -156,7 +175,9 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
                 : "Aún no hay excepciones rechazadas."
               : review
                 ? "No hay solicitudes pendientes. Llegan cuando alguien las pide desde una cotización o desde aquí."
-                : "No tienes solicitudes pendientes. Se piden desde una cotización, en las referencias que quedan bajo el margen mínimo."}
+                : scope === "assigned"
+                  ? "No tienes solicitudes pendientes asignadas. Cuando te asignen una, te llega a la campana."
+                  : "No tienes solicitudes pendientes. Se piden desde una cotización o con «Pedir margen autorizado»."}
         </p>
       ) : (
         <>
@@ -217,6 +238,7 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
                       <p className="font-medium tabular-nums">#{item.number}</p>
                       {item.kind_label && <p className="text-xs">{item.kind_label}</p>}
                       <p className="text-xs text-text-secondary">{item.requested_by} · {dateTime(item.created_at)}</p>
+                      {item.approver && <p className="text-xs text-text-secondary">Aprobador: {approverText(item.approver)}</p>}
                     </td>
                     <td className={td}>
                       <p>{item.customer_name ?? "Sin nombre"}</p>
@@ -233,7 +255,7 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
                     </td>
                     <td className={`${td} text-right`}>
                       <Button variant="outline" size="sm" onClick={() => setOpenId(item.id)} aria-label={`Ver solicitud ${item.number}`}>
-                        {review && item.status === "pendiente" && !askedBy(item, me) ? "Revisar" : "Ver"}
+                        {decidable(item, review, me) ? "Revisar" : "Ver"}
                       </Button>
                     </td>
                   </tr>
@@ -245,7 +267,7 @@ export default function InternalRequestsBrowser({ review }: { review: boolean })
         </>
       )}
       </div>
-      {openId && <InternalRequestDialog key={openId} id={openId} review={review} onClose={() => setOpenId(null)} />}
+      {openId && <InternalRequestDialog key={openId} id={openId} scope={scope} onClose={() => setOpenId(null)} />}
       <DeleteRequestsDialog
         ids={deleting ? [...ticked] : []}
         remove={remove}
@@ -273,12 +295,13 @@ function askedBy(request: InternalSupportRequest, me: SessionUser | undefined): 
   return by === me.email.toLowerCase() || by === me.displayName.trim().toLowerCase();
 }
 
-function InternalRequestDialog({ id, review, onClose }: { id: string; review: boolean; onClose: () => void }) {
-  const query = useInternalRequest(id, !review);
+function InternalRequestDialog({ id, scope, onClose }: { id: string; scope: RequestScope; onClose: () => void }) {
+  const review = scope === "review";
+  const query = useInternalRequest(id, scope === "own");
   const me = useSession().data;
   const data = query.data;
   const own = data ? askedBy(data, me) : false;
-  const canDecide = review && data?.status === "pendiente" && !own;
+  const canDecide = data ? decidable(data, review, me) : false;
 
   return (
     <Dialog
@@ -296,13 +319,13 @@ function InternalRequestDialog({ id, review, onClose }: { id: string; review: bo
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>Reintentar</Button>
         </Alert>
       ) : !data ? null : canDecide ? (
-        <DecisionForm key={data.version} request={data} onDone={onClose} onConflict={() => void query.refetch()} />
+        <DecisionForm key={data.version} request={data} canRemove={review} onDone={onClose} onConflict={() => void query.refetch()} />
       ) : (
         <div className="space-y-4">
           <RequestSummary request={data} />
           <ItemsTable request={data} />
-          {review && own && data.status === "pendiente" ? (
-            <p className="text-sm text-text-secondary">La pediste tú: la decide otra persona del área BI.</p>
+          {scope !== "own" && own && data.status === "pendiente" ? (
+            <p className="text-sm text-text-secondary">La pediste tú: la decide otra persona.</p>
           ) : (
             <DecisionSummary request={data} />
           )}
@@ -325,6 +348,13 @@ function RequestSummary({ request }: { request: InternalSupportRequest }) {
       <div><dt className="text-text-secondary">Fecha del pedido</dt><dd>{formatDay(request.requested_for)}</dd></div>
       <div><dt className="text-text-secondary">Solicitó</dt><dd>{request.requested_by} · {dateTime(request.created_at)}</dd></div>
       <div><dt className="text-text-secondary">Acordado con</dt><dd>{request.agreed_with}</dd></div>
+      <div>
+        <dt className="text-text-secondary">Aprobador</dt>
+        <dd>
+          {request.approver ? approverText(request.approver) : "BI"}
+          {request.approver?.admins_decide && <span className="block text-xs text-text-secondary">La deciden los administradores</span>}
+        </dd>
+      </div>
       <div className="sm:col-span-2"><dt className="text-text-secondary">Motivo</dt><dd className="whitespace-pre-wrap break-words">{request.reason}</dd></div>
     </dl>
   );
@@ -381,7 +411,14 @@ function ItemsTable({ request }: { request: InternalSupportRequest }) {
 }
 
 function DecisionSummary({ request }: { request: InternalSupportRequest }) {
-  if (request.status === "pendiente") return <p className="text-sm text-text-secondary">Pendiente de revisión por BI.</p>;
+  if (request.status === "pendiente") {
+    const who = !request.approver
+      ? "BI"
+      : request.approver.admins_decide
+        ? "los administradores o BI"
+        : `${request.approver.name} o BI`;
+    return <p className="text-sm text-text-secondary">Pendiente: la decide {who}.</p>;
+  }
   const validity =
     request.decision === "unica_vez"
       ? `Válido solo el ${formatDay(request.valid_from ?? request.requested_for)}.`
@@ -398,7 +435,18 @@ function DecisionSummary({ request }: { request: InternalSupportRequest }) {
   );
 }
 
-function DecisionForm({ request, onDone, onConflict }: { request: InternalSupportRequest; onDone: () => void; onConflict: () => void }) {
+function DecisionForm({
+  request,
+  canRemove,
+  onDone,
+  onConflict,
+}: {
+  request: InternalSupportRequest;
+  /** Removing a file stays with BI; the assigned person attaches only. */
+  canRemove: boolean;
+  onDone: () => void;
+  onConflict: () => void;
+}) {
   const mutation = useDecideInternalRequest();
   const queryClient = useQueryClient();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -511,7 +559,7 @@ function DecisionForm({ request, onDone, onConflict }: { request: InternalSuppor
     <>
       <form onSubmit={submit} className="space-y-5">
         <RequestSummary request={request} />
-        <RequestSupport request={request} canRemove />
+        <RequestSupport request={request} canRemove={canRemove} />
 
         <fieldset className="space-y-2" disabled={mutation.isPending}>
           <legend className="mb-2 text-sm font-medium">Decisión</legend>
