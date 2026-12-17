@@ -35,6 +35,8 @@ import PromoCheck from "./promo-check";
 type Download = "corta" | "grupos" | "datos";
 
 const NOT_USED = "";
+// Template columns the form schema does not list (in_form=False), so their row errors still read in Spanish.
+const TEMPLATE_ONLY_LABELS: Record<string, string> = { authorized_price: "Precio mínimo autorizado JDH" };
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("es-CO")} ${n === 1 ? one : many}`;
 
 /** Everything the load writes: created, updated, expired as missing, and retired (crossed or Validación No). */
@@ -89,7 +91,9 @@ export default function BulkLoad({ area }: { area: string }) {
   const [skipInvalid, setSkipInvalid] = useState(true);
 
   const labelOf = (field: string | null) =>
-    field ? (schema?.fields.find((spec) => spec.name === field)?.label ?? field) : "Fila completa";
+    field
+      ? (schema?.fields.find((spec) => spec.name === field)?.label ?? TEMPLATE_ONLY_LABELS[field] ?? field)
+      : "Fila completa";
 
   // Class, type, value, scope and dates come in each row of the template (or from the
   // supplier's profile); the only value asked for the whole load is the promotional warehouses
@@ -285,6 +289,11 @@ export default function BulkLoad({ area }: { area: string }) {
                   proveedor del Ajuste de criterios
                   {generalMinimum !== null ? ` (${formatPct(generalMinimum)})` : ""}. Puede ser 0 o negativo y debe quedar por
                   debajo del margen garantizado óptimo.
+                </p>
+                {/* API #221: the minimum price has its own template column; a file with it in Valor apoyo still loads. */}
+                <p>
+                  En el Precio mínimo autorizado, el precio va en la columna «Precio mínimo autorizado JDH»: en pesos, sin IVA,
+                  por la Unidad valor (Unidad o Caja), con SKU JDH. Un archivo que lo trae en Valor apoyo se sigue leyendo.
                 </p>
               </div>
             )}
