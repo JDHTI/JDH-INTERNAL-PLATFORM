@@ -8,7 +8,6 @@ import { Button } from "@/shared/components/ui/button";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Input } from "@/shared/components/ui/input";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
-import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -20,6 +19,7 @@ import BudgetActions from "./budget-actions";
 import BudgetKpis from "./budget-kpis";
 import BudgetTable, { foldKeys, useFolding, type Folding } from "./budget-table";
 import { HiddenReps, HideRepDialog } from "./hidden-reps";
+import TeamColorsDialog from "./team-colors-dialog";
 
 const NO_FILTERS: BudgetFilters = { regional: [], business_unit: [], team: [], salesperson: [], q: "" };
 
@@ -212,14 +212,8 @@ function ViewControls({ board, folding, teamColors }: { board: BudgetBoard; fold
   // With the filters applied, «everything open» is about the groups on screen now.
   const allOpen = keys.every((key) => !folding.folded.has(key));
   return (
-    <div role="group" aria-label="Vista de la tabla" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-      <label className="flex cursor-pointer items-center gap-2 text-sm max-md:min-h-11">
-        <Switch checked={teamColors.enabled} onCheckedChange={teamColors.setEnabled} aria-describedby="team-colors-hint" />
-        Colores de equipo
-        <span id="team-colors-hint" className="sr-only">
-          Pinta el subtotal de cada equipo y el borde de sus vendedores. Se guarda en este navegador.
-        </span>
-      </label>
+    <div role="group" aria-label="Vista de la tabla" className="flex flex-wrap items-center justify-end gap-2">
+      <TeamColorsDialog teams={board.options.teams} teamColors={teamColors} />
       <Button
         variant="outline"
         size="sm"

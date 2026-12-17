@@ -34,6 +34,11 @@ export interface Figures {
   customers: Decimal;
   /** Months with sales behind the average (the average only). */
   months: number | null;
+  /**
+   * Cash received from the rep's customers in the cut, up to yesterday (API #219). A rep can
+   * collect without selling. Null when the month's collection was not copied; absent before #219.
+   */
+  collection?: Decimal | null;
 }
 
 export interface RepBudget {
@@ -51,12 +56,18 @@ export interface RepBudget {
 /**
  * Budget against the real: `variation` = budget / last year − 1, `compliance` = sale / budget,
  * `margin_gap` = margin − budget margin (0.01 is a point), `customers_gap` = customers − budget.
+ * API #219 adds each figure's compliance (real / budget, a fraction) and the collection's gap in
+ * pesos; they are absent before it.
  */
 export interface Derived {
   variation: Decimal | null;
   compliance: Decimal | null;
   margin_gap: Decimal | null;
   customers_gap: Decimal | null;
+  margin_compliance?: Decimal | null;
+  customers_compliance?: Decimal | null;
+  collection_compliance?: Decimal | null;
+  collection_gap?: Decimal | null;
 }
 
 /** The sales of customers with no rep: shown apart, never editable. */

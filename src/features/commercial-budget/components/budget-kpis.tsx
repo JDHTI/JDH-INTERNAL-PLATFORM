@@ -2,7 +2,7 @@
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
-import { toNumber } from "@/shared/lib/format";
+import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 import {
@@ -12,6 +12,7 @@ import {
   formatPesos,
   formatPoints,
   formatSignedCount,
+  formatSignedPesos,
   shortPeriod,
   windowLabel,
 } from "../lib/format";
@@ -24,6 +25,12 @@ const toneText: Record<Tone, string> = {
   success: "text-success",
   danger: "text-danger",
   neutral: "text-text-secondary",
+};
+
+const toneFill: Record<Tone, string> = {
+  success: "bg-success",
+  danger: "bg-danger",
+  neutral: "bg-primary",
 };
 
 /** A change with its arrow: the direction never rests on the color alone. */
@@ -47,10 +54,54 @@ function Tile({ label, children, className }: { label: string; children: React.R
   );
 }
 
+/** Progress against the budget, filled up to 100 %, with the business-day pace marked when given. */
+function Bar({ compliance, tone, pace, className }: { compliance: number | null; tone: Tone; pace?: number | null; className?: string }) {
+  const fill = compliance === null ? 0 : Math.min(Math.max(compliance, 0), 1);
+  return (
+    <div className={cn("relative rounded-full bg-canvas-subtle", className)} aria-hidden="true">
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none", toneFill[tone])}
+        style={{ width: `${fill * 100}%` }}
+      />
+      {pace !== null && pace !== undefined && (
+        // The pace mark: where the figure should be today.
+        <div className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-text-primary" style={{ left: `calc(${pace * 100}% - 1px)` }} />
+      )}
+    </div>
+  );
+}
+
+/** «95,29 % cumplido», in the bar's color. */
+function Compliance({ value, tone, large = false }: { value: Decimal | null | undefined; tone: Tone; large?: boolean }) {
+  return (
+    <p>
+      <span className={cn("font-semibold tabular-nums", large ? "text-2xl" : "text-base", tone === "neutral" ? "text-text-primary" : toneText[tone])}>
+        {formatPercent(value)}
+      </span>
+      <span className="ml-1.5 text-[13px] text-text-secondary">cumplido</span>
+    </p>
+  );
+}
+
+/**
+ * The share of the budget the month should carry by now: the business days gone while it runs,
+ * all of it once over, nothing to compare in a month still ahead.
+ */
+function expectedShare(pace: MonthPace | null, finished: boolean): number | null {
+  if (pace?.running) return pace.share;
+  return finished ? 1 : null;
+}
+
+/** Ahead of the pace (or over the budget once closed) is green; behind is red. */
+function paceTone(compliance: number | null, expected: number | null): Tone {
+  if (compliance === null || expected === null) return "neutral";
+  return compliance - expected >= 0 ? "success" : "danger";
+}
+
 /**
  * The company figures as the filters leave them. The month's sale against its budget leads,
- * with the business-day pace marked on the bar; margin, customers, the other months and the
- * collection budget follow.
+ * with the business-day pace marked on the bar; margin, customers and collection follow, each
+ * with its gap and its compliance, and the sale against the other months.
  */
 export default function BudgetKpis({ board }: { board: BudgetBoard }) {
   const { totals, window } = board;
@@ -62,30 +113,38 @@ export default function BudgetKpis({ board }: { board: BudgetBoard }) {
   const lastYear = toNumber(totals.last_year.net);
   const average = toNumber(totals.average.net);
   const against = (other: number | null) => (other ? basis / other - 1 : null);
-  const marginGap = toNumber(totals.derived.margin_gap);
-  const customersGap = toNumber(totals.derived.customers_gap);
   const vsLastYear = against(lastYear);
   const vsAverage = against(average);
+  const running = pace?.running ?? false;
+
+  const marginCompliance = toNumber(totals.derived.margin_compliance ?? null);
+  const customersCompliance = toNumber(totals.derived.customers_compliance ?? null);
 
   return (
     <section aria-label="Cifras del mes" className="@container">
       <div className="grid gap-3">
         <SalesAgainstBudget board={board} pace={pace} projection={projection} />
         <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4">
-          <Tile label="Margen del mes">
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPercent(totals.current.margin)}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-secondary">
-              <Delta value={marginGap} text={formatPoints(totals.derived.margin_gap)} />
-              <span>frente al ppto de {formatPercent(totals.budget_margin)}</span>
-            </p>
-          </Tile>
-          <Tile label="Clientes con compra">
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{formatCount(totals.current.customers)}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-secondary">
-              <Delta value={customersGap} text={formatSignedCount(totals.derived.customers_gap)} />
-              <span>frente al ppto de {formatCount(totals.budget_customers)}</span>
-            </p>
-          </Tile>
+          <BudgetTile
+            label="Margen del mes"
+            value={formatPercent(totals.current.margin)}
+            gap={<Delta value={toNumber(totals.derived.margin_gap)} text={formatPoints(totals.derived.margin_gap)} />}
+            budget={totals.budget_margin === null ? null : `frente al ppto de ${formatPercent(totals.budget_margin)}`}
+            noBudget="Sin presupuesto de margen cargado"
+            compliance={totals.derived.margin_compliance}
+            // A margin is a ratio, not a sum that grows with the month: it meets the budget or not.
+            tone={marginCompliance === null ? "neutral" : marginCompliance >= 1 ? "success" : "danger"}
+          />
+          <BudgetTile
+            label="Clientes con compra"
+            value={formatCount(totals.current.customers)}
+            gap={<Delta value={toNumber(totals.derived.customers_gap)} text={`${formatSignedCount(totals.derived.customers_gap)} clientes`} />}
+            budget={totals.budget_customers === null ? null : `frente al ppto de ${formatCount(totals.budget_customers)}`}
+            noBudget="Sin presupuesto de clientes cargado"
+            compliance={totals.derived.customers_compliance}
+            // Customers add up during the month: short of the budget is red only once it is over.
+            tone={customersCompliance === null ? "neutral" : customersCompliance >= 1 ? "success" : running ? "neutral" : "danger"}
+          />
           <Tile label={projection !== null ? "Cierre proyectado contra" : "Venta del mes contra"}>
             <dl className="mt-1.5 space-y-1 text-[13px]">
               <div className="flex items-baseline justify-between gap-2">
@@ -105,12 +164,100 @@ export default function BudgetKpis({ board }: { board: BudgetBoard }) {
               El ppto pide {formatChange(totals.derived.variation)} sobre {shortPeriod(window.last_year)}
             </p>
           </Tile>
-          <Tile label="Recaudo presupuestado">
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPesos(totals.budget_collection)}</p>
-          </Tile>
+          <CollectionTile board={board} pace={pace} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** Margin or customers: the figure, its gap against the budget and how much of it is met. */
+function BudgetTile({
+  label,
+  value,
+  gap,
+  budget,
+  noBudget,
+  compliance,
+  tone,
+}: {
+  label: string;
+  value: string;
+  gap: React.ReactNode;
+  /** «frente al ppto de 18,00 %», or null without a budget. */
+  budget: string | null;
+  noBudget: string;
+  compliance: Decimal | null | undefined;
+  tone: Tone;
+}) {
+  return (
+    <Tile label={label}>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      {budget === null ? (
+        <p className="mt-1 text-[13px] text-text-secondary">{noBudget}</p>
+      ) : (
+        <>
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-secondary">
+            {gap}
+            <span>{budget}</span>
+          </p>
+          <Bar compliance={toNumber(compliance ?? null)} tone={tone} className="mt-3 h-2" />
+          <div className="mt-2">
+            <Compliance value={compliance} tone={tone} />
+          </div>
+        </>
+      )}
+    </Tile>
+  );
+}
+
+/**
+ * The cash received against its budget, paced by business days like the sale. A month whose
+ * collection is not copied yet (an old one, or one closed before it was) shows the budget only.
+ */
+function CollectionTile({ board, pace }: { board: BudgetBoard; pace: MonthPace | null }) {
+  const { totals } = board;
+  const collection = totals.current.collection ?? null;
+  const budget = toNumber(totals.budget_collection);
+  const compliance = toNumber(totals.derived.collection_compliance ?? null);
+  const running = pace?.running ?? false;
+  const expected = expectedShare(pace, board.period.is_finished);
+  const tone = paceTone(compliance, expected);
+
+  if (collection === null) {
+    return (
+      <Tile label="Recaudo del mes">
+        <p className="mt-1 text-[13px] text-text-secondary">Recaudo aún no copiado</p>
+        <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPesos(totals.budget_collection)}</p>
+        <p className="text-[13px] text-text-secondary">{budget === null ? "Sin presupuesto de recaudo cargado" : "presupuestados"}</p>
+      </Tile>
+    );
+  }
+
+  const gap = toNumber(totals.derived.collection_gap ?? null);
+  return (
+    <Tile label="Recaudo del mes">
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPesos(collection)}</p>
+      <p className="text-[13px] text-text-secondary">
+        {budget === null ? "Sin presupuesto de recaudo cargado" : `de ${formatPesos(totals.budget_collection)} presupuestados`}
+      </p>
+      {budget !== null && (
+        <>
+          <Bar compliance={compliance} tone={tone} pace={running && pace ? pace.share : null} className="mt-3 h-2" />
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <Compliance value={totals.derived.collection_compliance} tone={tone} />
+            <span className="text-[13px]">
+              <Delta value={gap} text={formatSignedPesos(totals.derived.collection_gap)} />
+            </span>
+          </div>
+          {running && pace && compliance !== null && pace.elapsed > 0 && (
+            <p className="mt-1 text-xs text-text-secondary">
+              {compliance >= pace.share ? "Adelante" : "Atrás"} del ritmo: {formatPercent(String(pace.share))} a {pace.elapsed} de {pace.total} días hábiles
+            </p>
+          )}
+        </>
+      )}
+    </Tile>
   );
 }
 
@@ -119,11 +266,9 @@ function SalesAgainstBudget({ board, pace, projection }: { board: BudgetBoard; p
   const budget = toNumber(totals.budget_sales);
   const compliance = toNumber(totals.derived.compliance);
   const running = pace?.running ?? false;
-  // The share of the budget the month should carry by now: the business days gone, or all of it once over.
-  const expected = running && pace ? pace.share : board.period.is_finished ? 1 : null;
+  const expected = expectedShare(pace, board.period.is_finished);
   const gap = compliance !== null && expected !== null ? compliance - expected : null;
-  const tone: Tone = gap === null ? "neutral" : gap >= 0 ? "success" : "danger";
-  const fill = compliance === null ? 0 : Math.min(Math.max(compliance, 0), 1);
+  const tone = paceTone(compliance, expected);
 
   return (
     <Tile label="Venta del mes contra el presupuesto" className="px-5 py-4">
@@ -136,27 +281,10 @@ function SalesAgainstBudget({ board, pace, projection }: { board: BudgetBoard; p
 
       {budget !== null && (
         <>
-          <div className="relative mt-4 h-3 rounded-full bg-canvas-subtle" aria-hidden="true">
-            <div
-              className={cn(
-                "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
-                tone === "danger" ? "bg-danger" : tone === "success" ? "bg-success" : "bg-primary"
-              )}
-              style={{ width: `${fill * 100}%` }}
-            />
-            {running && pace && (
-              // The pace mark: where the sale should be today.
-              <div className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-text-primary" style={{ left: `calc(${pace.share * 100}% - 1px)` }} />
-            )}
-          </div>
+          <Bar compliance={compliance} tone={tone} pace={running && pace ? pace.share : null} className="mt-4 h-3" />
 
           <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <p>
-              <span className={cn("text-2xl font-semibold tabular-nums", tone === "neutral" ? "text-text-primary" : toneText[tone])}>
-                {formatPercent(totals.derived.compliance)}
-              </span>
-              <span className="ml-1.5 text-[13px] text-text-secondary">cumplido</span>
-            </p>
+            <Compliance value={totals.derived.compliance} tone={tone} large />
             {gap !== null && expected !== null && (
               <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-secondary">
                 <Delta value={gap} text={formatPoints(String(gap))} />

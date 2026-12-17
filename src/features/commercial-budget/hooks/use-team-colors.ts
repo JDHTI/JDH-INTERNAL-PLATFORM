@@ -74,6 +74,8 @@ export interface TeamColors {
   setEnabled: (enabled: boolean) => void;
   /** The team's color, or null when colors are off or the row has no team. */
   colorOf: (team: string | null) => PaletteKey | null;
+  /** The team's color whether colors are on or off: what «Colores de equipo» shows. */
+  colorFor: (team: string) => PaletteKey;
   isCustom: (team: string) => boolean;
   setColor: (team: string, color: PaletteKey) => void;
   reset: (team: string) => void;
@@ -89,6 +91,7 @@ export function useTeamColors(): TeamColors {
     enabled: stored.enabled,
     setEnabled: (enabled) => update((current) => ({ ...current, enabled })),
     colorOf: (team) => (stored.enabled && team ? (stored.overrides[team] ?? autoColor(team)) : null),
+    colorFor: (team) => stored.overrides[team] ?? autoColor(team),
     isCustom: (team) => team in stored.overrides,
     setColor: (team, color) =>
       update((current) => {
