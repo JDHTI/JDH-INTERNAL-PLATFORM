@@ -58,14 +58,19 @@ export const REVIEW_HELP: Record<ReviewView, string> = {
   cargada: "Ya se cargó en SIESA. Cambiar su precio empieza otra revisión.",
 };
 
+/** Loaded, but SIESA kept another price (API #220): the item has to be loaded again. */
+export const NOT_APPLIED_HELP =
+  "El precio vigente en SIESA no es el que se cargó. Vuelve a poner el precio para enviarla a «Por cargar».";
+
 /** The filters of a list update's table: the item's review and its margin band. */
-export type ListFilter = "all" | ReviewView | MarginBand | "alerta";
+export type ListFilter = "all" | ReviewView | "no_aplicada" | MarginBand | "alerta";
 
 export const LIST_FILTERS: Record<Exclude<ListFilter, "all">, (line: QuotationLine) => boolean> = {
   sin_marcar: (line) => reviewOf(line) === "sin_marcar",
   por_validar: (line) => reviewOf(line) === "por_validar",
   validada: (line) => reviewOf(line) === "validada",
   cargada: (line) => reviewOf(line) === "cargada",
+  no_aplicada: (line) => line.not_applied === true,
   alza: (line) => marginBand(line) === "alza",
   objetivo: (line) => marginBand(line) === "objetivo",
   encima: (line) => marginBand(line) === "encima",
@@ -122,3 +127,6 @@ export const REVIEW_FILTERS: { key: ReviewView; label: string }[] = [
   { key: "validada", label: "Validadas" },
   { key: "cargada", label: "Cargadas" },
 ];
+
+/** After «Cargadas» on the main lists board only: the API decides it on each sync. */
+export const NOT_APPLIED_FILTER = { key: "no_aplicada" as const, label: "No aplicadas en SIESA", help: NOT_APPLIED_HELP };

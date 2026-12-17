@@ -49,7 +49,7 @@ import {
   suggestedMargin,
   supplierOf,
 } from "../lib/line-status";
-import { REVIEW_HELP, REVIEW_LABELS, type ReviewView, reviewOf } from "../lib/list-review";
+import { NOT_APPLIED_HELP, REVIEW_HELP, REVIEW_LABELS, type ReviewView, reviewOf } from "../lib/list-review";
 import { offerAmounts } from "../lib/offer";
 import { APPLIED_LOOK, appliedKinds } from "../lib/support-kinds";
 import type { QuotationLine, ReviewStatus, StockTotal } from "../types/quotations.types";
@@ -879,10 +879,20 @@ export function ReviewChip({ line }: { line: QuotationLine }) {
   const view = reviewOf(line);
   const Icon = REVIEW_ICON[view];
   const who = line.reviewed_by && view !== "sin_marcar" ? ` · ${line.reviewed_by}` : "";
-  return (
+  const chip = (
     <Badge tone={REVIEW_TONE[view]} className="shrink-0 px-1.5 py-0 text-xs" title={`${REVIEW_HELP[view]}${who}`}>
       <Icon aria-hidden="true" /> {REVIEW_LABELS[view]}
     </Badge>
+  );
+  if (!line.not_applied) return chip;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {chip}
+      <Badge tone="warning" className="shrink-0 px-1.5 py-0 text-xs" title={NOT_APPLIED_HELP}>
+        <AlertTriangle aria-hidden="true" /> No aplicada en SIESA
+        <span className="sr-only">. {NOT_APPLIED_HELP}</span>
+      </Badge>
+    </span>
   );
 }
 

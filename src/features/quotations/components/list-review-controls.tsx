@@ -3,7 +3,14 @@
 import { cn } from "@/shared/lib/utils";
 
 import { formatCount } from "../lib/format";
-import { BOARD_MARGIN_FILTERS, LIST_FILTERS, type ListFilter, MARGIN_FILTERS, REVIEW_FILTERS } from "../lib/list-review";
+import {
+  BOARD_MARGIN_FILTERS,
+  LIST_FILTERS,
+  type ListFilter,
+  MARGIN_FILTERS,
+  NOT_APPLIED_FILTER,
+  REVIEW_FILTERS,
+} from "../lib/list-review";
 import type { QuotationLine } from "../types/quotations.types";
 
 const TONE_TEXT = { success: "text-success", warning: "text-warning", danger: "text-danger" } as const;
@@ -81,7 +88,7 @@ export function ListFilters({
     >
       {withReview && <div className="space-y-1">
         <h2 className="px-3 text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">Revisión de los ítems</h2>
-        <div className="grid grid-cols-2 gap-1 @lg:grid-cols-5">
+        <div className={cn("grid grid-cols-2 gap-1", board ? "@lg:grid-cols-3 @6xl:grid-cols-6" : "@lg:grid-cols-5")}>
           <FilterButton
             label="Todos"
             count={total ?? lines.length}
@@ -99,6 +106,16 @@ export function ListFilters({
               onClick={() => toggle(item.key)}
             />
           ))}
+          {board && (
+            <FilterButton
+              label={NOT_APPLIED_FILTER.label}
+              count={count(NOT_APPLIED_FILTER.key)}
+              help={NOT_APPLIED_FILTER.help}
+              tone="warning"
+              pressed={active === NOT_APPLIED_FILTER.key}
+              onClick={() => toggle(NOT_APPLIED_FILTER.key)}
+            />
+          )}
         </div>
       </div>}
       <div className="space-y-1">

@@ -578,6 +578,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
             (item.counts.por_asignar ?? 0) > 0
               ? `${formatCount(item.counts.por_asignar ?? 0)} con existencia en sus bodegas que la lista aún no tiene (por asignar)`
               : null,
+            (item.counts.no_aplicada ?? 0) > 0
+              ? `${formatCount(item.counts.no_aplicada ?? 0)} cargadas que SIESA no aplicó: vuelve a poner su precio para enviarlas a «Por cargar»`
+              : null,
             item.warehouses && item.warehouses.length > 0 ? `Bodegas: ${item.warehouses.join(", ")}` : null,
             item.built_at ? `Leída de SIESA el ${formatDateTime(item.built_at)}` : null,
             ...item.warnings.map((warning) => warning.label),
@@ -594,6 +597,9 @@ function ListsPanel({ lists, sync, syncEnabled, canManage }: { lists: BoardList[
                 {item.quotation_id === null ? "Sin armar" : `${formatCount(item.line_count)} referencias`}
                 {(item.counts.por_asignar ?? 0) > 0 && (
                   <span className="text-warning"> · {formatCount(item.counts.por_asignar ?? 0)} por asignar</span>
+                )}
+                {(item.counts.no_aplicada ?? 0) > 0 && (
+                  <span className="text-warning"> · {formatCount(item.counts.no_aplicada ?? 0)} no aplicadas</span>
                 )}
               </span>
               <span className="sr-only">. {details}</span>
@@ -1065,14 +1071,20 @@ function PriceCell({ row, editable, wide = false }: { row: BoardRow; editable: b
   const [text, setText] = useState(stored);
   const [error, setError] = useState<string | null>(null);
   const [synced, setSynced] = useState(stored);
+  // Typed in since the last save: a row not applied in SIESA resends the same price only then
+  // (or with Enter), not when the focus merely passes through the field.
+  const [touched, setTouched] = useState(false);
   if (stored !== synced) {
     // The row changed on the server (a bulk action, another person): show its value.
     setSynced(stored);
     setText(stored);
   }
-  const commit = () => {
+  const resend = row.not_applied === true;
+  const commit = (enter = false) => {
     const clean = text.replace(/[.\s$]/g, "").trim();
-    if (clean === stored) return;
+    // A row loaded but not applied in SIESA (API #220): the same price sends it back to «Por cargar».
+    if (clean === stored && !(resend && clean !== "" && (enter || touched))) return;
+    setTouched(false);
     if (clean !== "" && !/^\d+$/.test(clean)) {
       setError("Escribe el precio en pesos enteros, sin decimales.");
       return;
@@ -1092,19 +1104,22 @@ function PriceCell({ row, editable, wide = false }: { row: BoardRow; editable: b
         inputMode="numeric"
         autoComplete="off"
         value={text}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
+        onChange={(event) => {
+          setText(event.target.value);
+          setTouched(true);
+        }}
+        onBlur={() => commit()}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            commit();
+            commit(true);
           }
         }}
         disabled={disabled}
         placeholder={disabled ? "" : "Sin cambio"}
-        aria-label={`Precio nuevo de ${row.description ?? row.sku} en la lista ${row.price_list_id}, sin IVA`}
+        aria-label={`Precio nuevo de ${row.description ?? row.sku} en la lista ${row.price_list_id}, sin IVA${resend ? ". No aplicada en SIESA: Enter con el mismo precio la envía a Por cargar" : ""}`}
         aria-invalid={error ? true : undefined}
-        title={error ?? undefined}
+        title={error ?? (resend ? "No aplicada en SIESA: pulsa Enter, aun con el mismo precio, para enviarla a «Por cargar»." : undefined)}
         className={cn("bg-surface text-right tabular-nums", wide ? "h-11 w-40" : "h-8 w-full min-w-24", error && "border-danger")}
       />
       {error && <span role="alert" className="block text-xs text-danger">{error}</span>}
