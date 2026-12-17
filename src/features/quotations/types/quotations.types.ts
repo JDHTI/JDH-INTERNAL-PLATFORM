@@ -204,6 +204,8 @@ export type BoardChip =
   | "por_validar"
   | "validada"
   | "cargada"
+  /** Loaded, but SIESA kept another price after the next sync (API #220). */
+  | "no_aplicada"
   | "alza"
   | "objetivo"
   | "encima"
@@ -218,7 +220,7 @@ export interface BoardList {
   quotation_id: string | null;
   built_at: string | null;
   line_count: number;
-  /** Rows of each review state: sin_marcar, por_validar, validada, cargada. */
+  /** Rows of each review state: sin_marcar, por_validar, validada, cargada; `no_aplicada` only when there are some (API #220). */
   counts: Record<string, number>;
   warnings: QuotationWarning[];
   /** The list's own warehouses (001: MDE1, MDE3). API #140; absent before it. */
@@ -859,6 +861,12 @@ export interface QuotationLine {
   note?: string | null;
   load_id?: string | null;
   loaded?: boolean;
+  /**
+   * Main lists board (API #220): marked loaded, but the list synced after the load (on or after
+   * its activation date) still has another price in SIESA. Putting the price again, the same one
+   * included, sends it back validated to «Por cargar». The API decides it; absent before #220.
+   */
+  not_applied?: boolean;
 }
 
 /** `lista`: a reference with a price in force on the list a list update starts from. */
