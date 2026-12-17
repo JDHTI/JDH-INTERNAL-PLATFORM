@@ -1,22 +1,12 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, EyeOff, History, RotateCcw, Users } from "lucide-react";
+import { ChevronDown, EyeOff, History, Users } from "lucide-react";
 
 import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
-import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import {
-  ColorSwatches,
-  colorStyle,
-  colorTint,
-  hasColor,
-  PALETTE_KEYS,
-  PALETTE_LABELS,
-  type PaletteKey,
-} from "@/shared/components/ui/palette-color";
+import { colorStyle, colorTint, type PaletteKey } from "@/shared/components/ui/palette-color";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -62,13 +52,18 @@ const FIELD_LABELS: Record<BudgetField, string> = {
   budget_collection: "Presupuesto de recaudo",
 };
 
-/** The cells of one cut: sale, margin and customers. */
-function FigureCells({ figures, first = false }: { figures: Figures; first?: boolean }) {
+/** The cells of one cut: sale, margin and customers; the month adds what was collected. */
+function FigureCells({ figures, first = false, collection = false }: { figures: Figures; first?: boolean; collection?: boolean }) {
   return (
     <>
       <td className={cn(num, first && groupStart)}>{formatPesos(figures.net)}</td>
       <td className={num}>{formatPercent(figures.margin)}</td>
       <td className={num}>{formatCount(figures.customers)}</td>
+      {collection && (
+        <td className={num} title={figures.collection === null ? "Recaudo aún no copiado" : undefined}>
+          {formatPesos(figures.collection)}
+        </td>
+      )}
     </>
   );
 }
@@ -79,7 +74,7 @@ function TotalCells({ totals }: { totals: Totals }) {
     <>
       <FigureCells figures={totals.last_year} first />
       <FigureCells figures={totals.average} first />
-      <FigureCells figures={totals.current} first />
+      <FigureCells figures={totals.current} first collection />
       <td className={cn(num, groupStart)}>{formatPesos(totals.budget_sales)}</td>
       <td className={num}>{formatPercent(totals.budget_margin)}</td>
       <td className={num}>{formatCount(totals.budget_customers)}</td>
@@ -213,7 +208,7 @@ export default function BudgetTable({
   return (
     <>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <table className="w-full min-w-[86rem] text-left text-[13px]">
+        <table className="w-full min-w-[92rem] text-left text-[13px]">
           <caption className="sr-only">Presupuesto comercial de {period} por regional, equipo y vendedor</caption>
           <thead className="bg-canvas-subtle text-[11px] uppercase tracking-[0.06em] text-text-secondary">
             <tr>
@@ -226,7 +221,7 @@ export default function BudgetTable({
               <th scope="colgroup" colSpan={3} className={cn(th, groupStart, "text-center")}>
                 {averageLabel}
               </th>
-              <th scope="colgroup" colSpan={3} className={cn(th, groupStart, "text-center")}>
+              <th scope="colgroup" colSpan={4} className={cn(th, groupStart, "text-center")}>
                 {shortPeriod(board.window.current)}
               </th>
               <th scope="colgroup" colSpan={4} className={cn(th, groupStart, "text-center")}>
@@ -240,9 +235,10 @@ export default function BudgetTable({
               </th>
             </tr>
             <tr>
-              {[0, 1, 2].map((group) => (
+              {[0, 1].map((group) => (
                 <SubHeaders key={group} labels={["Venta", "Margen", "Clientes"]} />
               ))}
+              <SubHeaders labels={["Venta", "Margen", "Clientes", "Recaudo"]} />
               <SubHeaders labels={["Venta", "% margen", "# clientes", "Recaudo"]} />
             </tr>
           </thead>
@@ -276,7 +272,6 @@ export default function BudgetTable({
                           onToggle={() => toggle(teamKey)}
                           count={team.rows.length}
                           color={color}
-                          colorControl={color && teamName ? <TeamColorPicker team={teamName} color={color} teamColors={teamColors} /> : null}
                         />
                         {teamOpen &&
                           team.rows.map((row) => (
@@ -332,7 +327,6 @@ function GroupRow({
   onToggle,
   count,
   color = null,
-  colorControl = null,
 }: {
   level: "regional" | "team";
   label: string;
@@ -342,7 +336,6 @@ function GroupRow({
   count: number;
   /** A team's color: the row takes its tint (DESIGN.md §7.7); the figures stay in text color. */
   color?: PaletteKey | null;
-  colorControl?: React.ReactNode;
 }) {
   const regional = level === "regional";
   return (
@@ -372,10 +365,9 @@ function GroupRow({
             <span className="min-w-0 truncate" title={label}>{label}</span>
             <span className={cn("shrink-0 text-xs font-normal tabular-nums", color ? "text-text-primary" : "text-text-secondary")}>· {formatCount(count)}</span>
           </button>
-          {colorControl}
         </div>
       </th>
-      {totals ? <TotalCells totals={totals} /> : <td colSpan={15} />}
+      {totals ? <TotalCells totals={totals} /> : <td colSpan={16} />}
     </tr>
   );
 }
@@ -455,7 +447,7 @@ function RepRowView({
       </td>
       <td className={num}>{formatPercent(row.average.margin)}</td>
       <td className={num}>{formatCount(row.average.customers)}</td>
-      <FigureCells figures={row.current} first />
+      <FigureCells figures={row.current} first collection />
       {(["budget_sales", "budget_margin", "budget_customers", "budget_collection"] as const).map((field, index) => (
         <td key={field} className={cn("px-1.5 py-1 text-right", index === 0 && groupStart)}>
           <BudgetCell period={period} row={row} field={field} editable={editable} />
@@ -467,48 +459,9 @@ function RepRowView({
   );
 }
 
-/** The swatch on a team's subtotal: pick its color from the palette, or go back to the automatic one. */
-function TeamColorPicker({ team, color, teamColors }: { team: string; color: PaletteKey; teamColors: TeamColors }) {
-  const custom = teamColors.isCustom(team);
-  return (
-    <Popover.Root>
-      <Popover.Trigger
-        aria-label={`Color del equipo ${team}: ${PALETTE_LABELS[color]}. Cambiar`}
-        title="Cambiar el color del equipo"
-        className="flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-canvas-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-md:size-11"
-      >
-        <span aria-hidden="true" style={colorStyle(color)} className="size-3 rounded-full bg-[var(--item-color)] ring-1 ring-border-control" />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
-          <Popover.Popup className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface-raised p-4 text-left text-text-primary shadow-modal outline-none">
-            <Popover.Title className="truncate text-sm font-semibold">{team}</Popover.Title>
-            <Popover.Description className="mt-0.5 text-[13px] font-normal text-text-secondary">
-              Solo en tu navegador. {custom ? "Elegiste este color." : "Color automático, el mismo para todos."}
-            </Popover.Description>
-            <div className="mt-3 font-normal">
-              <ColorSwatches
-                legend="Color"
-                value={color}
-                onChange={(next) => hasColor(next) && teamColors.setColor(team, next)}
-                options={PALETTE_KEYS.map((key) => ({ value: key, label: PALETTE_LABELS[key] }))}
-              />
-            </div>
-            {custom && (
-              <Button variant="ghost" size="sm" className="mt-3 max-md:h-11" onClick={() => teamColors.reset(team)}>
-                <RotateCcw aria-hidden="true" /> Restablecer
-              </Button>
-            )}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
 const PARSE_ERROR: Record<BudgetField, string> = {
   budget_sales: "Escribe la venta en pesos enteros, sin decimales.",
-  budget_margin: "Escribe el margen en puntos, entre −100 y 100: 18 o 18,5.",
+  budget_margin: "Escribe el margen en puntos, entre −100 y 100: 18 o 18,55.",
   budget_customers: "Escribe los clientes en números enteros.",
   budget_collection: "Escribe el recaudo en pesos enteros, sin decimales.",
 };
@@ -590,7 +543,7 @@ function BudgetCell({ period, row, field, editable }: { period: Period; row: Rep
           title={error ?? undefined}
           className={cn(
             "h-7 w-full bg-surface text-right text-[13px] tabular-nums max-md:h-11",
-            field === "budget_margin" ? "min-w-16 pr-5" : field === "budget_customers" ? "min-w-14" : "min-w-28",
+            field === "budget_margin" ? "min-w-20 pr-5" : field === "budget_customers" ? "min-w-14" : "min-w-28",
             error && "border-danger"
           )}
         />
