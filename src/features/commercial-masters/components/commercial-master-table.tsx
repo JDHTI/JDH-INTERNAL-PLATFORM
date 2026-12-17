@@ -230,7 +230,8 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         )}
         {master.key === "productos" && canManage && (
           <Button variant="outline" className="lg:ml-auto" onClick={() => setUpdatingMargins(true)}>
-            <FileSpreadsheet aria-hidden="true" /> Actualizar márgenes
+            {/* The file no longer writes the channel margins (API #222): only notes and liquor tax. */}
+            <FileSpreadsheet aria-hidden="true" /> Observaciones e impuesto
           </Button>
         )}
       </div>

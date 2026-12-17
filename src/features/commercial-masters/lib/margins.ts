@@ -2,6 +2,9 @@ import { toNumber, type Decimal } from "@/shared/lib/format";
 
 import type { MarginField, MarginSource } from "../types/commercial-master.types";
 
+/** The note beside the channel margins wherever they show read-only (API #222). */
+export const CHANNEL_MARGINS_HELP = "Los márgenes por canal salen de Ajuste de márgenes: el margen del proveedor, corregido por excepciones.";
+
 export const MARGIN_LABELS: Record<MarginField, string> = {
   margin_list: "Food Service",
   margin_wholesale: "Mayoristas",
@@ -13,7 +16,18 @@ export const MARGIN_LABELS: Record<MarginField, string> = {
 export const MARGIN_SOURCE_LABELS: Record<MarginSource, string> = {
   importacion: "Importación de Excel",
   manual: "Edición manual",
+  regla: "Ajuste de márgenes",
 };
+
+/**
+ * Where a channel margin came from (`margin_rules`, API #222): «Proveedor», «Excepción», or null
+ * when no rule gave it (the supplier has no margin, or the rules are not on yet).
+ */
+export function marginRuleLabel(rule: string | null | undefined): string | null {
+  if (rule === "proveedor") return "Proveedor";
+  if (rule?.startsWith("excepcion")) return "Excepción";
+  return null;
+}
 
 const percent = new Intl.NumberFormat("es-CO", { style: "percent", maximumFractionDigits: 2 });
 

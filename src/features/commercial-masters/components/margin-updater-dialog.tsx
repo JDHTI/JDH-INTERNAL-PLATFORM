@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import { Alert } from "@/shared/components/ui/alert";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
@@ -26,7 +27,14 @@ const LISTED_SKUS = 30;
  */
 export default function MarginUpdaterDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()} isForm wide title="Actualizar márgenes" description="Descarga la hoja, edítala y súbela: primero se simula y ves qué cambia. Ya no hay margen Salsamentarias: los clientes de ese canal usan el margen Mayoristas.">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      isForm
+      wide
+      title="Actualizar observaciones e impuesto"
+      description="Carga las observaciones de margen y el impuesto al licor de muchos productos: descarga la hoja, edítala y súbela. Primero se simula y ves qué cambia."
+    >
       {open && <Updater onClose={onClose} />}
     </Dialog>
   );
@@ -59,7 +67,7 @@ function Updater({ onClose }: { onClose: () => void }) {
       { file, apply: true },
       {
         onSuccess: (applied) => {
-          toast.success(`Márgenes actualizados: ${numberFormat.format(applied.updated)} productos.`);
+          toast.success(`Productos actualizados: ${numberFormat.format(applied.updated)}.`);
           setReport(applied);
         },
       }
@@ -74,8 +82,11 @@ function Updater({ onClose }: { onClose: () => void }) {
       <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
         <h3 className="font-semibold">Cómo funciona</h3>
         <ul className="list-disc space-y-1 pl-5 text-text-secondary">
-          <li>Una celda vacía no cambia el margen. Un 0 lo borra.</li>
-          <li>Acepta 0,18, 18 o 18 %.</li>
+          <li>
+            Las columnas de margen por canal se leen pero no se escriben: esos márgenes salen de Ajuste de márgenes. Si alguna trae otro
+            valor, el reporte lo avisa.
+          </li>
+          <li>Una celda vacía no cambia el valor del producto.</li>
           <li>Una fila inválida no se aplica, pero las demás sí.</li>
           <li>La referencia es el SKU del producto; los SKU que no existen se listan y se ignoran.</li>
         </ul>
@@ -140,6 +151,9 @@ function Updater({ onClose }: { onClose: () => void }) {
 }
 
 function Report({ report }: { report: MarginReport }) {
+  // Row 0 is about the whole file, not a row: the channel margin columns that were ignored (API #222).
+  const fileNotices = report.issues.filter((issue) => issue.row_number === 0);
+  const rowIssues = report.issues.filter((issue) => issue.row_number !== 0);
   return (
     <section className="space-y-4" aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
@@ -164,9 +178,15 @@ function Report({ report }: { report: MarginReport }) {
         </div>
       )}
 
-      {report.issues.length > 0 && (
+      {fileNotices.map((issue, index) => (
+        <Alert key={index} severity="info">
+          {issue.problem}
+        </Alert>
+      ))}
+
+      {rowIssues.length > 0 && (
         <div className="space-y-1.5 text-sm">
-          <h4 className="font-semibold">Filas inválidas ({report.issues.length}): no se aplican</h4>
+          <h4 className="font-semibold">Filas inválidas ({rowIssues.length}): no se aplican</h4>
           <div className="max-h-40 overflow-auto rounded-lg border border-border">
             <table className="w-full text-left text-sm">
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
@@ -177,7 +197,7 @@ function Report({ report }: { report: MarginReport }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {report.issues.map((issue, index) => (
+                {rowIssues.map((issue, index) => (
                   <tr key={`${issue.row_number}-${index}`}>
                     <td className="px-3 py-1.5 tabular-nums">{issue.row_number}</td>
                     <td className="px-3 py-1.5 font-mono text-[13px]">{issue.sku ?? "—"}</td>
@@ -214,7 +234,7 @@ function Report({ report }: { report: MarginReport }) {
         </div>
       )}
 
-      {report.updated === 0 && !report.applied && report.issues.length === 0 && (
+      {report.updated === 0 && !report.applied && rowIssues.length === 0 && (
         <p className="text-sm text-text-secondary">Ningún producto cambiaría con este archivo.</p>
       )}
     </section>
