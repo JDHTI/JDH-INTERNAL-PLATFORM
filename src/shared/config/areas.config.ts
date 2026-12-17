@@ -28,6 +28,7 @@ import {
   FolderOpen,
   Gauge,
   PackageX,
+  Percent,
   Truck,
   GraduationCap,
   HandCoins,
@@ -85,6 +86,9 @@ export const SUPPORT_SETTLEMENTS_SEGMENT = "liquidacion-apoyos";
 
 /** The quoter's cost rules in one place, edited by BI with their history (features/cost-settings). */
 export const COST_SETTINGS_SEGMENT = "ajuste-costos";
+
+/** Each product's margin from its supplier's margin by channel and the exceptions (features/margin-rules, API #222). */
+export const MARGIN_RULES_SEGMENT = "ajuste-margenes";
 
 /** Sales, margin and customers by sales rep against the month's budget (features/commercial-budget). */
 export const COMMERCIAL_BUDGET_SEGMENT = "presupuesto-comercial";
@@ -155,8 +159,9 @@ export const MODULE_CATEGORIES = [
   "Cotización y pedidos",
   // The list engine: a list update and the 14 main lists.
   "Listas de precios",
-  // The internal support requests and the rules the cost is calculated with.
-  "Solicitudes y costos",
+  // The rules the cost and the margin are calculated with, and the margin exception requests.
+  // «Solicitudes y costos» until 2026-12-17, when Ajuste de márgenes joined it.
+  "Márgenes y criterios",
   // The sales force: each rep's month against its budget, and the rep master (2026-11-26).
   "Gestión comercial",
   // Abastecimiento's purchase cost control: four views, each with its own key.
@@ -519,10 +524,19 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     // «Ajuste de criterios» since 2026-12-09, as it will hold more rules; key and route stay.
     key: COST_SETTINGS_SEGMENT,
     name: "Ajuste de criterios",
-    category: "Solicitudes y costos",
+    category: "Márgenes y criterios",
     icon: SlidersHorizontal,
     available: true,
     permission: "ajuste-costos",
+  },
+  {
+    // On by default in BI (API #222): each product's margin from its supplier's margin by channel and the exceptions.
+    key: MARGIN_RULES_SEGMENT,
+    name: "Ajuste de márgenes",
+    category: "Márgenes y criterios",
+    icon: Percent,
+    available: true,
+    permission: "ajuste-margenes",
   },
   {
     key: "validador-pedidos",
@@ -535,7 +549,7 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   {
     key: SUPPORT_REQUESTS_SEGMENT,
     name: "Excepciones de margen",
-    category: "Solicitudes y costos",
+    category: "Márgenes y criterios",
     icon: ClipboardList,
     available: true,
     permission: "solicitudes-apoyos",

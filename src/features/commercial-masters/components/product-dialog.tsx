@@ -20,7 +20,8 @@ import {
   percentInputToFraction,
   sameMargin,
 } from "../lib/margins";
-import { MARGIN_FIELDS, type CommercialProduct, type MarginField, type ProductPatch } from "../types/commercial-master.types";
+import type { CommercialProduct, ProductPatch } from "../types/commercial-master.types";
+import ChannelMargins from "./channel-margins";
 
 const dateTime = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
 
@@ -105,9 +106,12 @@ function StateLine({ product }: { product: CommercialProduct }) {
 
 function Traceability({ product }: { product: CommercialProduct }) {
   if (!product.margin_source && !product.margin_updated_by) return <p className="text-xs text-text-secondary">Los márgenes aún no se han cargado.</p>;
+  const source = product.margin_source;
   return (
     <p className="text-xs text-text-secondary">
-      Márgenes por {product.margin_source ? MARGIN_SOURCE_LABELS[product.margin_source].toLowerCase() : "origen desconocido"}
+      {source === "regla"
+        ? "Márgenes calculados en Ajuste de márgenes"
+        : `Márgenes por ${source ? (MARGIN_SOURCE_LABELS[source] ?? source).toLowerCase() : "origen desconocido"}`}
       {product.margin_updated_by ? `, ${product.margin_updated_by}` : ""}
       {product.margin_updated_at ? `, ${dateTime.format(new Date(product.margin_updated_at))}` : ""}.
     </p>
@@ -141,13 +145,10 @@ function ProductReadOnly({ product, seesMargins }: { product: CommercialProduct;
       {seesMargins && (
         <section className="space-y-2">
           <h3 className="font-semibold">Márgenes</h3>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
-            {MARGIN_FIELDS.map((field) => (
-              <div key={field}>
-                <dt className="text-xs text-text-secondary">{MARGIN_LABELS[field]}</dt>
-                <dd className="font-medium tabular-nums">{formatMargin(product[field])}</dd>
-              </div>
-            ))}
+          <ChannelMargins product={product} />
+          <dl>
+            <dt className="text-xs text-text-secondary">{MARGIN_LABELS.margin_employee}</dt>
+            <dd className="font-medium tabular-nums">{formatMargin(product.margin_employee)}</dd>
           </dl>
           {product.margin_notes && <p className="max-w-prose text-text-secondary">{product.margin_notes}</p>}
           <Traceability product={product} />
@@ -166,7 +167,8 @@ function ProductReadOnly({ product, seesMargins }: { product: CommercialProduct;
   );
 }
 
-type Values = Record<TextKey | NumberKey | MarginField | "margin_notes" | "liquor_tax_group", string>;
+/** The channel margins are not here: they come from Ajuste de márgenes (API #222). */
+type Values = Record<TextKey | NumberKey | "margin_employee" | "margin_notes" | "liquor_tax_group", string>;
 
 function initialValues(product: CommercialProduct): Values {
   const text = (value: string | null) => value ?? "";
@@ -187,10 +189,6 @@ function initialValues(product: CommercialProduct): Values {
     liquor_tax: number(product.liquor_tax),
     liquor_tax_coast: number(product.liquor_tax_coast),
     liquor_tax_group: text(product.liquor_tax_group),
-    margin_list: fractionToPercentInput(product.margin_list),
-    margin_wholesale: fractionToPercentInput(product.margin_wholesale),
-    margin_mass_food: fractionToPercentInput(product.margin_mass_food),
-    margin_market: fractionToPercentInput(product.margin_market),
     margin_employee: fractionToPercentInput(product.margin_employee),
     margin_notes: text(product.margin_notes),
   };
@@ -234,11 +232,10 @@ function ProductForm({ product, onClose }: { product: CommercialProduct; onClose
       if (parsed === "invalid") found[key] = `${label}: escribe un número igual o mayor que 0.`;
       else patch[key] = parsed;
     }
-    for (const field of MARGIN_FIELDS) {
-      if (values[field] === initial[field]) continue;
-      const fraction = percentInputToFraction(values[field]);
-      if (fraction === "invalid") found[field] = "Escribe un porcentaje mayor que 0 y menor que 100.";
-      else if (!sameMargin(fraction, product[field])) patch[field] = fraction;
+    if (values.margin_employee !== initial.margin_employee) {
+      const fraction = percentInputToFraction(values.margin_employee);
+      if (fraction === "invalid") found.margin_employee = "Escribe un porcentaje mayor que 0 y menor que 100.";
+      else if (!sameMargin(fraction, product.margin_employee)) patch.margin_employee = fraction;
     }
     for (const key of ["margin_notes", "liquor_tax_group"] as const) {
       const next = values[key].trim();
@@ -301,22 +298,18 @@ function ProductForm({ product, onClose }: { product: CommercialProduct; onClose
       </section>
 
       <section className="space-y-3">
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">Márgenes</h3>
-          <p className="text-[13px] text-text-secondary">En porcentaje, por ejemplo 18 o 18,5. Vacío quita el margen.</p>
-        </div>
+        <h3 className="text-sm font-semibold">Márgenes</h3>
+        <ChannelMargins product={product} withHelp />
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
-          {MARGIN_FIELDS.map((field) => (
-            <Field key={field} label={`${MARGIN_LABELS[field]} (%)`} htmlFor={`${id}-${field}`} error={errors[field]}>
-              <Input
-                id={`${id}-${field}`}
-                inputMode="decimal"
-                value={values[field]}
-                aria-invalid={errors[field] ? true : undefined}
-                onChange={(event) => set(field, event.target.value)}
-              />
-            </Field>
-          ))}
+          <Field label={`${MARGIN_LABELS.margin_employee} (%)`} htmlFor={`${id}-margin_employee`} error={errors.margin_employee}>
+            <Input
+              id={`${id}-margin_employee`}
+              inputMode="decimal"
+              value={values.margin_employee}
+              aria-invalid={errors.margin_employee ? true : undefined}
+              onChange={(event) => set("margin_employee", event.target.value)}
+            />
+          </Field>
         </div>
         <Field label="Notas del margen" htmlFor={`${id}-margin_notes`} optional>
           <Textarea id={`${id}-margin_notes`} rows={2} maxLength={1000} value={values.margin_notes} onChange={(event) => set("margin_notes", event.target.value)} />

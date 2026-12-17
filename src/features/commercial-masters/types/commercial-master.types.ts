@@ -77,7 +77,16 @@ export const MARGIN_FIELDS = [
 
 export type MarginField = (typeof MARGIN_FIELDS)[number];
 
-export type MarginSource = "importacion" | "manual";
+/**
+ * The four channel margins. Since 2026-12-17 (API #222) they come from Ajuste de márgenes and are
+ * read-only here; the API refuses another value (422). `margin_employee` is still set by hand.
+ */
+export const CHANNEL_MARGIN_FIELDS = ["margin_list", "margin_wholesale", "margin_mass_food", "margin_market"] as const;
+
+export type ChannelMarginField = (typeof CHANNEL_MARGIN_FIELDS)[number];
+
+/** `regla` since 2026-12-17: the channel margins come from Ajuste de márgenes. */
+export type MarginSource = "importacion" | "manual" | "regla";
 
 export interface CommercialProduct {
   sku: string;
@@ -110,6 +119,11 @@ export interface CommercialProduct {
   margin_source: MarginSource | null;
   margin_updated_by: string | null;
   margin_updated_at: string | null;
+  /**
+   * The rule of Ajuste de márgenes behind each channel margin, by column: `proveedor`,
+   * `excepcion:<uuid>` or null. Missing before API #222 and for whoever does not see margins.
+   */
+  margin_rules?: Partial<Record<ChannelMarginField, string | null>> | null;
   has_margin: boolean;
   liquor_tax: Decimal | null;
   liquor_tax_coast: Decimal | null;
@@ -177,17 +191,13 @@ export interface CustomerFilterOptions {
 }
 
 /**
- * PUT /commercial/products/{sku}/margins: every field is required but
- * `margin_employee`, which the API keeps as is when it does not arrive. Margins
- * are fractions above 0 and below 1; `notes` null or empty clears them;
- * `liquor_tax` null means the product does not pay it, which a product that
+ * PUT /commercial/products/{sku}/margins: the notes, the employee margin and the liquor tax. The
+ * four channel margins come from Ajuste de márgenes (API #222) and are not sent. `margin_employee`
+ * is kept as is when it does not arrive. Margins are fractions above 0 and below 1; `notes` null
+ * or empty clears them; `liquor_tax` null means the product does not pay it, which a product that
  * already pays it cannot send.
  */
 export interface ProductMarginsInput {
-  margin_list: string;
-  margin_wholesale: string;
-  margin_mass_food: string;
-  margin_market: string;
   margin_employee?: string;
   notes: string | null;
   liquor_tax: { national: string; coast: string; group: string } | null;

@@ -15,7 +15,8 @@ import { toNumber, type Decimal } from "@/shared/lib/format";
 
 import { useProduct, useSetProductMargins } from "../hooks/use-commercial-masters";
 import { MARGIN_LABELS, fractionToPercentInput, percentInputToFraction } from "../lib/margins";
-import { MARGIN_FIELDS, type CommercialProduct, type MarginField } from "../types/commercial-master.types";
+import type { CommercialProduct } from "../types/commercial-master.types";
+import ChannelMargins from "./channel-margins";
 
 const dateTime = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
 
@@ -26,9 +27,9 @@ const TAX_GROUPS = [
 ];
 
 /**
- * The margins of one product, its notes and its liquor tax, set by hand.
- * Sends everything every time (PUT): a margin cannot be left empty, and a
- * product that already pays liquor tax cannot stop paying it here.
+ * The employee margin of one product, its notes and its liquor tax, set by hand. The channel
+ * margins show read-only: they come from Ajuste de márgenes (API #222). A product that already
+ * pays liquor tax cannot stop paying it here.
  */
 export default function MarginEditDialog({ sku, onClose }: { sku: string | null; onClose: () => void }) {
   const product = useProduct(sku);
@@ -60,16 +61,14 @@ function parsePesos(text: string): string | "invalid" {
   return clean !== "" && Number.isFinite(parsed) && parsed >= 0 ? String(parsed) : "invalid";
 }
 
-type Errors = Partial<Record<MarginField | "national" | "coast" | "group", string>>;
+type Errors = Partial<Record<"margin_employee" | "national" | "coast" | "group", string>>;
 
 function MarginForm({ product, onClose }: { product: CommercialProduct; onClose: () => void }) {
   const id = useId();
   const save = useSetProductMargins();
   // Paying already is a fact of the product: the switch starts on and stays on.
   const paysAlready = product.liquor_tax !== null || product.liquor_tax_coast !== null || product.liquor_tax_group !== null;
-  const [margins, setMargins] = useState<Record<MarginField, string>>(
-    () => Object.fromEntries(MARGIN_FIELDS.map((field) => [field, fractionToPercentInput(product[field])])) as Record<MarginField, string>
-  );
+  const [employee, setEmployee] = useState(() => fractionToPercentInput(product.margin_employee));
   const [notes, setNotes] = useState(product.margin_notes ?? "");
   const [paysLiquor, setPaysLiquor] = useState(paysAlready);
   const [national, setNational] = useState(pesos(product.liquor_tax));
@@ -88,16 +87,12 @@ function MarginForm({ product, onClose }: { product: CommercialProduct; onClose:
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const found: Errors = {};
-    const fractions: Partial<Record<MarginField, string>> = {};
-    for (const field of MARGIN_FIELDS) {
-      const fraction = percentInputToFraction(margins[field]);
-      // The PUT keeps an employee margin that does not arrive and cannot clear
-      // one, so an empty box only passes when the product has none yet.
-      if (fraction === null && field === "margin_employee" && product.margin_employee === null) continue;
-      if (fraction === null) found[field] = "Escribe el margen; no puede quedar vacío.";
-      else if (fraction === "invalid") found[field] = "Escribe un porcentaje mayor que 0 y menor que 100.";
-      else fractions[field] = fraction;
-    }
+    // The channel margins come from Ajuste de márgenes (API #222) and are not sent. The PUT keeps an
+    // employee margin that does not arrive and cannot clear one, so an empty box only passes when
+    // the product has none yet.
+    const employeeFraction = percentInputToFraction(employee);
+    if (employeeFraction === null && product.margin_employee !== null) found.margin_employee = "Escribe el margen; no puede quedar vacío.";
+    else if (employeeFraction === "invalid") found.margin_employee = "Escribe un porcentaje mayor que 0 y menor que 100.";
     let liquor: { national: string; coast: string; group: string } | null = null;
     if (paysLiquor) {
       const nationalValue = parsePesos(national);
@@ -113,7 +108,14 @@ function MarginForm({ product, onClose }: { product: CommercialProduct; onClose:
     if (Object.keys(found).length > 0) return;
 
     save.mutate(
-      { sku: product.sku, margins: { ...(fractions as Record<Exclude<MarginField, "margin_employee">, string>), notes: notes.trim() === "" ? null : notes.trim(), liquor_tax: liquor } },
+      {
+        sku: product.sku,
+        margins: {
+          ...(employeeFraction !== null && employeeFraction !== "invalid" ? { margin_employee: employeeFraction } : {}),
+          notes: notes.trim() === "" ? null : notes.trim(),
+          liquor_tax: liquor,
+        },
+      },
       {
         onSuccess: () => {
           toast.success(`Márgenes de ${product.sku} guardados.`);
@@ -134,29 +136,27 @@ function MarginForm({ product, onClose }: { product: CommercialProduct; onClose:
     <form onSubmit={submit} className="space-y-6" noValidate>
       <fieldset disabled={save.isPending} className="min-w-0 space-y-6">
         <section className="space-y-3">
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Márgenes</h3>
-            <p className="text-[13px] text-text-secondary">
-              {product.margin_employee === null
-                ? "En porcentaje, por ejemplo 18 o 18,5. Los de canal son obligatorios; Empleado JDH puede quedar vacío."
-                : "En porcentaje, por ejemplo 18 o 18,5. Todos son obligatorios."}
-            </p>
-          </div>
+          <h3 className="text-sm font-semibold">Márgenes</h3>
+          <ChannelMargins product={product} withHelp />
           <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
-            {MARGIN_FIELDS.map((field) => (
-              <Field key={field} label={`${MARGIN_LABELS[field]} (%)`} htmlFor={`${id}-${field}`} error={errors[field]}>
-                <Input
-                  id={`${id}-${field}`}
-                  inputMode="decimal"
-                  value={margins[field]}
-                  aria-invalid={errors[field] ? true : undefined}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    edit(field, () => setMargins((current) => ({ ...current, [field]: next })));
-                  }}
-                />
-              </Field>
-            ))}
+            <Field
+              label={`${MARGIN_LABELS.margin_employee} (%)`}
+              htmlFor={`${id}-margin_employee`}
+              error={errors.margin_employee}
+              optional={product.margin_employee === null}
+            >
+              <Input
+                id={`${id}-margin_employee`}
+                inputMode="decimal"
+                placeholder="Por ejemplo 13"
+                value={employee}
+                aria-invalid={errors.margin_employee ? true : undefined}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  edit("margin_employee", () => setEmployee(next));
+                }}
+              />
+            </Field>
           </div>
           <Field label="Notas" htmlFor={`${id}-notes`} optional>
             <Textarea id={`${id}-notes`} rows={2} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} />
