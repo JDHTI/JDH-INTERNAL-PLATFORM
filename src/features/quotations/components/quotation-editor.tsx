@@ -1309,12 +1309,12 @@ type Fact = [label: string, value: React.ReactNode, hint?: React.ReactNode];
 const FAMILY_HINT = (
   <span className="space-y-2">
     <span className="block">
-      El grupo de la lista de precios: Generales, Mayoristas o Market. Sale de la lista SIESA; si la lista no es de ninguno, del
-      canal del cliente. En una cotización, un cliente con margen Mayoristas es siempre Mayoristas.
+      El grupo de la lista de precios: Food Service, Mayoristas o Market. Sale de la lista SIESA; si la lista no es de
+      ninguno, del canal del cliente. En una cotización, un cliente con margen Mayoristas es siempre Mayoristas.
     </span>
     <span className="block">
       Define dos cosas en cada referencia: el incremento sobre el costo (en «Ajuste de criterios») y qué margen del maestro de
-      productos es el objetivo: Food Service en Generales, Mayoristas en Mayoristas y Market Apartadó en Market.
+      productos es el objetivo: el de su mismo grupo (Food Service, Mayoristas o Market Apartadó).
     </span>
   </span>
 );

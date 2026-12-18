@@ -3,6 +3,7 @@
 import { LayoutGrid } from "lucide-react";
 
 import { useActiveArea } from "@/features/areas/hooks/use-areas";
+import { CommercialViewButton } from "@/features/commercial-view/components/commercial-view-button";
 import { useUiStore } from "@/shared/store/use-ui-store";
 import { cn } from "@/shared/lib/utils";
 import Breadcrumbs from "./breadcrumbs";
@@ -67,6 +68,7 @@ export default function AppHeader() {
         <TasksMenu />
         <NotificationsMenu />
         <QuickNotesMenu />
+        <CommercialViewButton />
         <HelpLink />
       </div>
     </header>
