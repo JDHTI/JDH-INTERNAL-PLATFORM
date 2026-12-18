@@ -8,6 +8,7 @@ import StatePanel from "@/shared/components/state-panel";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
+import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -89,6 +90,8 @@ export default function BulkLoad({ area }: { area: string }) {
   const [expireMissing, setExpireMissing] = useState(false);
   // On by default (Daniel, 2026-12-09): the right rows load and the wrong ones come back to fix.
   const [skipInvalid, setSkipInvalid] = useState(true);
+  // Rows with an end date before today load, but applying asks first (API #228).
+  const [confirmExpired, setConfirmExpired] = useState(false);
 
   const labelOf = (field: string | null) =>
     field
@@ -437,15 +440,51 @@ export default function BulkLoad({ area }: { area: string }) {
           mappingSaved={mappingSaved}
           apply={
             canApply ? (
-              <Button onClick={() => run(true)} disabled={bulk.isPending} className="max-sm:h-11">
+              <Button
+                onClick={() => ((report.expired_rows ?? 0) > 0 ? setConfirmExpired(true) : run(true))}
+                disabled={bulk.isPending}
+                className="max-sm:h-11"
+              >
                 {bulk.isPending && bulk.variables?.apply ? "Aplicando" : "Aplicar la carga"}
               </Button>
             ) : null
           }
         />
       )}
+
+      {report && (
+        <Dialog open={confirmExpired} onOpenChange={setConfirmExpired} title="Estos apoyos están vencidos" narrow>
+          <p className="text-sm">
+            {count(report.expired_rows ?? 0, "fila crea o cambia", "filas crean o cambian")} un apoyo con fecha fin anterior a
+            hoy ({expiredRowsText(report)}). Quedan en la plataforma como vencidos, para el seguimiento. ¿Quieres subirlos
+            igualmente?
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmExpired(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmExpired(false);
+                run(true);
+              }}
+            >
+              Subir igualmente
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
     </div>
   );
+}
+
+/** «fila 3» or «filas 3, 8, 15…»: the first numbers, with an ellipsis when there are more. */
+function expiredRowsText(report: BulkReport): string {
+  const numbers = report.expired_row_numbers ?? [];
+  if (numbers.length === 0) return "revisa la columna de fecha fin";
+  const shown = numbers.slice(0, 12).map((n) => n.toLocaleString("es-CO"));
+  const more = (report.expired_rows ?? numbers.length) > shown.length;
+  return `${numbers.length === 1 && !more ? "fila" : "filas"} ${shown.join(", ")}${more ? "…" : ""}`;
 }
 
 function Report({
@@ -549,6 +588,13 @@ function Report({
       {fresh && report.expire_missing_skipped && (
         <p role="status" className="rounded-md bg-canvas-subtle px-3 py-2 text-sm">
           Como hay filas por fuera, esta carga no vence ningún ausente: una fila con error parecería ausente.
+        </p>
+      )}
+      {fresh && !report.blocked && (report.expired_rows ?? 0) > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded-md bg-warning-surface px-3 py-2 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {count(report.expired_rows ?? 0, "fila tiene", "filas tienen")} fecha fin anterior a hoy ({expiredRowsText(report)}):
+          esos apoyos cargan como vencidos.
         </p>
       )}
 

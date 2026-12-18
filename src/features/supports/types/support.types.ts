@@ -630,6 +630,13 @@ export interface BulkReport {
   expire_missing_skipped?: boolean;
   /** A background load with errors keeps a file of them (`GET /bulk/jobs/{id}/errors`), for a day. */
   has_errors_file?: boolean;
+  /**
+   * Rows that create or change a support whose end date is before today (API #228). They load:
+   * expired supports stay for the follow-up, but applying asks first. Missing on older API builds.
+   */
+  expired_rows?: number;
+  /** Their row numbers, the first 500. */
+  expired_row_numbers?: number[];
   /** Not the API's: the background job the report came from, set by `runBulkLoad`. */
   job_id?: string;
 }

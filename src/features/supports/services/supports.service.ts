@@ -1,4 +1,4 @@
-import { ApiError, apiDownload, apiFetch } from "@/shared/lib/api-client";
+import { ApiError, apiBlob, apiDownload, apiFetch, saveBlob } from "@/shared/lib/api-client";
 
 import type { DeleteResult, SupportPermissions } from "../types/request.types";
 
@@ -102,6 +102,16 @@ export async function downloadBulkExport(supplierCode: string): Promise<void> {
     query: { supplier_code: supplierCode },
     fallbackName: `apoyos-${supplierCode}.xlsx`,
   });
+}
+
+/**
+ * Every support the search finds, in the full bulk-load template (no «Validación» column), to fix
+ * and upload back (API #228). Same body as the list; page, size and sort are ignored. 400 past
+ * 20.000 supports, 403 without `can_manage`.
+ */
+export async function downloadFilteredSupports(body: SupportSearchBody): Promise<void> {
+  const { blob, filename } = await apiBlob("/supplier-supports/bulk/export/search", undefined, { body });
+  saveBlob(blob, filename ?? "apoyos-filtrados.xlsx");
 }
 
 /** One support per active customer of `customer_group` (no NIT). All or none; same 409 as one. */
