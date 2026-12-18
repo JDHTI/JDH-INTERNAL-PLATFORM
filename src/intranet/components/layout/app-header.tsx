@@ -24,15 +24,16 @@ import { UserMenu } from "./user-menu"
  * below `md` (it already lists every registered module, so nothing is lost).
  *
  * The mark is PIPOL, the intranet's name (2026-12-09), not the JDH logo: the
- * company signs in the footer («PIPOL × Juan D. Hoyos»). White version on the
- * ink bar, 34px tall (~83px wide), same on mobile and desktop.
+ * company signs in the footer (the «pipol | JDH» lockup). The all-white
+ * «negativo» version on the ink bar (2026-12-17), without the blue «o» and
+ * arc, 34px tall (~83px wide), same on mobile and desktop.
  */
 export function AppHeader() {
   return (
     <header className="relative border-b border-[var(--color-ink-border)] bg-[var(--color-ink)] text-[var(--color-on-ink)]">
       <div className="mx-auto flex h-[68px] w-full max-w-[var(--container-wide)] items-center gap-4 px-6">
         <Link href="/" aria-label="PIPOL, inicio" className="flex shrink-0 items-center">
-          <PipolLogo tone="white" height={34} />
+          <PipolLogo tone="negative" height={34} />
         </Link>
 
         <div className="hidden flex-1 justify-center md:flex">

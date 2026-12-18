@@ -22,24 +22,30 @@ export function AppFooter() {
               Reemplaza al «PIPOL × Juan D. Hoyos» armado con dos logos. Como
               el footer se invierte con el tema, va la versión blanca sobre
               ink (tema claro) y la original sobre papel (oscuro); la blanca
-              es la misma pieza con el ink cambiado por blanco. 3,33:1. */}
+              es la misma pieza con el ink cambiado por blanco. Proporción
+              3,33:1; 60 px de alto desde el 2026-12-17 (antes 44), para que
+              la firma pese más que las columnas de enlaces. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logos/pipol-jdh-footer-white.svg"
             alt="PIPOL, de Juan D. Hoyos Distribuciones"
-            width={147}
-            height={44}
+            width={200}
+            height={60}
             className="dark:hidden"
           />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logos/pipol-jdh-footer.svg"
             alt="PIPOL, de Juan D. Hoyos Distribuciones"
-            width={147}
-            height={44}
+            width={200}
+            height={60}
             className="hidden dark:block"
           />
-          <p className="max-w-[40ch] text-sm text-[var(--color-on-ink-muted)] dark:text-[var(--color-on-paper-muted)]">
+          {/* Bold, 18 px y en el color de texto pleno, no el atenuado: es la
+              línea que acompaña al lockup. El atenuado del tema oscuro
+              (#919189 sobre blanco) daba 3,17:1 y no pasaba AA a este tamaño;
+              el pleno da 16,88:1 en los dos temas. */}
+          <p className="max-w-[40ch] text-lg font-bold text-[var(--color-on-ink)] dark:text-[var(--color-on-paper)]">
             {siteConfig.description}
           </p>
         </div>
