@@ -339,15 +339,15 @@ function NewQuotationForm({
             {byBranch && (
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span id={`${id}-branch-label`} className="text-[13px] font-medium">
+                  <label htmlFor={`${id}-branch`} className="text-[13px] font-medium">
                     Cotización por sucursal
-                  </span>
+                  </label>
                   <Badge tone={mustChoose ? "warning" : "info"} className="py-0 text-xs tabular-nums">
                     {mustChoose ? `Elige 1 de ${mustChoose.branches.length}` : `${activeBranches} sucursales`}
                   </Badge>
                 </div>
                 <BranchList
-                  labelledBy={`${id}-branch-label`}
+                  id={`${id}-branch`}
                   describedBy={`${id}-branch-hint`}
                   branches={branchOptions}
                   value={branch}

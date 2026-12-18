@@ -20,7 +20,15 @@ import {
   SUPPORTED_MARGIN_LABEL,
 } from "../lib/format";
 import type { PerUnit, SupplierSupport } from "../types/support.types";
-import { AttachmentBadge, ExpiringMark, FlagBadges, StateBadge } from "./support-badges";
+import {
+  AttachmentBadge,
+  ExpiringMark,
+  FlagBadges,
+  isPortfolio,
+  isWithoutCustomer,
+  ScopeBadges,
+  StateBadge,
+} from "./support-badges";
 
 export interface CellContext {
   open: () => void;
@@ -68,7 +76,9 @@ function ProductCell({ support, open }: { support: SupplierSupport; open: () => 
   // The exception by category (API #211): the category where the reference goes, no supplier.
   const category = support.product_category ?? null;
   const meta = category ? "Toda la categoría · sin proveedor" : [support.product_brand ?? support.brand, support.supplier_name].filter(Boolean).join(" · ");
-  const description = category ? null : support.product_sku ? support.product_description : "Todo el portafolio";
+  // Without a reference the scope chip says it (API #226); older builds keep the plain line.
+  const portfolio = isPortfolio(support);
+  const description = category ? null : support.product_sku ? support.product_description : portfolio ? null : "Todo el portafolio";
   return (
     <div className="min-w-0 space-y-0.5">
       <button
@@ -85,6 +95,11 @@ function ProductCell({ support, open }: { support: SupplierSupport; open: () => 
         <span className="sr-only">. Ver el detalle del apoyo</span>
       </button>
       <span className={secondary} title={meta || undefined}>{meta || "Sin proveedor"}</span>
+      {portfolio && (
+        <span className="flex pt-0.5">
+          <ScopeBadges support={support} only="product" />
+        </span>
+      )}
     </div>
   );
 }
@@ -106,6 +121,15 @@ function CustomerCell({ support }: { support: SupplierSupport }) {
           Todo el grupo · {group}
         </span>
         {scope && <span className={secondary} title={scope}>{scope}</span>}
+      </div>
+    );
+  }
+  // No customer (API #226): the chip names the regional, unit and channel it covers, or everyone.
+  if (isWithoutCustomer(support)) {
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <ScopeBadges support={support} only="customer" />
+        <ScopeChips support={support} />
       </div>
     );
   }

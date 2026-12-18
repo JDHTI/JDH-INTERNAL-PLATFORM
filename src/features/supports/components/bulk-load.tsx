@@ -30,6 +30,7 @@ import { downloadBulkErrors, downloadBulkExport, downloadBulkTemplate } from "..
 
 import type { BulkLoadInput, BulkReport, BulkRowAction, ColumnMap, FormFieldSpec } from "../types/support.types";
 import BasePicker, { SUPPLIER_PICKER } from "@/shared/components/pickers/base-picker";
+import GlobalConfirmDialog from "./global-confirm-dialog";
 import PromoCheck from "./promo-check";
 
 /** The files offered: the template, by group, or the supplier's supports to validate. */
@@ -90,6 +91,9 @@ export default function BulkLoad({ area }: { area: string }) {
   const [expireMissing, setExpireMissing] = useState(false);
   // On by default (Daniel, 2026-12-09): the right rows load and the wrong ones come back to fix.
   const [skipInvalid, setSkipInvalid] = useState(true);
+  // Rows that create global supports (API #226): the file is written only once they are confirmed here.
+  const [globalOpen, setGlobalOpen] = useState(false);
+  const [globalError, setGlobalError] = useState<string | null>(null);
   // Rows with an end date before today load, but applying asks first (API #228).
   const [confirmExpired, setConfirmExpired] = useState(false);
 
@@ -115,8 +119,10 @@ export default function BulkLoad({ area }: { area: string }) {
   const fresh = report !== null && inputKey === reportKey;
   const changes = report ? changesOf(report) : 0;
   const canApply = fresh && !report.blocked && changes > 0;
+  const globalRows = report?.global_rows ?? 0;
+  const expiredRows = report?.expired_rows ?? 0;
 
-  const input = (apply: boolean): BulkLoadInput => ({
+  const input = (apply: boolean, confirmGlobal: boolean): BulkLoadInput => ({
     file: file!,
     apply,
     supplierCode: supplier?.value ?? null,
@@ -127,15 +133,18 @@ export default function BulkLoad({ area }: { area: string }) {
     onOverlap: null,
     groups: false,
     skipInvalid,
+    confirmGlobal,
   });
 
-  const run = (apply: boolean) => {
+  const run = (apply: boolean, confirmGlobal = false) => {
     if (!file) return;
     setRequestError(null);
+    setGlobalError(null);
     const key = inputKey;
-    bulk.mutate(input(apply), {
+    bulk.mutate(input(apply, confirmGlobal), {
       onSuccess: (result) => {
         if (result.applied) {
+          setGlobalOpen(false);
           setApplied(result);
           return;
         }
@@ -143,8 +152,14 @@ export default function BulkLoad({ area }: { area: string }) {
         setReport(result);
         setReportKey(key);
         setMappingSaved(false);
+        // Global rows are confirmed before applying: shown right after the simulation, and again
+        // if an apply came back asking for it.
+        setGlobalOpen((result.global_rows ?? 0) > 0 && !result.blocked && changesOf(result) > 0);
       },
-      onError: (failure) => setRequestError(errorMessage(failure)),
+      onError: (failure) => {
+        if (confirmGlobal) setGlobalError(errorMessage(failure));
+        else setRequestError(errorMessage(failure));
+      },
     });
   };
 
@@ -158,6 +173,8 @@ export default function BulkLoad({ area }: { area: string }) {
     setExpireMissing(false);
     setSkipInvalid(true);
     setRequestError(null);
+    setGlobalOpen(false);
+    setGlobalError(null);
   };
 
   // Every file is the supplier's: no template, of any kind, is handed out without one.
@@ -191,6 +208,12 @@ export default function BulkLoad({ area }: { area: string }) {
         }
       >
         <p>{appliedSummary(applied)} Hoja {applied.sheet} del archivo {file?.name}.</p>
+        {(applied.global_rows ?? 0) > 0 && (
+          <p className="mt-1">
+            {count(applied.global_rows ?? 0, "fila creó un apoyo global confirmado", "filas crearon apoyos globales confirmados")}: búscalos
+            en el maestro con el filtro Alcance.
+          </p>
+        )}
         {left > 0 && (
           <div className="mt-2 space-y-2">
             <p>
@@ -438,10 +461,12 @@ export default function BulkLoad({ area }: { area: string }) {
           }
           keepingMapping={keepMapping.isPending}
           mappingSaved={mappingSaved}
+          onShowGlobal={() => setGlobalOpen(true)}
           apply={
             canApply ? (
+              // Global rows are confirmed first, then the expired ones; only then is the file applied.
               <Button
-                onClick={() => ((report.expired_rows ?? 0) > 0 ? setConfirmExpired(true) : run(true))}
+                onClick={() => (globalRows > 0 ? setGlobalOpen(true) : expiredRows > 0 ? setConfirmExpired(true) : run(true))}
                 disabled={bulk.isPending}
                 className="max-sm:h-11"
               >
@@ -452,6 +477,24 @@ export default function BulkLoad({ area }: { area: string }) {
         />
       )}
 
+      <GlobalConfirmDialog
+        items={globalOpen && report ? (report.global_preview ?? []) : null}
+        total={globalRows}
+        mode="carga"
+        pending={bulk.isPending}
+        error={globalError}
+        canConfirm={canApply}
+        onCancel={() => {
+          setGlobalOpen(false);
+          setGlobalError(null);
+        }}
+        onConfirm={() => {
+          if (expiredRows > 0) {
+            setGlobalOpen(false);
+            setConfirmExpired(true);
+          } else run(true, true);
+        }}
+      />
       {report && (
         <Dialog open={confirmExpired} onOpenChange={setConfirmExpired} title="Estos apoyos están vencidos" narrow>
           <p className="text-sm">
@@ -466,7 +509,8 @@ export default function BulkLoad({ area }: { area: string }) {
             <Button
               onClick={() => {
                 setConfirmExpired(false);
-                run(true);
+                // Reached past the global confirmation when the file has global rows.
+                run(true, globalRows > 0);
               }}
             >
               Subir igualmente
@@ -499,6 +543,7 @@ function Report({
   onKeepMapping,
   keepingMapping,
   mappingSaved,
+  onShowGlobal,
   apply,
 }: {
   report: BulkReport;
@@ -512,6 +557,7 @@ function Report({
   onKeepMapping: () => void;
   keepingMapping: boolean;
   mappingSaved: boolean;
+  onShowGlobal: () => void;
   apply: React.ReactNode;
 }) {
   const id = useId();
@@ -583,6 +629,20 @@ function Report({
             </span>
           </p>
           {apply}
+        </div>
+      )}
+      {fresh && (report.global_rows ?? 0) > 0 && (
+        <div className="flex flex-col gap-3 rounded-md bg-warning-surface px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <p role="status" className="flex items-start gap-2 text-sm text-warning">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {count(report.global_rows ?? 0, "fila crea un apoyo global", "filas crean apoyos globales")}, sin cliente o sin
+              referencia. La carga se guarda solo cuando las confirmas.
+            </span>
+          </p>
+          <Button variant="outline" size="sm" onClick={onShowGlobal} className="shrink-0 max-sm:h-11">
+            Revisar filas globales
+          </Button>
         </div>
       )}
       {fresh && report.expire_missing_skipped && (

@@ -3,7 +3,7 @@ import { AlertTriangle, CircleSlash, ClipboardCheck, GitCompareArrows, Paperclip
 import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
 
 import { humanize, STATE_LABELS } from "../lib/format";
-import type { SupplierSupport, SupportState } from "../types/support.types";
+import { WITHOUT_CUSTOMER, type SupplierSupport, type SupportState } from "../types/support.types";
 
 const STATE_TONE: Record<SupportState, BadgeTone> = {
   vigente: "success",
@@ -58,6 +58,44 @@ export function AttachmentBadge({ support }: { support: SupplierSupport }) {
     <Badge tone="neutral">
       <Paperclip aria-hidden="true" />
       {total === 1 ? "1 soporte" : `${total} soportes`}
+    </Badge>
+  );
+}
+
+/**
+ * To whom and to what a support is assigned, when it is not one customer's reference (API #226):
+ * the customer chip for a support without a customer (regional, unit, channel or everyone), the
+ * product chip for the supplier's whole portfolio. Amber when the support is global: on
+ * 2026-12-16 a support that lost its NIT priced every customer of Antioquia. What it covers is
+ * the tooltip, and read after the chip.
+ */
+export function ScopeBadges({ support, only }: { support: SupplierSupport; /** One of the two, for a cell that shows only its side. */ only?: "customer" | "product" }) {
+  const withoutCustomer = only !== "product" && isWithoutCustomer(support);
+  const portfolio = only !== "customer" && isPortfolio(support);
+  if (!withoutCustomer && !portfolio) return null;
+  const tone: BadgeTone = support.is_global ? "warning" : "neutral";
+  const warning = support.global_warning ?? undefined;
+  return (
+    <>
+      {withoutCustomer && <ScopeBadge tone={tone} label={support.customer_scope_label ?? ""} warning={warning} />}
+      {portfolio && <ScopeBadge tone={tone} label={support.product_scope_label ?? ""} warning={warning} />}
+    </>
+  );
+}
+
+/** No NIT and no business group: a regional, unit or channel, or every customer. */
+export const isWithoutCustomer = (support: SupplierSupport) =>
+  support.customer_scope !== undefined && WITHOUT_CUSTOMER.includes(support.customer_scope) && Boolean(support.customer_scope_label);
+
+/** No SKU and no category: the supplier's whole portfolio. */
+export const isPortfolio = (support: SupplierSupport) => support.product_scope === "portafolio" && Boolean(support.product_scope_label);
+
+function ScopeBadge({ tone, label, warning }: { tone: BadgeTone; label: string; warning?: string }) {
+  return (
+    // Wraps instead of cutting: in the narrow customer column the regional's name is the point.
+    <Badge tone={tone} title={warning ?? label} className="whitespace-normal">
+      <span className="min-w-0 break-words">{label}</span>
+      {warning && <span className="sr-only">. {warning}</span>}
     </Badge>
   );
 }

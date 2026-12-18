@@ -19,6 +19,7 @@ import {
   supportValueText,
   supplierMinimumText,
   GUARANTEED_VALUE_LABEL,
+  formatBogota,
   formatWhen,
   humanize,
   marginListLabel,
@@ -37,7 +38,7 @@ import type {
 import SupportAttachments from "./support-attachments";
 import JdhSupport from "./jdh-support";
 import DiscardDialog from "./discard-dialog";
-import { FlagBadges, NO_EFFECT_HELP, StateBadge } from "./support-badges";
+import { FlagBadges, NO_EFFECT_HELP, ScopeBadges, StateBadge } from "./support-badges";
 
 /**
  * Detail of one support: its terms, derived figures, issues, tiers, conflicts
@@ -126,7 +127,10 @@ function Body({
       <div className="flex flex-wrap gap-1.5">
         <StateBadge value={support.state} />
         <FlagBadges support={support} />
+        <ScopeBadges support={support} />
       </div>
+      {/* The chip's tooltip does not reach a touch screen: the detail says it in words. */}
+      {support.is_global && support.global_warning && <Alert severity="warning">{support.global_warning}.</Alert>}
 
       {children}
 
@@ -166,7 +170,8 @@ function Body({
         <Row label="Condición de cierre">{support.end_condition ? humanize(support.end_condition) : "—"}</Row>
         <Row label="Autorizado por">{support.authorized_by ?? "—"}</Row>
         <Row label="Versión" tabular>{support.version}</Row>
-        {support.last_origin && (
+        {/* With the audit (API #226) the origin goes there; an older build keeps it here. */}
+        {!support.created_at && support.last_origin && (
           <Row label="Última modificación">
             {originLabel(support.last_origin)}
             {support.last_load_id && (
@@ -333,7 +338,42 @@ function Body({
           <p className="whitespace-pre-wrap text-text-secondary">{support.notes}</p>
         </section>
       )}
+
+      {support.created_at && <Audit support={support} />}
     </div>
+  );
+}
+
+/**
+ * Who created the support and who changed it last, with Bogotá's date and time (API #226). The
+ * name when the email is a platform user's; else the email (an import, a job).
+ */
+function Audit({ support }: { support: SupplierSupport }) {
+  const who = (name: string | null | undefined, email: string | undefined) => name || email || "Sin registro";
+  return (
+    <Section title="Auditoría">
+      <Row label="Creado por">
+        <span title={support.created_by}>{who(support.created_by_name, support.created_by)}</span>
+        <span className="text-text-secondary"> el {formatBogota(support.created_at)}</span>
+      </Row>
+      {support.updated_at && (
+        <Row label="Último cambio por">
+          <span title={support.updated_by}>{who(support.updated_by_name, support.updated_by)}</span>
+          <span className="text-text-secondary"> el {formatBogota(support.updated_at)}</span>
+        </Row>
+      )}
+      {support.last_origin && (
+        <Row label="Origen del último cambio">
+          {originLabel(support.last_origin)}
+          {support.last_load_id && (
+            <>
+              {" · carga "}
+              <span className="break-all font-mono text-[13px]">{support.last_load_id}</span>
+            </>
+          )}
+        </Row>
+      )}
+    </Section>
   );
 }
 

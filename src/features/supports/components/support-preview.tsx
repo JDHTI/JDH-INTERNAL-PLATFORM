@@ -48,6 +48,10 @@ export default function SupportPreview({ body, missing }: { body: SupportCreateB
       ) : (
         <div className={cn("space-y-3", preview.isFetching && "opacity-60")}>
           {preview.isError && <p role="alert" className="text-sm text-danger">{errorMessage(preview.error)}</p>}
+          {/* No customer: said while filling, before the confirmation on saving (API #226). */}
+          {support.is_global && support.global_warning && (
+            <Alert severity="warning">{support.global_warning}. Al crearlo se te pedirá confirmarlo.</Alert>
+          )}
           {derived?.support_above_cost && (
             <Alert severity="warning">
               {NO_EFFECT_HELP} Revisa el valor: así como está, el precio apoyado sugerido queda en el precio de lista.

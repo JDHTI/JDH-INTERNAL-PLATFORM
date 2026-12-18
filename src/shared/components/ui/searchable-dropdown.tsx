@@ -9,6 +9,8 @@ import { cn } from "@/shared/lib/utils";
 export interface SearchableDropdownOption {
   value: string;
   label: string;
+  /** A quieter second line (a branch's city and seller). Not searched: the label is. */
+  hint?: string;
 }
 
 interface SearchableDropdownProps {
@@ -43,18 +45,45 @@ export function SearchableDropdown({
   describedBy,
 }: SearchableDropdownProps) {
   const selectedOption = options.find((option) => option.value === value) ?? null;
+  /*
+   * The text is held here. Typing over a chosen option clears the value, and an uncontrolled
+   * input then took the empty value's label: the first letter typed was lost. `synced` is the
+   * value and label the text last followed; a value the parent sets (a reset, another record) or
+   * options that arrive after the value rewrite it.
+   */
+  const selectedLabel = selectedOption?.label ?? "";
+  const key = `${value}\u0000${selectedLabel}`;
+  const [inputValue, setInputValue] = React.useState(selectedLabel);
+  const [synced, setSynced] = React.useState(key);
+  if (key !== synced) {
+    setSynced(key);
+    setInputValue(selectedLabel);
+  }
 
   return (
     <Combobox.Root
       items={options}
       value={selectedOption}
-      onValueChange={(nextOption) => onValueChange(nextOption?.value ?? "")}
+      inputValue={inputValue}
+      // Closed without a pick, the text goes back to what is chosen: a half-typed word is not a value.
+      onOpenChange={(open, details) => {
+        if (!open && details.reason !== "item-press") setInputValue(selectedLabel);
+      }}
+      onValueChange={(nextOption) => {
+        const next = nextOption?.value ?? "";
+        setSynced(`${next}\u0000${nextOption?.label ?? ""}`);
+        setInputValue(nextOption?.label ?? "");
+        onValueChange(next);
+      }}
       onInputValueChange={(nextInputValue, details) => {
+        setInputValue(nextInputValue);
         if (
           details.reason === "input-change" &&
           selectedOption &&
           nextInputValue !== selectedOption.label
         ) {
+          // The parent's empty value must not rewrite what is being typed.
+          setSynced(`\u0000${options.find((option) => option.value === "")?.label ?? ""}`);
           onValueChange("");
         }
       }}
@@ -111,12 +140,23 @@ export function SearchableDropdown({
                 <Combobox.Item
                   key={option.value}
                   value={option}
-                  className="grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm px-2 text-sm outline-none select-none data-highlighted:bg-canvas-subtle"
+                  className={cn(
+                    "grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm px-2 text-sm outline-none select-none data-highlighted:bg-canvas-subtle",
+                    // Two lines wrap instead of being cut; max-md keeps the 44px target.
+                    option.hint && "py-1.5 max-md:min-h-11"
+                  )}
                 >
                   <Combobox.ItemIndicator className="col-start-1">
                     <Check className="size-4" aria-hidden="true" />
                   </Combobox.ItemIndicator>
-                  <span className="col-start-2 truncate">{option.label}</span>
+                  {option.hint ? (
+                    <span className="col-start-2 min-w-0 break-words">
+                      <span className="block">{option.label}</span>
+                      <span className="block text-[13px] text-text-secondary">{option.hint}</span>
+                    </span>
+                  ) : (
+                    <span className="col-start-2 truncate">{option.label}</span>
+                  )}
                 </Combobox.Item>
               )}
             </Combobox.List>

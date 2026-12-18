@@ -234,6 +234,15 @@ export function formatWhen(value: string | null | undefined): string {
   return Number.isNaN(parsed.getTime()) ? value : dateTime.format(parsed);
 }
 
+const bogota = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
+
+/** A moment of the API in Bogotá's time, whatever the browser's zone: the audit's dates. */
+export function formatBogota(value: string | null | undefined): string {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : bogota.format(parsed);
+}
+
 const clock = new Intl.DateTimeFormat("es-CO", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayAndClock = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
