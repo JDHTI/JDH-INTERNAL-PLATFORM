@@ -36,6 +36,7 @@ function filterQuery(filters: ServiceLevelFilters) {
     responsible: filters.responsible,
     product_class: filters.product_class,
     customer_class: filters.customer_class,
+    supply_type: filters.supply_type,
     sku: filters.sku,
   };
 }

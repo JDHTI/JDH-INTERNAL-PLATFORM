@@ -355,9 +355,12 @@ export default function PendingOrdersView({ permissions }: { permissions: Servic
 const secondary = "block truncate text-xs text-text-secondary";
 
 /** A neutral chip for the place and the class, as in Costos. */
-function Tag({ children, title }: { children: React.ReactNode; title?: string }) {
+function Tag({ children, title, className }: { children: React.ReactNode; title?: string; className?: string }) {
   return (
-    <span title={title} className="inline-flex max-w-full items-center truncate rounded-sm bg-canvas-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-primary">
+    <span
+      title={title}
+      className={cn("inline-flex max-w-full items-center truncate rounded-sm bg-canvas-subtle px-1.5 py-0.5 text-[11px] font-medium text-text-primary", className)}
+    >
       {children}
     </span>
   );
@@ -397,6 +400,9 @@ function ProductCell({ row }: { row: ServiceLevelLine }) {
       <span className="flex flex-wrap gap-1">
         {row.warehouse_name && <Tag title={`Bodega ${row.warehouse_code ?? ""}`}>{row.warehouse_name}</Tag>}
         <Tag title="Clase ABCD de la referencia en su C.O.">Clase {row.product_class}</Tag>
+        {row.supply_type && (
+          <Tag title={row.supply_type === "MTS" ? "MTS: bajo inventario en este C.O." : "MTO: bajo pedido o encargo en este C.O."}>{row.supply_type}</Tag>
+        )}
       </span>
     </div>
   );
@@ -500,7 +506,17 @@ function ReasonCell({
           {row.reason?.name ?? "Sin motivo"}
         </span>
       )}
-      {row.reason && <span className={secondary}>{row.reason.responsible}</span>}
+      {row.reason && (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={cn(secondary, "min-w-0")}>{row.reason.responsible}</span>
+          {row.reason_automatic && (
+            <Tag className="shrink-0" title={row.reason_by ? `${row.reason_by}. Se recalcula cada día; asignar un motivo lo vuelve manual.` : undefined}>
+              Automático
+              {row.reason_by && <span className="sr-only">, {row.reason_by}</span>}
+            </Tag>
+          )}
+        </span>
+      )}
       {row.note && (
         <span className="line-clamp-2 text-xs text-text-secondary" title={row.note}>
           {row.note}

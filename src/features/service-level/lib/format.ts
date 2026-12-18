@@ -84,3 +84,8 @@ export const CLASS_OPTIONS = [
   { value: "C", label: "Clase C" },
   { value: "D", label: "Clase D" },
 ];
+
+export const SUPPLY_TYPE_OPTIONS = [
+  { value: "MTS", label: "MTS · bajo inventario" },
+  { value: "MTO", label: "MTO · bajo pedido" },
+];

@@ -13,7 +13,7 @@ import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { toIso } from "@/shared/lib/iso-date";
 
 import { useServiceLevelOptions, useServiceLevelReasons } from "../hooks/use-service-level";
-import { CLASS_OPTIONS } from "../lib/format";
+import { CLASS_OPTIONS, SUPPLY_TYPE_OPTIONS } from "../lib/format";
 import type { Choice, ServiceLevelFilters } from "../types/service-level.types";
 
 export const EMPTY_FILTERS: ServiceLevelFilters = {
@@ -29,6 +29,7 @@ export const EMPTY_FILTERS: ServiceLevelFilters = {
   responsible: "",
   product_class: "",
   customer_class: "",
+  supply_type: "",
   sku: "",
 };
 
@@ -44,6 +45,7 @@ const FILTER_LABELS: Record<Exclude<keyof ServiceLevelFilters, "since" | "until"
   responsible: "Responsable",
   product_class: "Clase de producto",
   customer_class: "Clase de cliente",
+  supply_type: "Tipo de producto",
   sku: "Referencia",
 };
 
@@ -228,6 +230,14 @@ export default function ServiceLevelFilterPanel({
             options={CLASS_OPTIONS}
             loading={false}
             onChange={(next) => set({ customer_class: next as ServiceLevelFilters["customer_class"] })}
+          />
+          <OptionFilter
+            label="Tipo de producto"
+            allLabel="MTS y MTO"
+            value={filters.supply_type}
+            options={SUPPLY_TYPE_OPTIONS}
+            loading={false}
+            onChange={(next) => set({ supply_type: next as ServiceLevelFilters["supply_type"] })}
           />
         </>
       }
