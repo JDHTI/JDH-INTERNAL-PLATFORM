@@ -227,6 +227,7 @@ export async function runBulkLoad({
   onOverlap,
   groups,
   skipInvalid = false,
+  confirmGlobal = false,
 }: BulkLoadInput): Promise<BulkReport> {
   const form = new FormData();
   form.append("file", file);
@@ -243,6 +244,8 @@ export async function runBulkLoad({
       expire_missing: groups ? undefined : expireMissing,
       on_overlap: onOverlap,
       skip_invalid: skipInvalid || undefined,
+      // Without it a file with rows that create global supports is never written (API #226).
+      confirm_global: confirmGlobal || undefined,
     },
     body: form,
   });

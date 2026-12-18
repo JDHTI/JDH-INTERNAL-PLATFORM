@@ -22,9 +22,11 @@ import {
   type Draft,
 } from "../lib/form-values";
 import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
+import { draftGlobalItem, globalSupportsOf } from "../lib/global-supports";
 import { overlapsOf } from "../lib/overlaps";
 import {
   CATEGORY_METHOD,
+  type GlobalSupportItem,
   type SupplierSupport,
   type SupportCatalogs,
   type SupportCreateBody,
@@ -35,6 +37,7 @@ import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import BasePicker, { SUPPLIER_PICKER } from "@/shared/components/pickers/base-picker";
 import { useCustomerMasterBranches } from "@/shared/components/pickers/branch-select";
 import DiscardDialog from "./discard-dialog";
+import GlobalConfirmDialog from "./global-confirm-dialog";
 import OverlapDialog from "./overlap-dialog";
 import PromoCheck from "./promo-check";
 import SchemaFields from "./schema-fields";
@@ -218,6 +221,13 @@ function CreateForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<SupplierSupport[] | null>(null);
+  // A global support (no customer or no reference), held until the person confirms it (API #226).
+  const [globalAsk, setGlobalAsk] = useState<{
+    body: SupportCreateBody;
+    byGroup: boolean;
+    items: GlobalSupportItem[];
+    error: string | null;
+  } | null>(null);
   // A create the API refused for crossing live supports, kept to send again with the choice.
   const [crossing, setCrossing] = useState<{
     body: SupportCreateBody;
@@ -353,10 +363,19 @@ function CreateForm({
       {
         onSuccess: (supports) => {
           setCrossing(null);
+          setGlobalAsk(null);
           setCreated(supports);
           onDirtyChange(false);
         },
         onError: (failure) => {
+          // The API found it global though the form did not: the same confirmation, in its words.
+          const globals = globalSupportsOf(failure);
+          if (globals) {
+            setCrossing(null);
+            setGlobalAsk({ body, byGroup, items: globals, error: globalAsk ? errorMessage(failure) : null });
+            return;
+          }
+          setGlobalAsk(null);
           const overlaps = overlapsOf(failure);
           if (overlaps) {
             setCrossing({ body, byGroup, overlaps, error: crossing ? errorMessage(failure) : null });
@@ -400,6 +419,7 @@ function CreateForm({
     setFormError(null);
     setCreated(null);
     setCrossing(null);
+    setGlobalAsk(null);
   };
 
   const submit = (event: React.FormEvent) => {
@@ -427,7 +447,14 @@ function CreateForm({
       return;
     }
     const byGroup = !byCategory && typeof values.customer_group === "string" && !values.customer_nit;
-    send(toBody(values, byCategory ? null : (supplier?.value ?? null)), byGroup);
+    const body = toBody(values, byCategory ? null : (supplier?.value ?? null));
+    // No customer or no reference: asked before anything is sent.
+    const global = draftGlobalItem(body);
+    if (global) {
+      setGlobalAsk({ body, byGroup, items: [global], error: null });
+      return;
+    }
+    send(body, byGroup);
   };
 
   if (created) {
@@ -514,6 +541,14 @@ function CreateForm({
       error={crossing?.error ?? null}
       onCancel={() => setCrossing(null)}
       onResolve={(choice) => crossing && send({ ...crossing.body, ...choice }, crossing.byGroup)}
+    />
+    <GlobalConfirmDialog
+      items={globalAsk?.items ?? null}
+      mode="crear"
+      pending={create.isPending}
+      error={globalAsk?.error ?? null}
+      onCancel={() => setGlobalAsk(null)}
+      onConfirm={() => globalAsk && send({ ...globalAsk.body, confirm_global: true }, globalAsk.byGroup)}
     />
     </>
   );

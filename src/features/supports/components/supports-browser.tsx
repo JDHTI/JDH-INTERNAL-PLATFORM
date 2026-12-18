@@ -35,6 +35,7 @@ import type {
   SupportSearchFilters,
   SupportStateFilter,
 } from "../types/support.types";
+import { WITHOUT_CUSTOMER } from "../types/support.types";
 import BusinessGroupPicker from "./business-group-picker";
 import ReplacementAlerts from "./replacement-alerts";
 import RetireDialog from "./retire-dialog";
@@ -45,7 +46,7 @@ import BranchSelect, { useCustomerMasterBranches } from "@/shared/components/pic
 import BulkAttachDialog, { type ExistingDocument } from "./bulk-attach-dialog";
 import SupportEditDialog from "./support-edit-dialog";
 import { SupportActions, SupportVoidDialog } from "./support-actions";
-import { AttachmentBadge, ExpiringMark, FlagBadges, StateBadge } from "./support-badges";
+import { AttachmentBadge, ExpiringMark, FlagBadges, ScopeBadges, StateBadge } from "./support-badges";
 import SupportDetail from "./support-detail";
 import SupportKpis from "./support-kpis";
 
@@ -63,6 +64,22 @@ const CUSTOMER_SCOPE_OPTIONS: { value: CustomerScope; label: string }[] = [
   { value: "nit", label: "NIT" },
   { value: "grupo", label: "Grupo empresarial" },
   { value: "nit_sucursal", label: "NIT-sucursal" },
+];
+
+/**
+ * «Alcance» (API #226): to whom and to what the supports are assigned. «Sin cliente» is the four
+ * customer scopes without a NIT or group; «Globales» adds the ones without a reference.
+ */
+const SCOPE_FILTERS: { value: string; label: string; filter: Pick<SupportSearchBody, "customer_scopes" | "product_scopes" | "is_global"> }[] = [
+  { value: "sin_cliente", label: "Sin cliente", filter: { customer_scopes: [...WITHOUT_CUSTOMER] } },
+  { value: "global", label: "Globales: sin cliente o sin referencia", filter: { is_global: true } },
+  { value: "regional", label: "Por regional", filter: { customer_scopes: ["regional"] } },
+  { value: "canal", label: "Por canal", filter: { customer_scopes: ["canal"] } },
+  { value: "unidad_negocio", label: "Por unidad de negocio", filter: { customer_scopes: ["unidad_negocio"] } },
+  { value: "grupo", label: "Por grupo empresarial", filter: { customer_scopes: ["grupo"] } },
+  { value: "cliente", label: "Por cliente (NIT)", filter: { customer_scopes: ["cliente"] } },
+  { value: "sucursal", label: "Por sucursal", filter: { customer_scopes: ["sucursal"] } },
+  { value: "portafolio", label: "Todo el portafolio", filter: { product_scopes: ["portafolio"] } },
 ];
 
 const numberFormat = new Intl.NumberFormat("es-CO");
@@ -105,6 +122,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const [text, setText] = useState("");
   const [state, setState] = useState<string>(ALL);
   const [kind, setKind] = useState<string>(ALL);
+  const [scope, setScope] = useState<string>(ALL);
   const [needsReview, setNeedsReview] = useState(false);
   const [hasIssues, setHasIssues] = useState(false);
   const [hasConflicts, setHasConflicts] = useState(false);
@@ -164,11 +182,12 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
       has_issues: hasIssues || undefined,
       has_conflicts: hasConflicts || undefined,
       has_attachments: withoutAttachments ? false : undefined,
+      ...SCOPE_FILTERS.find((option) => option.value === scope)?.filter,
       sort,
       page,
       size: PAGE_SIZE,
     };
-  }, [q, customer, customerScope, group, branch, supplier, product, state, kind, view, needsReview, hasIssues, hasConflicts, withoutAttachments, sort, page, fields]);
+  }, [q, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, withoutAttachments, sort, page, fields]);
 
   const search = useSupportSearch(body);
   // The KPIs and «Por vencer» belong to the general master, the tactical supports (decided 2026-11-20).
@@ -201,6 +220,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     product !== null ||
     state !== ALL ||
     kind !== ALL ||
+    scope !== ALL ||
     needsReview ||
     hasIssues ||
     hasConflicts ||
@@ -241,6 +261,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     setText("");
     setState(ALL);
     setKind(ALL);
+    setScope(ALL);
     setNeedsReview(false);
     setHasIssues(false);
     setHasConflicts(false);
@@ -406,6 +427,13 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
             aria-label="Filtrar por clase de apoyo"
           />
         )}
+        <Dropdown
+          className="lg:w-56"
+          value={scope}
+          onValueChange={(value) => reset(() => setScope(value))}
+          options={[{ value: ALL, label: "Todos los alcances" }, ...SCOPE_FILTERS.map(({ value, label }) => ({ value, label }))]}
+          aria-label="Filtrar por alcance: a quién y a qué aplica"
+        />
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
             <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setBulkAttach({ document: null })}>
@@ -527,6 +555,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                     <ExpiringMark support={support} />
                     <AttachmentBadge support={support} />
                     <FlagBadges support={support} />
+                    <ScopeBadges support={support} />
                   </span>
                 </button>
                 {canWrite && <span className="p-1.5">{actions(support)}</span>}
@@ -715,6 +744,9 @@ function retireFiltersOf(body: SupportSearchBody): SupportSearchFilters {
     has_issues: body.has_issues,
     has_conflicts: body.has_conflicts,
     has_attachments: body.has_attachments,
+    customer_scopes: body.customer_scopes,
+    product_scopes: body.product_scopes,
+    is_global: body.is_global,
   };
 }
 

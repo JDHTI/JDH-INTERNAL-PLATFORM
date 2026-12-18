@@ -24,10 +24,21 @@ import {
 } from "../lib/format";
 import { NUMBER_ERROR, toDecimal, toInput } from "../lib/form-values";
 import { guaranteedMinError, guaranteedValueError } from "../lib/guaranteed-margin";
+import { globalSupportsOf } from "../lib/global-supports";
 import { overlapsOf } from "../lib/overlaps";
 import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use-commercial-masters";
 
-import { CATEGORY_METHOD, MIN_PRICE_METHOD, type SupplierSupport, type SupportOverlap, type SupportPatch, type SupportTier, type ValueUnit } from "../types/support.types";
+import {
+  CATEGORY_METHOD,
+  MIN_PRICE_METHOD,
+  type GlobalSupportItem,
+  type SupplierSupport,
+  type SupportOverlap,
+  type SupportPatch,
+  type SupportTier,
+  type ValueUnit,
+} from "../types/support.types";
+import GlobalConfirmDialog from "./global-confirm-dialog";
 import OverlapDialog from "./overlap-dialog";
 import PromoCheck from "./promo-check";
 
@@ -192,7 +203,10 @@ function EditForm({
   const [initial] = useState(() => draftOf(support));
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [crossing, setCrossing] = useState<{ overlaps: SupportOverlap[]; error: string | null } | null>(null);
+  // `body` is what was sent, so a confirmed global edit keeps its confirmation when it also crosses.
+  const [crossing, setCrossing] = useState<{ overlaps: SupportOverlap[]; body: SupportPatch; error: string | null } | null>(null);
+  // The edit would leave global a support that was not (API #226): held until confirmed.
+  const [globalAsk, setGlobalAsk] = useState<{ body: SupportPatch; items: GlobalSupportItem[]; error: string | null } | null>(null);
 
   const valuePercent = PERCENT_METHODS.includes(support.calc_method ?? "");
   // «% Margen Garantizado»: the value is the guaranteed optimal margin (API #187 keeps target_margin_pct equal to it).
@@ -233,10 +247,18 @@ function EditForm({
       await update.mutateAsync({ id: support.id, patch: body });
       onClose();
     } catch (failure) {
+      // Checked before the stale-version 409: this one asks to confirm, the data is current.
+      const globals = globalSupportsOf(failure);
+      if (globals) {
+        setCrossing(null);
+        setGlobalAsk({ body, items: globals, error: globalAsk ? errorMessage(failure) : null });
+        return;
+      }
+      setGlobalAsk(null);
       const overlaps = overlapsOf(failure);
       if (overlaps) {
         // New dates crossed a live support: ask what happens to it, then send the same changes.
-        setCrossing({ overlaps, error: crossing ? errorMessage(failure) : null });
+        setCrossing({ overlaps, body, error: crossing ? errorMessage(failure) : null });
         return;
       }
       setCrossing(null);
@@ -264,6 +286,26 @@ function EditForm({
     if (supplierMinError || valueError || categoryMarginError) return;
     void save(patch);
   };
+
+  const dialogs = (
+    <>
+      <OverlapDialog
+        overlaps={crossing?.overlaps ?? null}
+        pending={update.isPending}
+        error={crossing?.error ?? null}
+        onCancel={() => setCrossing(null)}
+        onResolve={(choice) => crossing && void save({ ...crossing.body, ...choice })}
+      />
+      <GlobalConfirmDialog
+        items={globalAsk?.items ?? null}
+        mode="editar"
+        pending={update.isPending}
+        error={globalAsk?.error ?? null}
+        onCancel={() => setGlobalAsk(null)}
+        onConfirm={() => globalAsk && void save({ ...globalAsk.body, confirm_global: true })}
+      />
+    </>
+  );
 
   if (byCategory) {
     const options = categories.data?.categories ?? [];
@@ -322,13 +364,7 @@ function EditForm({
         <Field label="Notas" htmlFor={`${id}-notes`} optional>
           <Textarea id={`${id}-notes`} rows={3} value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>
-        <OverlapDialog
-          overlaps={crossing?.overlaps ?? null}
-          pending={update.isPending}
-          error={crossing?.error ?? null}
-          onCancel={() => setCrossing(null)}
-          onResolve={(choice) => void save({ ...patch, ...choice })}
-        />
+        {dialogs}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -348,13 +384,7 @@ function EditForm({
 
   return (
     <>
-    <OverlapDialog
-      overlaps={crossing?.overlaps ?? null}
-      pending={update.isPending}
-      error={crossing?.error ?? null}
-      onCancel={() => setCrossing(null)}
-      onResolve={(choice) => void save({ ...patch, ...choice })}
-    />
+    {dialogs}
     <form onSubmit={submit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         {guaranteed ? (

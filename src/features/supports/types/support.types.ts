@@ -205,6 +205,47 @@ export interface SupplierSupport {
   expiring?: boolean;
   /** A copy of a business group's support: it holds for the whole group, members who joined later too (API #99). */
   group_wide?: boolean;
+  /*
+   * To whom and to what it is assigned (API #226), for the scope chips. Missing on older API
+   * builds. A support with no customer or no reference is global: it covers far more than one
+   * customer's product, and `global_warning` says what.
+   */
+  customer_scope?: CustomerScopeKind;
+  customer_scope_label?: string;
+  product_scope?: ProductScopeKind;
+  product_scope_label?: string;
+  is_global?: boolean;
+  global_warning?: string | null;
+  /** Audit (API #226): who created and last changed it, by email and, for a platform user, by name. */
+  created_by?: string;
+  created_by_name?: string | null;
+  created_at?: string;
+  updated_by?: string;
+  updated_by_name?: string | null;
+  updated_at?: string;
+}
+
+/** To whom a support is assigned, from the most specific to «global» (no customer and no regional, unit or channel). */
+export type CustomerScopeKind = "sucursal" | "cliente" | "grupo" | "regional" | "unidad_negocio" | "canal" | "global";
+
+/** To what: one reference, a category, or the supplier's whole portfolio. */
+export type ProductScopeKind = "referencia" | "categoria" | "portafolio";
+
+/** The customer scopes of a support without a customer: the ones BI audits. */
+export const WITHOUT_CUSTOMER: CustomerScopeKind[] = ["regional", "unidad_negocio", "canal", "global"];
+
+/**
+ * A global support the API asks to confirm, as the 409 `confirmar_apoyo_global` lists it in
+ * `global_supports` and the bulk report in `global_preview`. `position` is the item of the
+ * request (1 is the first) or the row of the file.
+ */
+export interface GlobalSupportItem {
+  position: number;
+  customer_scope: CustomerScopeKind | string;
+  customer_scope_label: string;
+  product_scope: ProductScopeKind | string;
+  product_scope_label: string;
+  warning: string | null;
 }
 
 /**
@@ -388,6 +429,14 @@ export interface SupportSearchBody {
   has_conflicts?: boolean;
   has_attachments?: boolean;
   effective_only?: boolean;
+  /*
+   * Scope filters (API #226). Customer scopes OR among them; a support without a customer
+   * matches each dimension it has (regional, unidad_negocio, canal) or «global» with none.
+   */
+  customer_scopes?: CustomerScopeKind[];
+  product_scopes?: ProductScopeKind[];
+  /** Only the global supports (no customer or no reference), or only the others. */
+  is_global?: boolean;
   sort: string[];
   page: number;
   size: number;
@@ -454,6 +503,8 @@ export interface SupportPatch {
   /** Only when a change of scope, dates or switch crossed another support (409 with `overlaps`). */
   on_overlap?: OnOverlap;
   overlap_reason?: string;
+  /** Only after a 409 `confirmar_apoyo_global`: the edit leaves global a support that was not. */
+  confirm_global?: boolean;
 }
 
 /** How a field is typed in the form and read from a bulk file. */
@@ -630,6 +681,14 @@ export interface BulkReport {
   expire_missing_skipped?: boolean;
   /** A background load with errors keeps a file of them (`GET /bulk/jobs/{id}/errors`), for a day. */
   has_errors_file?: boolean;
+  /*
+   * Rows that create a global support (API #226), the first 50 listed. While they are not
+   * confirmed (`confirmGlobal`), `global_confirmation_required` is true and nothing is written
+   * even when applying. Rows that update a stored support do not count. Missing on older builds.
+   */
+  global_rows?: number;
+  global_preview?: GlobalSupportItem[];
+  global_confirmation_required?: boolean;
   /** Not the API's: the background job the report came from, set by `runBulkLoad`. */
   job_id?: string;
 }
@@ -711,4 +770,6 @@ export interface BulkLoadInput {
   groups: boolean;
   /** Load the right rows and leave out the ones with an error (API #181); false is all or nothing. */
   skipInvalid?: boolean;
+  /** The person confirmed the rows that create a global support (API #226). */
+  confirmGlobal?: boolean;
 }
