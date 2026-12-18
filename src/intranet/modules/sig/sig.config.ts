@@ -12,6 +12,7 @@ export const SIG_BASE_PATH = "/sig"
 export const CONTROL_DOCUMENTAL_PATH = "/sig/control-documental"
 
 export const SIG_SECCION_VALUES = [
+  "cultura_manifiesto",
   "cultura_historia",
   "cultura_mision",
   "cultura_vision",
@@ -89,6 +90,17 @@ export const SIG_MODULOS: readonly SigModulo[] = [
       "Quiénes somos, hacia dónde vamos y cómo actuamos. Es el marco común que conviene conocer antes de entrar a cualquier proceso.",
     icon: Building2,
     secciones: [
+      // Primera del módulo (2026-12-17): el manifiesto dice por qué hacemos lo
+      // que hacemos, y la historia, la misión y la visión lo desarrollan.
+      // Valor del CMS agregado en INTRANET-JDH-CMS#12.
+      {
+        kind: "contenido",
+        slug: "manifiesto",
+        label: "Manifiesto",
+        cmsValue: "cultura_manifiesto",
+        layout: "texto",
+        empty: "El manifiesto aún no está publicado.",
+      },
       {
         kind: "contenido",
         slug: "historia",
