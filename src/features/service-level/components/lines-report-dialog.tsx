@@ -73,7 +73,7 @@ function Follower({
     <div className="space-y-4">
       <p className="text-sm text-text-secondary">
         Lleva los filtros de la pantalla. Tiene dos hojas: «Resumen», con los indicadores y los indicadores por C.O., y «Detalle», con
-        todas las líneas, sus fechas, motivo, responsable y clases ABCD.
+        todas las líneas, sus fechas, motivo, responsable, clases ABCD y MTS/MTO.
       </p>
 
       <DialogError message={startError ?? (followed.isError ? errorMessage(followed.error) : null)} />
