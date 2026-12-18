@@ -1,3 +1,4 @@
+import { CommercialViewBanner } from "@/features/commercial-view/components/commercial-view-banner"
 import { AnnouncementBar } from "@/intranet/components/layout/announcement-bar"
 import { AppFooter } from "@/intranet/components/layout/app-footer"
 import { AppHeader } from "@/intranet/components/layout/app-header"
@@ -28,6 +29,7 @@ export default async function GeneralLayout({ children }: { children: React.Reac
       <div className="intranet-shell flex min-h-svh flex-col bg-background text-foreground antialiased">
         <div className="flex flex-1 flex-col has-[[data-fill-viewport]]:min-h-svh">
           <div className="sticky top-0 z-[var(--z-sticky)]">
+            <CommercialViewBanner />
             <AnnouncementBar />
             <AppHeader />
             <MainNav className="hidden md:block" />

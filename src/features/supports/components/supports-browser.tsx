@@ -1,9 +1,11 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { CalendarClock, CalendarX2, CloudOff, FileX2, Paperclip, RefreshCw, Search, Trash2, UserX, X } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { CalendarClock, CalendarX2, CloudOff, Download, FileX2, LoaderCircle, Paperclip, RefreshCw, Search, Trash2, UserX, X } from "lucide-react";
 
 import Pager from "@/shared/components/pager";
+import { InfoPopover } from "@/shared/components/ui/info-popover";
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
 import { Alert, type AlertSeverity } from "@/shared/components/ui/alert";
@@ -27,6 +29,7 @@ import {
   useSupportSummary,
 } from "../hooks/use-supports";
 import { PRICE_LABELS, STATE_LABELS, supportValueText } from "../lib/format";
+import { downloadFilteredSupports } from "../services/supports.service";
 import type {
   FilterCondition,
   RetireResult,
@@ -153,6 +156,8 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [notice, setNotice] = useState<{ severity: AlertSeverity; message: string } | null>(null);
   const q = useDebouncedValue(text.trim());
+  // Every page of what the list finds, in the bulk-load template; can take a while with thousands.
+  const exportFiltered = useMutation({ mutationFn: downloadFilteredSupports });
 
   const sortable = new Set(fields.filter((field) => field.sortable).map((field) => field.field));
 
@@ -440,6 +445,30 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
               <Paperclip aria-hidden="true" />
               Adjuntar soporte
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              disabled={exportFiltered.isPending}
+              aria-busy={exportFiltered.isPending}
+              onClick={() =>
+                exportFiltered.mutate(body, {
+                  onError: (error) => setNotice({ severity: "danger", message: errorMessage(error) }),
+                })
+              }
+            >
+              {exportFiltered.isPending ? (
+                <LoaderCircle className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Download aria-hidden="true" />
+              )}
+              {exportFiltered.isPending ? "Descargando…" : filtered ? "Descargar lo filtrado" : "Descargar todo"}
+            </Button>
+            <InfoPopover label="Cómo corregir apoyos descargados" iconOnly>
+              Descarga los apoyos de la lista en la plantilla de carga. Corrige el archivo y súbelo por Carga masiva. Si
+              cambias la fecha de inicio, el apoyo corregido se cruza con el anterior: al subirlo elige anular o vencer el
+              anterior.
+            </InfoPopover>
           </div>
         )}
       </div>

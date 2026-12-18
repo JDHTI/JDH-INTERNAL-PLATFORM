@@ -136,7 +136,7 @@ export default function CostsCriteriaView({ permissions }: { permissions: CostPe
             {data.general_increment !== null && (
               <li className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
                 <div className="space-y-0.5">
-                  <h3 className="text-sm font-semibold">Incremento de costo de listas Generales</h3>
+                  <h3 className="text-sm font-semibold">Incremento de costo: Food Service</h3>
                   <p className="text-[13px] text-text-secondary">
                     Lo fija BI en su Ajuste de criterios. Es el que un comunicado de alzas puede sumar a sus precios.
                   </p>

@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Política de cookies" }
  *   Renovación de la sesión        internal_platform_refresh
  *   Inicio de sesión con Microsoft internal_platform_oidc_state
  *   Revisión del perfil            jdh_perfil_revisado
+ *   Vista comercial                internal_platform_view
  *
  * When one is added or changes, this list changes with it.
  */
@@ -39,6 +40,11 @@ const COOKIES: { title: string; purpose: string; lasts: string }[] = [
     title: "Revisión del perfil",
     purpose: "Recuerda que ya se revisó si a tu perfil le faltan datos.",
     lasts: "Hasta cerrar el navegador",
+  },
+  {
+    title: "Vista comercial",
+    purpose: "Solo para BI y administración: recuerda la persona de Comercial con la que estás viendo la plataforma.",
+    lasts: "8 horas, o hasta que salgas de la vista o cierres sesión",
   },
 ]
 
