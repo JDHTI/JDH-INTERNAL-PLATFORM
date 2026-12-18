@@ -6,10 +6,12 @@ import { cn } from "@/intranet/lib/utils"
  * SVG que entregó diseño tal cual:
  *
  * - `pipol.svg` («LOGO PIPOL»): letras ink, para fondos claros.
- * - `pipol-white.svg` («LOGO PIPOL BLANCO»): letras blancas, para el chrome
- *   ink (header, footer en tema claro).
+ * - `pipol-white.svg` («LOGO PIPOL BLANCO»): letras blancas con la «o» y el
+ *   arco en azul, para superficies oscuras (la vitrina del login).
+ * - `pipol-negativo.svg` («LOGO PIPOL NEGATIVO», 2026-12-17): todo en blanco,
+ *   sin el azul. Es el del header de la intranet.
  *
- * `tone` igual que `Logo` de JDH: `white`/`color` fijos, `auto` sigue el
+ * `tone` igual que `Logo` de JDH: `white`/`negative`/`color` fijos, `auto` sigue el
  * fondo de la página (color en claro, blanco en oscuro) y `auto-inverse` es
  * para superficies que se invierten contra el tema (el footer: ink en claro,
  * papel en oscuro). El cambio es solo CSS (`dark:`), sin estado.
@@ -19,7 +21,18 @@ import { cn } from "@/intranet/lib/utils"
  */
 const RATIO = 1251.21 / 515.31
 
-export type PipolLogoTone = "white" | "color" | "auto" | "auto-inverse"
+export type PipolLogoTone =
+  | "white"
+  | "negative"
+  | "color"
+  | "auto"
+  | "auto-inverse"
+
+const FIXED_SRC = {
+  white: "/logos/pipol-white.svg",
+  negative: "/logos/pipol-negativo.svg",
+  color: "/logos/pipol.svg",
+} as const
 
 export function PipolLogo({
   tone = "color",
@@ -56,5 +69,5 @@ export function PipolLogo({
       </>
     )
   }
-  return img(tone === "white" ? "/logos/pipol-white.svg" : "/logos/pipol.svg")
+  return img(FIXED_SRC[tone])
 }
