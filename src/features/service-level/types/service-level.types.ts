@@ -47,6 +47,9 @@ export interface Kpis {
 
 export type AbcdClass = "A" | "B" | "C" | "D";
 
+/** MTS: kept in stock in the C.O. (sold in 3 or 4 of the last 4 closed months); MTO: bought to order. */
+export type SupplyType = "MTS" | "MTO";
+
 export interface ServiceLevelLine {
   line_key: string;
   order_key: string;
@@ -78,11 +81,16 @@ export interface ServiceLevelLine {
   is_pending: boolean;
   reason: { id: string; name: string; responsible: string } | null;
   note: string | null;
+  /** A person, or «Automático: …» for a reason a rule gave. */
   reason_by: string | null;
   reason_at: string | null;
+  /** A rule gave the reason and recomputes it daily; a person's reason replaces it for good. */
+  reason_automatic: boolean;
   /** Never null: an item the last ranking did not reach is D. */
   product_class: AbcdClass;
   customer_class: AbcdClass;
+  /** The product in the line's C.O.; null only before the first classification. */
+  supply_type: SupplyType | null;
 }
 
 export interface LinesPage {
@@ -117,6 +125,7 @@ export interface ServiceLevelFilters {
   responsible: string;
   product_class: AbcdClass | "";
   customer_class: AbcdClass | "";
+  supply_type: SupplyType | "";
   /** One exact reference, set from the product rows of the breakdowns. */
   sku: string;
 }
