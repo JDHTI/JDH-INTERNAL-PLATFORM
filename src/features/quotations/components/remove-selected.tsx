@@ -16,7 +16,7 @@ import type { Quotation } from "../types/quotations.types";
 const references = (n: number) => (n === 1 ? "1 referencia" : `${formatCount(n)} referencias`);
 
 /**
- * «Quitar seleccionadas (N)», beside «Agregar productos»: it shows only while references are
+ * «Eliminar de la cotización (N)», beside «Agregar productos»: it shows only while references are
  * selected. Any reference goes, whatever its origin (API #173); the SIESA ones stay out after a
  * refresh until they are added again.
  */
@@ -59,22 +59,22 @@ export default function RemoveSelected({
   return (
     <>
       <Button
-        variant="outline"
+        variant="danger"
         onClick={() => {
           setError(null);
           setConfirming(true);
         }}
         disabled={disabled || lines.length === 0 || remove.isPending}
-        title={`Quita de ${where} las referencias seleccionadas`}
+        title={`Elimina de ${where} las referencias seleccionadas`}
         className="max-md:h-11"
       >
-        <Trash2 aria-hidden="true" /> Quitar seleccionadas ({formatCount(lines.length)})
+        <Trash2 aria-hidden="true" /> Eliminar de {where} ({formatCount(lines.length)})
       </Button>
       <ConfirmDeleteDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`¿Quitar ${references(lines.length)}?`}
-        confirmLabel="Quitar"
+        title={`¿Eliminar ${references(lines.length)} de ${where}?`}
+        confirmLabel="Eliminar"
         onConfirm={run}
         isPending={remove.isPending}
         error={error}

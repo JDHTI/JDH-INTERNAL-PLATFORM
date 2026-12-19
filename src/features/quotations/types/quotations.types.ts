@@ -987,6 +987,37 @@ export interface QuotationWithImport extends Quotation {
   skipped?: SkippedLine[];
 }
 
+/** `POST /quotations/{id}/stock-check` (API #229): stock of references about to be added. */
+export interface StockCheckItem {
+  sku: string;
+  /** False when it has no stock in the warehouses the quotation is priced from. */
+  in_stock: boolean;
+  on_hand: DecimalText;
+  available: DecimalText | null;
+  warehouses: number;
+}
+
+export interface StockCheck {
+  /** The warehouses read, as the quotation names them ("MDE1 / MDE3 (…)"). */
+  label: string;
+  items: StockCheckItem[];
+}
+
+/** `GET /quotations/{id}/unpriced` (API #229): references the offer would leave out for having no price. */
+export interface UnpricedItem {
+  sku: string;
+  description: string | null;
+  optimal_price: DecimalText | null;
+  min_price: DecimalText | null;
+  /** What «Continuar» gives it: the optimal, else the minimum; null with neither. */
+  price_to_apply: DecimalText | null;
+}
+
+export interface Unpriced {
+  version: number;
+  items: UnpricedItem[];
+}
+
 export interface LineImport {
   /** What the advisor pasted, as is: the API splits and normalizes it. */
   text?: string;
@@ -1011,7 +1042,7 @@ export interface ConfirmOptions {
 export interface ValidateOptions {
   /** 1 to 3 letters or digits, not taken in SIESA. */
   price_list_id?: string;
-  /** Up to 40 characters; the API defaults to "COTIZADOR <cliente>". */
+  /** Up to 40 characters; the API defaults to the customer's name (API #229). */
   new_list_name?: string;
   /** "YYYY-MM-DD", today or later; the validator's start of validity (API #213). Without it, the advisor's. */
   activation_date?: string;

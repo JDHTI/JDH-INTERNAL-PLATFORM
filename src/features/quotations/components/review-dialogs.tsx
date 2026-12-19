@@ -29,7 +29,7 @@ export function tomorrow(): string {
 
 /** SIESA takes the description in plain ASCII capitals, at most 40 characters. */
 export function defaultListName(customerName: string): string {
-  return `COTIZADOR ${customerName}`
+  return customerName
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^\x20-\x7E]/g, "")

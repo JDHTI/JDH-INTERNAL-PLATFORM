@@ -192,7 +192,7 @@ export function LinesTable(props: LinesProps) {
   const allTicked = selection !== undefined && scope.length > 0 && scope.every((sku) => selection.selected.has(sku));
   const someTicked = selection !== undefined && scope.some((sku) => selection.selected.has(sku));
   const columns = useMemo<ColumnKey[]>(
-    () => ["last", "bounds", "price", "support", "vat", "consumption", "final", ...(withQuantities ? (["qty"] as const) : []), "variation"],
+    () => ["pack", "last", "bounds", "price", "support", "vat", "consumption", "final", ...(withQuantities ? (["qty"] as const) : []), "variation"],
     [withQuantities]
   );
   const { widths, min, tableRef, startDrag, onDrag, endDrag, onKey, reset } = useColumnWidths(columns, selection ? 40 : 0);
@@ -258,6 +258,10 @@ export function LinesTable(props: LinesProps) {
               Producto
             </th>
             {/* The headers say what each figure is, in full; they wrap to two lines rather than abbreviate. */}
+            <th scope="col" className={cn(th, divided, "text-right")}>
+              {divider(at("pack"), "Unidad de empaque")}
+              Unidad de empaque
+            </th>
             <SortHeader
               label={baseHeader}
               name={baseHeader}
@@ -342,6 +346,7 @@ export function LinesTable(props: LinesProps) {
                 <td className={cn(td, pinProduct.className, pinnedFill, scrolls && "border-r border-border")} style={pinProduct.style}>
                   <Product line={line} {...props} />
                 </td>
+                <td className={cn(td, divided, "text-right tabular-nums")}><PackFactor line={line} /></td>
                 <td className={cn(td, divided, "text-right")}>
                   <LastSale line={line} forList={props.showLastSale} hints={hints} />
                 </td>
@@ -412,6 +417,9 @@ export function LinesList(props: LinesProps) {
               </span>
             </Pair>
             <Pair label="Precio neto"><FinalPrice line={line} alignStart /></Pair>
+            <Pair label="Unidad de empaque">
+              <span className="block text-[13px] tabular-nums"><PackFactor line={line} /></span>
+            </Pair>
           </dl>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -1348,6 +1356,12 @@ const vatFormat = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 function Vat({ line }: { line: QuotationLine }) {
   const vat = toNumber(line.vat_pct);
   return vat === null ? dash : <>{vatFormat.format(vat)} %</>;
+}
+
+/** Units per pack: 1 when SIESA has none, null only for services (API #229). */
+function PackFactor({ line }: { line: QuotationLine }) {
+  const units = toNumber(line.pack_factor);
+  return units === null ? dash : <>{vatFormat.format(units)}</>;
 }
 
 /** The consumption tax per unit (liquor), in its own column; a dash for every other product. */

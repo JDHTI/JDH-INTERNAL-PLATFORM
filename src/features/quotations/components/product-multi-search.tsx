@@ -147,7 +147,7 @@ export default function ProductMultiSearch({
                     className="size-4 shrink-0 accent-[var(--primary)] max-md:size-5"
                   />
                   <span className="w-16 shrink-0 font-mono text-[13px]">{row.sku}</span>
-                  <span className="min-w-0 flex-1 truncate" title={row.description}>{row.description ?? "—"}</span>
+                  <span className="min-w-0 flex-1 break-words">{row.description ?? "—"}</span>
                   {!row.active ? (
                     <span className="shrink-0 text-xs">Inactiva</span>
                   ) : pendingSet.has(row.sku) ? (

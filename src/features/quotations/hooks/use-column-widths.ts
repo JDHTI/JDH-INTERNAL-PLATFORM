@@ -3,9 +3,11 @@
 import { useCallback, useRef, useState } from "react";
 
 /** The table's fixed columns, left to right; the product column takes what they leave. */
-export type ColumnKey = "last" | "bounds" | "price" | "support" | "vat" | "consumption" | "final" | "qty" | "variation";
+export type ColumnKey = "pack" | "last" | "bounds" | "price" | "support" | "vat" | "consumption" | "final" | "qty" | "variation";
 
 export const COLUMN_DEFAULTS: Record<ColumnKey, number> = {
+  // «Unidad de empaque» on two lines in the header (API #229).
+  pack: 92,
   last: 136,
   // Fits BI's "Costo más alto" beside a seven-digit price, and each price's margin chip (2026-11-23).
   bounds: 256,
@@ -19,6 +21,7 @@ export const COLUMN_DEFAULTS: Record<ColumnKey, number> = {
 };
 
 const COLUMN_MIN: Record<ColumnKey, number> = {
+  pack: 64,
   last: 104,
   bounds: 200,
   price: 104,
@@ -34,7 +37,7 @@ const COLUMN_MIN: Record<ColumnKey, number> = {
  * Columns of figures and fields, whose content must never spill: they stop where it starts to.
  * "Apoyo" is left out because its badge truncates with an ellipsis, so its full text is not a limit.
  */
-const CONTENT_BOUND: ReadonlySet<ColumnKey> = new Set(["last", "bounds", "price", "vat", "consumption", "final", "qty", "variation"]);
+const CONTENT_BOUND: ReadonlySet<ColumnKey> = new Set(["pack", "last", "bounds", "price", "vat", "consumption", "final", "qty", "variation"]);
 
 /** The product column never gets narrower than this: its name has to stay readable. */
 const PRODUCT_MIN = 176;

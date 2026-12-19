@@ -18,7 +18,9 @@ export function Dialog({
   description,
   isForm = false,
   wide = false,
+  extraWide = false,
   narrow = false,
+  pinned = false,
   children,
 }: {
   open: boolean;
@@ -28,10 +30,37 @@ export function Dialog({
   isForm?: boolean;
   /** For content that needs room, such as a file preview. */
   wide?: boolean;
+  /** Wider still, for lists whose rows must read whole (product descriptions). */
+  extraWide?: boolean;
   /** A form with little in it (one file, a few counts): confirmation width, form behavior. */
   narrow?: boolean;
+  /**
+   * The title stays put and the children fill the rest: they lay out a `DialogBody` (the one
+   * part that scrolls) and a `DialogPinnedFooter`, so a short screen gets a single scroll.
+   */
+  pinned?: boolean;
   children: React.ReactNode;
 }) {
+  const header = (
+    <div className={cn("flex items-start gap-3", pinned ? "shrink-0 px-6 pt-6 pb-3" : "mb-4")}>
+      <div className="min-w-0 flex-1 space-y-1">
+        <BaseDialog.Title className="text-xl font-semibold tracking-tight">{title}</BaseDialog.Title>
+        {description && (
+          <BaseDialog.Description className="text-sm text-text-secondary">{description}</BaseDialog.Description>
+        )}
+      </div>
+      <BaseDialog.Close
+        aria-label="Cerrar"
+        className={cn(
+          "-mt-1 -mr-2 flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary",
+          "transition-colors duration-150 hover:bg-canvas-subtle hover:text-text-primary",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        )}
+      >
+        <X className="size-4" aria-hidden="true" />
+      </BaseDialog.Close>
+    </div>
+  );
   return (
     <BaseDialog.Root
       open={open}
@@ -54,34 +83,20 @@ export function Dialog({
             "transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
             "data-[ending-style]:opacity-0 data-[starting-style]:translate-y-[calc(-50%+8px)] data-[starting-style]:opacity-0",
             "outline-none",
-            wide ? "max-w-4xl" : isForm && !narrow ? "max-w-2xl" : "max-w-md"
+            extraWide ? "max-w-6xl" : wide ? "max-w-4xl" : isForm && !narrow ? "max-w-2xl" : "max-w-md"
           )}
         >
-          <div className="my-3 min-h-0 overflow-y-auto overscroll-contain px-6 py-3 [scrollbar-width:thin]">
-            <div className="mb-4 flex items-start gap-3">
-              <div className="min-w-0 flex-1 space-y-1">
-                <BaseDialog.Title className="text-xl font-semibold tracking-tight">
-                  {title}
-                </BaseDialog.Title>
-                {description && (
-                  <BaseDialog.Description className="text-sm text-text-secondary">
-                    {description}
-                  </BaseDialog.Description>
-                )}
-              </div>
-              <BaseDialog.Close
-                aria-label="Cerrar"
-                className={cn(
-                  "-mt-1 -mr-2 flex size-8 shrink-0 items-center justify-center rounded-md text-text-secondary",
-                  "transition-colors duration-150 hover:bg-canvas-subtle hover:text-text-primary",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                )}
-              >
-                <X className="size-4" aria-hidden="true" />
-              </BaseDialog.Close>
+          {pinned ? (
+            <>
+              {header}
+              <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+            </>
+          ) : (
+            <div className="my-3 min-h-0 overflow-y-auto overscroll-contain px-6 py-3 [scrollbar-width:thin]">
+              {header}
+              {children}
             </div>
-            {children}
-          </div>
+          )}
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>
@@ -95,6 +110,24 @@ export function Dialog({
 export function DialogFooter({ children }: { children: React.ReactNode }) {
   return (
     <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
+      {children}
+    </div>
+  );
+}
+
+/** A `pinned` dialog's content: the one part that scrolls, between the title and the buttons. */
+export function DialogBody({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-2 [scrollbar-width:thin]", className)}>
+      {children}
+    </div>
+  );
+}
+
+/** A `pinned` dialog's buttons: always in view under the body, laid out like `DialogFooter`. */
+export function DialogPinnedFooter({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border px-6 py-4 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
       {children}
     </div>
   );
