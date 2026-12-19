@@ -8,16 +8,18 @@ import BasePicker, { type BasePickerConfig } from "@/shared/components/pickers/b
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
+import { Dialog, DialogBody, DialogError, DialogPinnedFooter } from "@/shared/components/ui/dialog";
 import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
+import { SearchableDropdown } from "@/shared/components/ui/searchable-dropdown";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use-commercial-masters";
 
 import { useCreateQuotation, useQuotationCustomerBranches, useQuotationPermissions } from "../hooks/use-quotations";
 import { choiceFrom } from "../lib/choice-error";
 import { WINDOW_OPTIONS } from "../lib/format";
-import { QUOTATIONS_BASE } from "../services/quotations.service";
+import { QUOTATIONS_BASE, type QuotationSeed } from "../services/quotations.service";
 import type { CustomerScope, WindowMonths } from "../types/quotations.types";
 import BillingCenterSelect from "./billing-center-select";
 import BranchList from "./branch-list";
@@ -131,6 +133,8 @@ export default function NewQuotationDialog({
       isForm
       // Wide from the start, so choosing a branch never narrows the customer or cuts names.
       wide
+      // On a short screen only the form scrolls; the title and the buttons stay in view.
+      pinned
       title="Nueva cotización"
     >
       {open && <NewQuotationForm basePath={basePath} create={create} onCancel={() => onOpenChange(false)} />}
@@ -161,6 +165,8 @@ function NewQuotationForm({
   const [target, setTarget] = useState<Target>("customer");
   const [windowMonths, setWindowMonths] = useState<WindowMonths>(6);
   const [empty, setEmpty] = useState(false);
+  const [seedKind, setSeedKind] = useState<SeedKind>("none");
+  const [seedValue, setSeedValue] = useState("");
   const [temp, setTemp] = useState({ name: "", legalName: "", tradeName: "", nit: "" });
   const [center, setCenter] = useState("");
   const [errors, setErrors] = useState<Partial<Record<"name" | "legalName" | "center", string>>>({});
@@ -223,10 +229,16 @@ function NewQuotationForm({
         setError("Elige la sucursal que vas a cotizar.");
         return;
       }
+      if (seedKind !== "none" && seedValue === "") {
+        setError(seedKind === "supplier" ? "Elige el proveedor con el que empieza." : "Elige la categoría con la que empieza.");
+        return;
+      }
+      const seed: QuotationSeed | null =
+        seedKind === "supplier" ? { kind: "supplier", code: seedValue } : seedKind === "category" ? { kind: "category", name: seedValue } : null;
       create.mutate(
         target === "group"
-          ? { kind: "group", businessGroup: customer.value, windowMonths, empty }
-          : { kind: "existing", customerNit: customer.value, branchId: byBranch && branch ? branch : null, windowMonths, empty },
+          ? { kind: "group", businessGroup: customer.value, windowMonths, empty, seed }
+          : { kind: "existing", customerNit: customer.value, branchId: byBranch && branch ? branch : null, windowMonths, empty, seed },
         done
       );
       return;
@@ -258,7 +270,8 @@ function NewQuotationForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
+      <DialogBody>
       {/* min-w-0: a fieldset defaults to min-content width, which defeats the chip's truncation. */}
       <fieldset disabled={create.isPending} className="min-w-0 space-y-4">
         {/* The temporary customer sits at the far right: it is the exception, not the usual path. */}
@@ -413,9 +426,25 @@ function NewQuotationForm({
                   onChange={(event) => setEmpty(event.target.checked)}
                   className="size-4 accent-[var(--primary)]"
                 />
-                Empezar vacía
+                {seedKind === "none" ? "Empezar vacía" : "Sin el histórico"}
               </label>
             </div>
+
+            <StartWith
+              id={`${id}-seed`}
+              kind={seedKind}
+              value={seedValue}
+              withHistory={!empty}
+              onKindChange={(next) => {
+                setSeedKind(next);
+                setSeedValue("");
+                setError(null);
+              }}
+              onValueChange={(next) => {
+                setSeedValue(next);
+                setError(null);
+              }}
+            />
           </>
         ) : (
           <>
@@ -472,17 +501,109 @@ function NewQuotationForm({
       </fieldset>
 
       <DialogError message={error} />
-      <DialogFooter>
+      </DialogBody>
+      <DialogPinnedFooter>
         <Button variant="outline" onClick={onCancel} disabled={create.isPending} className="max-md:h-11">
           Cancelar
         </Button>
         <Button type="submit" disabled={create.isPending} className="max-md:h-11">
           {create.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Calculator aria-hidden="true" />}
           <span aria-live="polite">
-            {create.isPending ? "Armando cotización…" : kind === "existing" && !empty ? "Armar cotización" : "Crear cotización"}
+            {create.isPending
+              ? "Armando cotización…"
+              : kind === "existing" && (!empty || seedKind !== "none")
+                ? "Armar cotización"
+                : "Crear cotización"}
           </span>
         </Button>
-      </DialogFooter>
+      </DialogPinnedFooter>
     </form>
+  );
+}
+
+type SeedKind = "none" | "supplier" | "category";
+
+const SEED_KINDS: [SeedKind, string][] = [
+  ["none", "Ninguno"],
+  ["supplier", "Proveedor"],
+  ["category", "Categoría"],
+];
+
+/**
+ * «Empezar con» (API #229): every active product of one supplier or one category with stock in
+ * the customer's warehouses comes in, never services. Not a restriction: products are added or
+ * removed afterwards as usual. The options are the products master's own.
+ */
+function StartWith({
+  id,
+  kind,
+  value,
+  withHistory,
+  onKindChange,
+  onValueChange,
+}: {
+  id: string;
+  kind: SeedKind;
+  value: string;
+  withHistory: boolean;
+  onKindChange: (kind: SeedKind) => void;
+  onValueChange: (value: string) => void;
+}) {
+  const options = useProductFilterOptions(kind !== "none");
+  const choices =
+    kind === "supplier"
+      ? (options.data?.suppliers ?? []).map((supplier) => ({
+          value: supplier.code,
+          label: supplier.name ? `${supplier.name} · ${supplier.code}` : supplier.code,
+        }))
+      : (options.data?.categories ?? []).map((category) => ({ value: category, label: category }));
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] font-medium" id={`${id}-label`}>Empezar con</span>
+        <div role="group" aria-labelledby={`${id}-label`} className="inline-flex rounded-md border border-border-control p-0.5">
+          {SEED_KINDS.map(([option, label]) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={kind === option}
+              onClick={() => onKindChange(option)}
+              className={cn(
+                "min-h-8 rounded-sm px-3 text-sm font-medium transition-colors duration-150 max-md:min-h-11",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                kind === option ? "bg-primary text-text-on-primary" : "text-text-secondary hover:bg-canvas-subtle hover:text-text-primary"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {kind !== "none" && (
+        <>
+          {options.isPending ? (
+            <div className="h-9 animate-pulse rounded-md bg-canvas-subtle max-md:h-11" aria-busy="true" aria-label="Cargando opciones" />
+          ) : options.isError ? (
+            <p className="rounded-md bg-danger-surface px-3 py-2 text-sm text-danger">{errorMessage(options.error)}</p>
+          ) : (
+            <SearchableDropdown
+              id={id}
+              value={value}
+              options={choices}
+              onValueChange={onValueChange}
+              placeholder={kind === "supplier" ? "Nombre o código del proveedor" : "Nombre de la categoría"}
+              emptyMessage={kind === "supplier" ? "Ningún proveedor coincide." : "Ninguna categoría coincide."}
+              clearLabel={kind === "supplier" ? "Quitar el proveedor" : "Quitar la categoría"}
+              describedBy={`${id}-hint`}
+            />
+          )}
+          <p id={`${id}-hint`} className="text-[13px] text-text-secondary">
+            Entran sus productos activos con existencia en las bodegas del cliente
+            {withHistory ? ", además del histórico de ventas" : ", sin el histórico de ventas"}. Después puedes agregar o quitar productos.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

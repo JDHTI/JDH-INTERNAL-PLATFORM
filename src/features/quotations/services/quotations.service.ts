@@ -23,8 +23,10 @@ import type {
   ReviewStatus,
   StagedList,
   StockBreakdown,
+  StockCheck,
   StockTotals,
   TemporaryQuotationInput,
+  Unpriced,
   ValidateOptions,
   WarehouseGroup,
   WindowMonths,
@@ -170,7 +172,13 @@ export function getQuotation(id: string): Promise<Quotation> {
  * `empty`: no lines from the sales history; the advisor adds the references, and a refresh never
  * brings the history in. `branchId`: quoted for that branch of the NIT (422 if it is not the NIT's).
  */
-export function createQuotation(customerNit: string, windowMonths: WindowMonths, empty = false, branchId: string | null = null): Promise<Quotation> {
+export function createQuotation(
+  customerNit: string,
+  windowMonths: WindowMonths,
+  empty = false,
+  branchId: string | null = null,
+  seed: QuotationSeed | null = null
+): Promise<Quotation> {
   return apiFetch<Quotation>(BASE, {
     method: "POST",
     body: {
@@ -178,9 +186,20 @@ export function createQuotation(customerNit: string, windowMonths: WindowMonths,
       ...(branchId ? { customer_branch_id: branchId } : {}),
       window_months: windowMonths,
       with_history: !empty,
+      ...seedBody(seed),
     },
   });
 }
+
+/**
+ * API #229: the quotation also starts with every active product of one supplier or one category
+ * that has stock in the customer's warehouses (never services), added to the history or alone.
+ * One of the two; 422 with the reason when none is active, none has stock or they pass 3.000.
+ */
+export type QuotationSeed = { kind: "supplier"; code: string } | { kind: "category"; name: string };
+
+const seedBody = (seed: QuotationSeed | null) =>
+  seed === null ? {} : seed.kind === "supplier" ? { initial_supplier_code: seed.code } : { initial_category: seed.name };
 
 /** The branches of a customer the person may quote. */
 export function listQuotationCustomerBranches(nit: string): Promise<QuotationCustomerBranch[]> {
@@ -191,10 +210,15 @@ export function listQuotationCustomerBranches(nit: string): Promise<QuotationCus
  * A whole business group: sales of every customer in it, and the list, channel and center most
  * of its branches have. The quotation and its offer carry the group's name.
  */
-export function createGroupQuotation(businessGroup: string, windowMonths: WindowMonths, empty = false): Promise<Quotation> {
+export function createGroupQuotation(
+  businessGroup: string,
+  windowMonths: WindowMonths,
+  empty = false,
+  seed: QuotationSeed | null = null
+): Promise<Quotation> {
   return apiFetch<Quotation>(BASE, {
     method: "POST",
-    body: { business_group: businessGroup, window_months: windowMonths, with_history: !empty },
+    body: { business_group: businessGroup, window_months: windowMonths, with_history: !empty, ...seedBody(seed) },
   });
 }
 
@@ -279,6 +303,38 @@ export function addLines(id: string, version: number, { text, skus }: LineImport
   if (text && text.trim() !== "") body.text = text;
   if (skus && skus.length > 0) body.skus = skus;
   return apiFetch<QuotationWithImport>(`${one(id)}/lines`, { method: "POST", body });
+}
+
+/**
+ * The stock of references not in the quotation yet (1 to 500), in the warehouses it is priced
+ * from, before adding them (API #229). Read only; 503 when the DWH does not answer.
+ */
+export function checkStock(id: string, skus: string[]): Promise<StockCheck> {
+  return apiFetch<StockCheck>(`${one(id)}/stock-check`, { method: "POST", body: { skus } });
+}
+
+/**
+ * Active references with no new price that the customer never bought: the offer (Excel and PDF)
+ * leaves them out. Customer quotations only; a list update answers 422 (API #229).
+ */
+export function getUnpriced(id: string): Promise<Unpriced> {
+  return apiFetch<Unpriced>(`${one(id)}/unpriced`);
+}
+
+/**
+ * Every reference of `getUnpriced` takes its optimal price (else its minimum); the ones with
+ * neither come back in `skipped`. Back to draft as any price change; 409 when it changed or is locked.
+ */
+export function applyOptimal(id: string, version: number): Promise<QuotationWithImport> {
+  return apiFetch<QuotationWithImport>(`${one(id)}/apply-optimal`, { method: "POST", body: { version } });
+}
+
+/**
+ * «Actualización de lista de precios» for the list's customers: current and new price of every
+ * reference and whether it changes, without costs. Any status of a list update; 422 on another kind.
+ */
+export function downloadListNoticeExcel(id: string): Promise<void> {
+  return apiDownload(`${one(id)}/list-notice.xlsx`, { fallbackName: "Actualizacion lista de precios.xlsx" });
 }
 
 /**

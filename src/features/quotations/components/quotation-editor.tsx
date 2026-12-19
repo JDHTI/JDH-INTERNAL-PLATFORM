@@ -91,6 +91,7 @@ import { ListFilters } from "./list-review-controls";
 import MoreFilters from "./more-filters";
 import CustomizeFilters from "./customize-filters";
 import AddProductsDialog, { EMPTY_DRAFT, type ImportDraft, type ImportPick } from "./add-products-dialog";
+import ListNoticeButtons from "./list-notice-buttons";
 import BulkPricingPanel from "./bulk-pricing-panel";
 import { ExcludedSkus, ListTemplateMenu } from "./list-template";
 import CostCentersSelect, {
@@ -613,12 +614,13 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
    * do: references that do not exist (back in the paste box to correct), or
    * a refusal (the draft is kept as typed).
    */
-  const submitImport = () => {
+  const submitImport = (only?: string[]) => {
     const draft = importDraft;
     setAdding(false);
     showLatestAdded();
     importer.run(
-      { text: draft.text, skus: draft.picks.map((pick) => pick.sku) },
+      // `only`: the stock review left some of the draft out (API #229).
+      only ? { skus: only } : { text: draft.text, skus: draft.picks.map((pick) => pick.sku) },
       {
         onResult: (result) => {
           const summary = [
@@ -917,6 +919,8 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
               </Button>
             </>
           )}
+          {/* API #229: the notice for the list's customers, in any status, also once loaded. */}
+          {quotation.kind === "lista" && <ListNoticeButtons quotation={quotation} />}
           {canValidate && (
             <Button
               variant="outline"
@@ -1231,6 +1235,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       />
       <ValidateDialog quotation={quotation} open={dialog === "validate"} onOpenChange={(open) => !open && closeDialog()} />
       <UploadedDialog quotation={quotation} open={dialog === "uploaded"} onOpenChange={(open) => !open && closeDialog()} />
+      {offerFiles.dialog}
       <AddProductsDialog
         quotation={quotation}
         open={adding}
@@ -1442,10 +1447,7 @@ function CustomerCards({
               </span>,
             ],
             ["Familia", quotation.price_family_label ?? "—", FAMILY_HINT],
-            [
-              "Ventana",
-              `${quotation.window_months} meses${sharedList && sharedList > 1 ? ` · lista de ${formatCount(sharedList)} clientes` : ""}`,
-            ],
+            ["Ventana", `${quotation.window_months} meses`],
           ],
     },
     {

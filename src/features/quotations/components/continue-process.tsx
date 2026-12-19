@@ -193,7 +193,7 @@ function SendFlow({ quotation, basePath, onClose, downloaded, onDownloaded }: { 
 
 /** The offer as it goes out, its preview in its own tab and the two files. */
 function DownloadsStep({ quotation, basePath, downloaded, onDownloaded }: { quotation: Quotation; basePath: string } & Downloads) {
-  const { pending, download } = useOfferDownloads(quotation, onDownloaded);
+  const { pending, download, dialog } = useOfferDownloads(quotation, onDownloaded);
   const items = offerLines(quotation).length;
   const seller = quotation.include_seller ? quotation.seller_contact : null;
   const fileButton = (file: OfferFile, label: string, Icon: typeof FileText) => (
@@ -231,6 +231,7 @@ function DownloadsStep({ quotation, basePath, downloaded, onDownloaded }: { quot
           "Descarga al menos uno de los dos archivos para marcarla como enviada."
         )}
       </p>
+      {dialog}
     </div>
   );
 }
@@ -240,7 +241,7 @@ function DownloadsStep({ quotation, basePath, downloaded, onDownloaded }: { quot
  * follow, the files leave only from this dialog, never from the page (decided 2026-12-10).
  */
 function SentFiles({ quotation }: { quotation: Quotation }) {
-  const { pending, download } = useOfferDownloads(quotation);
+  const { pending, download, dialog } = useOfferDownloads(quotation);
   const empty = offerLines(quotation).length === 0;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-canvas-subtle px-3 py-2">
@@ -253,6 +254,7 @@ function SentFiles({ quotation }: { quotation: Quotation }) {
           {pending === "excel" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />} Excel cliente
         </Button>
       </div>
+      {dialog}
     </div>
   );
 }
