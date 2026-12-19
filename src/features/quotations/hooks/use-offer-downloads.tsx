@@ -20,10 +20,11 @@ export type OfferFile = "pdf" | "excel";
  * The customer's two files: the PDF drawn in the browser, the workbook from the API. `onDownloaded`
  * hears which version went out, so «Marcar como enviada» knows a file of this version was saved.
  *
- * API #229: an active reference the customer never bought and with no new price does not go in
- * the offer. Before a customer quotation's file, the API names them; with any, `dialog` asks
- * whether they take their optimal price («Continuar») or the advisor prices them («Corregir»).
- * The caller renders `dialog`.
+ * API #229: an active reference the customer never bought and with no new price goes in the offer
+ * at its optimal price (else the minimum); one with neither stays out. Before a customer
+ * quotation's file, the API names them; with any, `dialog` asks whether they keep that price as
+ * their new one («Continuar») or the advisor prices them («Corregir»). A quotation that can no
+ * longer be edited (409) downloads with them at the optimal price. The caller renders `dialog`.
  */
 export function useOfferDownloads(quotation: Quotation, onDownloaded?: (version: number) => void) {
   const [pending, setPending] = useState<OfferFile | null>(null);
@@ -59,6 +60,9 @@ export function useOfferDownloads(quotation: Quotation, onDownloaded?: (version:
     setPromptError(null);
     setPrompt({ file, unpriced });
   };
+
+  // Without a cost there is no optimal nor minimum: those stay out of the file whatever is chosen.
+  const unpricedOut = prompt?.unpriced.items.filter((item) => item.price_to_apply === null).length ?? 0;
 
   const close = () => {
     setPrompt(null);
@@ -119,7 +123,7 @@ export function useOfferDownloads(quotation: Quotation, onDownloaded?: (version:
                     <td className="px-3 py-2">{item.description ?? "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                       {item.price_to_apply === null ? (
-                        <span className="text-warning">Sin precio óptimo ni mínimo</span>
+                        <span className="text-warning">Sin óptimo ni mínimo: no sale</span>
                       ) : (
                         formatMoney(item.price_to_apply)
                       )}
@@ -130,6 +134,15 @@ export function useOfferDownloads(quotation: Quotation, onDownloaded?: (version:
             </table>
           </div>
           {promptError && <DialogError message={promptError.message} />}
+          {promptError?.canSkip && (
+            <p className="mt-3 text-sm text-text-secondary">
+              El archivo ya las trae a su precio óptimo (o al mínimo si no tiene óptimo).
+              {unpricedOut > 0 &&
+                ` ${unpricedOut === 1 ? "La que no tiene" : `Las ${formatCount(unpricedOut)} que no tienen`} óptimo ni mínimo no ${
+                  unpricedOut === 1 ? "sale" : "salen"
+                } en la oferta.`}
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={close} disabled={apply.isPending} className="max-md:h-11">
               Corregir
@@ -143,7 +156,7 @@ export function useOfferDownloads(quotation: Quotation, onDownloaded?: (version:
                 }}
                 className="max-md:h-11"
               >
-                Descargar sin esas referencias
+                Descargar con el precio óptimo
               </Button>
             ) : (
               <Button onClick={continueWithOptimal} disabled={apply.isPending} className="max-md:h-11">

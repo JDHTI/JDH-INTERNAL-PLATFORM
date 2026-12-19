@@ -220,6 +220,10 @@ function NewQuotationForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+    const seedMissing = seedKind !== "none" && seedValue === "";
+    const seedMissingText = seedKind === "supplier" ? "Elige el proveedor con el que empieza." : "Elige la categoría con la que empieza.";
+    const seed: QuotationSeed | null =
+      seedKind === "supplier" ? { kind: "supplier", code: seedValue } : seedKind === "category" ? { kind: "category", name: seedValue } : null;
     if (kind === "existing") {
       if (!customer) {
         setError(target === "group" ? "Elige el grupo empresarial que vas a cotizar." : "Elige el cliente que vas a cotizar.");
@@ -229,12 +233,10 @@ function NewQuotationForm({
         setError("Elige la sucursal que vas a cotizar.");
         return;
       }
-      if (seedKind !== "none" && seedValue === "") {
-        setError(seedKind === "supplier" ? "Elige el proveedor con el que empieza." : "Elige la categoría con la que empieza.");
+      if (seedMissing) {
+        setError(seedMissingText);
         return;
       }
-      const seed: QuotationSeed | null =
-        seedKind === "supplier" ? { kind: "supplier", code: seedValue } : seedKind === "category" ? { kind: "category", name: seedValue } : null;
       create.mutate(
         target === "group"
           ? { kind: "group", businessGroup: customer.value, windowMonths, empty, seed }
@@ -249,9 +251,14 @@ function NewQuotationForm({
     if (center === "") found.center = "Elige el C.O. desde el que se cotiza.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
+    if (seedMissing) {
+      setError(seedMissingText);
+      return;
+    }
     create.mutate(
       {
         kind: "temporary",
+        seed,
         temporary_customer: {
           name: temp.name.trim(),
           legal_name: temp.legalName.trim(),
@@ -496,6 +503,22 @@ function NewQuotationForm({
                 invalid={Boolean(errors.center)}
               />
             </Field>
+            <StartWith
+              id={`${id}-seed`}
+              kind={seedKind}
+              value={seedValue}
+              withHistory={false}
+              temporary
+              onKindChange={(next) => {
+                setSeedKind(next);
+                setSeedValue("");
+                setError(null);
+              }}
+              onValueChange={(next) => {
+                setSeedValue(next);
+                setError(null);
+              }}
+            />
           </>
         )}
       </fieldset>
@@ -511,7 +534,7 @@ function NewQuotationForm({
           <span aria-live="polite">
             {create.isPending
               ? "Armando cotización…"
-              : kind === "existing" && (!empty || seedKind !== "none")
+              : (kind === "existing" && !empty) || seedKind !== "none"
                 ? "Armar cotización"
                 : "Crear cotización"}
           </span>
@@ -539,6 +562,7 @@ function StartWith({
   kind,
   value,
   withHistory,
+  temporary = false,
   onKindChange,
   onValueChange,
 }: {
@@ -546,6 +570,8 @@ function StartWith({
   kind: SeedKind;
   value: string;
   withHistory: boolean;
+  /** A customer SIESA does not have: the stock is the chosen center's, and there is no history. */
+  temporary?: boolean;
   onKindChange: (kind: SeedKind) => void;
   onValueChange: (value: string) => void;
 }) {
@@ -599,8 +625,12 @@ function StartWith({
             />
           )}
           <p id={`${id}-hint`} className="text-[13px] text-text-secondary">
-            Entran sus productos activos con existencia en las bodegas del cliente
-            {withHistory ? ", además del histórico de ventas" : ", sin el histórico de ventas"}. Después puedes agregar o quitar productos.
+            {temporary
+              ? "Entran sus productos activos con existencia en las bodegas del C.O. elegido."
+              : `Entran sus productos activos con existencia en las bodegas del cliente${
+                  withHistory ? ", además del histórico de ventas" : ", sin el histórico de ventas"
+                }.`}{" "}
+            Después puedes agregar o quitar productos.
           </p>
         </>
       )}

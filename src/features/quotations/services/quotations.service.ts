@@ -238,8 +238,9 @@ export function getAvailableListCodes(after: string, size = 30): Promise<Availab
 }
 
 /** A customer SIESA does not have: an empty quotation, priced from the chosen operation center. */
-export function createTemporaryQuotation(input: TemporaryQuotationInput): Promise<Quotation> {
-  return apiFetch<Quotation>(BASE, { method: "POST", body: input });
+export function createTemporaryQuotation(input: TemporaryQuotationInput, seed: QuotationSeed | null = null): Promise<Quotation> {
+  // With a seed, the stock is read in the chosen center's warehouses (API #229).
+  return apiFetch<Quotation>(BASE, { method: "POST", body: { ...input, ...seedBody(seed) } });
 }
 
 /**

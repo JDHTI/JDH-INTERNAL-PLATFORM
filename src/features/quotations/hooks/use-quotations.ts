@@ -197,13 +197,13 @@ export function useCreateQuotation() {
       input:
         | { kind: "existing"; customerNit: string; branchId: string | null; windowMonths: WindowMonths; empty: boolean; seed: QuotationSeed | null }
         | { kind: "group"; businessGroup: string; windowMonths: WindowMonths; empty: boolean; seed: QuotationSeed | null }
-        | ({ kind: "temporary" } & TemporaryQuotationInput)
+        | ({ kind: "temporary"; seed: QuotationSeed | null } & TemporaryQuotationInput)
     ) =>
       input.kind === "existing"
         ? createQuotation(input.customerNit, input.windowMonths, input.empty, input.branchId, input.seed)
         : input.kind === "group"
           ? createGroupQuotation(input.businessGroup, input.windowMonths, input.empty, input.seed)
-          : createTemporaryQuotation({ temporary_customer: input.temporary_customer, billing_center_code: input.billing_center_code }),
+          : createTemporaryQuotation({ temporary_customer: input.temporary_customer, billing_center_code: input.billing_center_code }, input.seed),
     onSuccess: store,
   });
 }
