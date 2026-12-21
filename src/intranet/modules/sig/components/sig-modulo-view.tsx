@@ -10,6 +10,7 @@ import { ArticleBody } from "@/intranet/components/content/article-body"
 import { Breadcrumbs } from "@/intranet/components/navigation/breadcrumbs"
 
 import { DocumentoAcciones, DocumentoCard, documentoMeta } from "./documento-card"
+import { MapaProcesos } from "./mapa-procesos"
 import { SigTabs } from "./sig-tabs"
 import { documentosHref } from "../documentos.config"
 import {
@@ -125,6 +126,17 @@ function SeccionContenido({
   nivel: Nivel
 }) {
   const titleAs = nivel === 2 ? "h3" : "h4"
+
+  // El mapa no depende del CMS: se dibuja aunque no responda o no tenga nada
+  // publicado; solo falta entonces el botón de descarga.
+  if (seccion.layout === "mapa") {
+    return (
+      <MapaProcesos
+        original={documentos.find((d) => d.downloadUrl) ?? null}
+        headingAs={titleAs}
+      />
+    )
+  }
 
   if (!disponible) {
     return <SeccionVacia>No se pudo cargar esta sección.</SeccionVacia>

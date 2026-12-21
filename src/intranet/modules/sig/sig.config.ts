@@ -39,11 +39,13 @@ export type SigPresentacion = "pagina" | "descarga"
 
 /**
  * Cómo se pinta una sección de contenido:
- * - `texto`: el documento se lee ahí mismo (historia, misión, mapa de procesos).
+ * - `texto`: el documento se lee ahí mismo (historia, misión, visión).
  * - `lista`: tarjetas; cada una abre su página de lectura o descarga el archivo.
  * - `politicas`: una tarjeta por componente, arriba del módulo.
+ * - `mapa`: el mapa de procesos dibujado en código; del CMS solo sale el
+ *   formato original para descargar.
  */
-export type SigSeccionLayout = "texto" | "lista" | "politicas"
+export type SigSeccionLayout = "texto" | "lista" | "politicas" | "mapa"
 
 export interface SigSeccionContenido {
   kind: "contenido"
@@ -164,7 +166,7 @@ export const SIG_MODULOS: readonly SigModulo[] = [
         slug: "mapa-de-procesos",
         label: "Mapa de procesos",
         cmsValue: "sig_mapa_procesos",
-        layout: "texto",
+        layout: "mapa",
         empty: "El mapa de procesos aún no está publicado.",
       },
       {
