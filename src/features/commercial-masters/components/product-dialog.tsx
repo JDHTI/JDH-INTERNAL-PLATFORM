@@ -43,7 +43,7 @@ type TextKey = (typeof TEXT_FIELDS)[number]["key"];
 type NumberKey = "pack_factor" | "liquor_tax" | "liquor_tax_coast";
 
 const NUMBER_FIELDS: { key: NumberKey; label: string }[] = [
-  { key: "pack_factor", label: "Factor de empaque" },
+  { key: "pack_factor", label: "Unidad de empaque" },
   { key: "liquor_tax", label: "Impuesto al licor" },
   { key: "liquor_tax_coast", label: "Impuesto al licor (costa)" },
 ];
@@ -285,7 +285,7 @@ function ProductForm({ product, onClose }: { product: CommercialProduct; onClose
         <h3 className="text-sm font-semibold">Datos del producto</h3>
         <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
           {TEXT_FIELDS.map(({ key, label, max }) => text(key, label, max))}
-          <Field label="Factor de empaque" htmlFor={`${id}-pack_factor`} error={errors.pack_factor}>
+          <Field label="Unidad de empaque" htmlFor={`${id}-pack_factor`} error={errors.pack_factor}>
             <Input
               id={`${id}-pack_factor`}
               inputMode="decimal"

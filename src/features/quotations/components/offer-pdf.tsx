@@ -18,7 +18,7 @@ const FAMILY = "Centrale Sans";
 let fontsRegistered = false;
 
 /** The brand font from /public/fonts (WOFF2 reads fine); the URLs are absolute for the fetch. */
-function registerFonts() {
+export function registerFonts() {
   if (fontsRegistered) return;
   const url = (file: string) => `${window.location.origin}/fonts/${file}`;
   Font.register({
@@ -34,7 +34,7 @@ function registerFonts() {
   fontsRegistered = true;
 }
 
-type Palette = { text: string; secondary: string; border: string; control: string; subtle: string };
+export type Palette = { text: string; secondary: string; border: string; control: string; subtle: string };
 
 /** An `rgb()`/`rgba()` the browser computed, as an opaque hex over white (the paper). */
 function opaqueHex(color: string, fallback: string): string {
@@ -51,7 +51,7 @@ function opaqueHex(color: string, fallback: string): string {
  * The paper's colors from the design tokens (`.paper` maps the light ones in either theme). The
  * PDF cannot read `var()`, so a hidden probe resolves each token once, like the map does.
  */
-function paperPalette(): Palette {
+export function paperPalette(): Palette {
   const probe = document.createElement("div");
   probe.className = "paper";
   probe.style.display = "none";
@@ -76,7 +76,7 @@ const vatFormat = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 /** Letter, 0.6 in margins (43.2 pt), like the preview's sheets. */
 const MARGIN = 43.2;
 
-function makeStyles(color: Palette) {
+export function makeStyles(color: Palette) {
   return StyleSheet.create({
     page: { paddingTop: MARGIN, paddingHorizontal: MARGIN, paddingBottom: MARGIN + 18, fontFamily: FAMILY, fontSize: 9, color: color.text },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 },
@@ -105,7 +105,7 @@ function makeStyles(color: Palette) {
   });
 }
 
-type Styles = ReturnType<typeof makeStyles>;
+export type Styles = ReturnType<typeof makeStyles>;
 
 /** Column widths in points; the description takes what is left. */
 const COLUMNS = { sku: 50, unit: 28, price: 56, vat: 30, liquor: 50, withVat: 58, variation: 38, quantity: 34, total: 62 };
@@ -190,7 +190,7 @@ function Parties({ quotation, styles }: { quotation: Quotation; styles: Styles }
   );
 }
 
-function Party({ title, rows, styles }: { title: string; rows: [string, string | null | undefined][]; styles: Styles }) {
+export function Party({ title, rows, styles }: { title: string; rows: [string, string | null | undefined][]; styles: Styles }) {
   return (
     <View style={styles.party}>
       <Text style={styles.partyTitle}>{title}</Text>

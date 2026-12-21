@@ -240,7 +240,8 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
       { key: "category", label: "Categoría" },
       { key: "subcategory", label: "Subcategoría" },
       { key: "product_line", label: "Línea" },
-      { key: "pack_factor", label: "Factor de empaque", kind: "count" },
+      // 1 when SIESA has it empty or in 0; null only for services, which this master no longer lists (API #229).
+      { key: "pack_factor", label: "Unidad de empaque", kind: "count" },
       { key: "inventory_unit", label: "Unidad" },
       { key: "main_barcode", label: "Código de barras", kind: "mono" },
     ],

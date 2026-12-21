@@ -11,7 +11,9 @@ import {
   addLines,
   addLocalLine,
   answerQuotation,
+  applyOptimal,
   assignCustomer,
+  checkStock,
   compareCostCenters,
   confirmQuotation,
   correctQuotation,
@@ -40,6 +42,7 @@ import {
   updateOffer,
   uploadListTemplate,
   validateQuotation,
+  type QuotationSeed,
 } from "../services/quotations.service";
 import type {
   ConfirmOptions,
@@ -192,15 +195,15 @@ export function useCreateQuotation() {
   return useMutation({
     mutationFn: (
       input:
-        | { kind: "existing"; customerNit: string; branchId: string | null; windowMonths: WindowMonths; empty: boolean }
-        | { kind: "group"; businessGroup: string; windowMonths: WindowMonths; empty: boolean }
-        | ({ kind: "temporary" } & TemporaryQuotationInput)
+        | { kind: "existing"; customerNit: string; branchId: string | null; windowMonths: WindowMonths; empty: boolean; seed: QuotationSeed | null }
+        | { kind: "group"; businessGroup: string; windowMonths: WindowMonths; empty: boolean; seed: QuotationSeed | null }
+        | ({ kind: "temporary"; seed: QuotationSeed | null } & TemporaryQuotationInput)
     ) =>
       input.kind === "existing"
-        ? createQuotation(input.customerNit, input.windowMonths, input.empty, input.branchId)
+        ? createQuotation(input.customerNit, input.windowMonths, input.empty, input.branchId, input.seed)
         : input.kind === "group"
-          ? createGroupQuotation(input.businessGroup, input.windowMonths, input.empty)
-          : createTemporaryQuotation({ temporary_customer: input.temporary_customer, billing_center_code: input.billing_center_code }),
+          ? createGroupQuotation(input.businessGroup, input.windowMonths, input.empty, input.seed)
+          : createTemporaryQuotation({ temporary_customer: input.temporary_customer, billing_center_code: input.billing_center_code }, input.seed),
     onSuccess: store,
   });
 }
@@ -280,6 +283,20 @@ export function useAddLines(id: string) {
   return useMutation({
     // The answer is the whole quotation: it goes to the cache as is, with no GET after it.
     mutationFn: ({ version, ...input }: { version: number } & LineImport) => addLines(id, version, input),
+    onSuccess: store,
+  });
+}
+
+/** API #229: the stock of what is about to be added; nothing is cached, it is asked at each add. */
+export function useStockCheck(id: string) {
+  return useMutation({ mutationFn: (skus: string[]) => checkStock(id, skus) });
+}
+
+/** The unpriced references take their optimal price; the answer goes to the cache like any write. */
+export function useApplyOptimal(id: string) {
+  const store = useStoreQuotation();
+  return useMutation({
+    mutationFn: (version: number) => applyOptimal(id, version),
     onSuccess: store,
   });
 }

@@ -34,7 +34,7 @@ export default function OfferPreview({ quotationId, basePath }: { quotationId: s
 
 function Preview({ quotation, basePath }: { quotation: Quotation; basePath: string }) {
   const router = useRouter();
-  const { pending, download } = useOfferDownloads(quotation);
+  const { pending, download, dialog } = useOfferDownloads(quotation);
   const empty = offerLines(quotation).length === 0;
 
   /** A tab opened from the editor with one page of history can close itself; otherwise go to the quotation. */
@@ -63,6 +63,7 @@ function Preview({ quotation, basePath }: { quotation: Quotation; basePath: stri
         </div>
       </div>
       <OfferPages quotation={quotation} />
+      {dialog}
     </div>
   );
 }

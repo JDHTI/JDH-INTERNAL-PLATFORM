@@ -197,7 +197,7 @@ function PreviewSummary({ preview }: { preview: ListTemplateResult }) {
 
 /**
  * In the header, so whoever validates sees that references were taken out: with a list
- * update's template or with «Quitar seleccionadas» (API #173), in any kind.
+ * update's template or with «Eliminar de la cotización» (API #173), in any kind.
  */
 export function ExcludedSkus({ quotation }: { quotation: Quotation }) {
   const skus = quotation.excluded_skus ?? [];
