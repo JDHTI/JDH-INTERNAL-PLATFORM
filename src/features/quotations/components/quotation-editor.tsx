@@ -72,6 +72,7 @@ import {
 } from "../hooks/use-quotations";
 import { useLineNote, useReviewLines, useStockTotals } from "../hooks/use-list-review";
 import { formatCount, formatDateTime, formatDay, isValidated, sentAgoText } from "../lib/format";
+import { delegatedFromText } from "../lib/delegation";
 import { KIND_COPY } from "../lib/kind";
 import { INDICATORS, type Indicator, type Sort, distinctValues, sortLines, supplierOf } from "../lib/line-status";
 import { ACTIVATION_PASSED_TEXT, activationPassed } from "../lib/activation";
@@ -107,6 +108,7 @@ import { LinesList, LinesTable, type LineSelection, type ReviewControl } from ".
 import LocalProductDialog from "./local-product-dialog";
 import RemoveSelected from "./remove-selected";
 import { TotalsTable } from "./offer-document";
+import { DelegationEndedNotice } from "./delegation-notice";
 import { DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
 import QuotationIndicators from "./quotation-indicators";
 import { QuotationLoadError, QuotationRulesLink } from "./quotations-gate";
@@ -847,6 +849,10 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
               </span>
             )}
             <span>Creada por {quotation.created_by}</span>
+            {/* Made by a replacement: the owner, the replacement and BI all see whose customer it is. */}
+            {quotation.delegated_from && quotation.delegated_from.length > 0 && (
+              <span className="font-medium text-text-primary">Por delegación: cliente de {delegatedFromText(quotation.delegated_from)}</span>
+            )}
             <QuotationHistory quotation={quotation} />
             <ExcludedSkus quotation={quotation} />
           </div>
@@ -1026,6 +1032,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       <ReviewBanner quotation={quotation} canManage={canManage} canValidate={canValidate} />
       {/* A draft never sent to validation is deleted 30 days after it was created; the API says when. */}
       <DeletionNotice deletedOn={quotation.deleted_on} />
+      <DelegationEndedNotice quotation={quotation} />
       <Warnings quotation={quotation} />
 
       {quotation.lines.length > 0 && perItemReview && (

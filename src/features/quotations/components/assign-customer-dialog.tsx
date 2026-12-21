@@ -15,6 +15,7 @@ import { cn } from "@/shared/lib/utils";
 
 import { useAssignCustomer, useQuotationCustomerBranches, useQuotationPermissions } from "../hooks/use-quotations";
 import { choiceFrom } from "../lib/choice-error";
+import { delegatedSellersText } from "../lib/delegation";
 import type { CustomerScope, Quotation } from "../types/quotations.types";
 import BranchList from "./branch-list";
 import { customerPicker } from "./new-quotation-dialog";
@@ -66,10 +67,19 @@ function AssignForm({
   const id = useId();
   const permissions = useQuotationPermissions();
   const sellerLinked = permissions.data?.seller_linked === true;
-  // Whoever sees every customer chooses between all and their own; the rest search their portfolio.
-  const canChoose = permissions.data?.sales_scope === "all";
+  const salesScope = permissions.data?.sales_scope ?? "none";
+  const delegated = permissions.data?.delegated_sellers ?? [];
+  // Whoever sees every customer, or covers other sellers, chooses where to search; the rest search their portfolio.
+  const canChoose = salesScope === "all";
+  const ownPortfolio = sellerLinked || salesScope === "team";
+  const scopes: { value: CustomerScope; label: string; title?: string }[] = [
+    ...(canChoose ? [{ value: "all" as const, label: "Todos los clientes" }] : []),
+    ...(ownPortfolio ? [{ value: "mine" as const, label: salesScope === "team" ? "Clientes de mi equipo" : "Mis clientes" }] : []),
+    ...(delegated.length > 0 ? [{ value: "delegated" as const, label: "Clientes delegados", title: delegatedSellersText(delegated) }] : []),
+  ];
   const [scopeChoice, setScopeChoice] = useState<CustomerScope | null>(null);
-  const scope: CustomerScope = canChoose ? (scopeChoice ?? (sellerLinked ? "mine" : "all")) : "mine";
+  const fallback: CustomerScope = ownPortfolio ? "mine" : canChoose ? "all" : delegated.length > 0 ? "delegated" : "mine";
+  const scope: CustomerScope = scopeChoice && scopes.some((option) => option.value === scopeChoice) ? scopeChoice : fallback;
   const [customer, setCustomer] = useState<AutocompleteOption | null>(null);
   const [branch, setBranch] = useState("");
   const [mustChoose, setMustChoose] = useState<{ branches: string[]; detail: string } | null>(null);
@@ -128,16 +138,16 @@ function AssignForm({
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <fieldset disabled={assign.isPending} className="min-w-0 space-y-4">
-        {canChoose && sellerLinked && (
+        {scopes.length > 1 && (
           <div role="group" aria-label="Dónde buscar" className="flex flex-wrap gap-2">
-            <ToggleChip active={scope === "all"} onClick={() => chooseScope("all")}>
-              Todos los clientes
-            </ToggleChip>
-            <ToggleChip active={scope === "mine"} onClick={() => chooseScope("mine")}>
-              Mis clientes
-            </ToggleChip>
+            {scopes.map((option) => (
+              <ToggleChip key={option.value} active={scope === option.value} onClick={() => chooseScope(option.value)} title={option.title}>
+                {option.label}
+              </ToggleChip>
+            ))}
           </div>
         )}
+        {scope === "delegated" && <p className="text-[13px] text-text-secondary">{delegatedSellersText(delegated)}</p>}
         <BasePicker key={scope} config={customerPicker(scope)} selected={customer} onSelect={chooseCustomer} onClear={() => chooseCustomer(null)} />
         {byBranch && (
           <div className="min-w-0 space-y-1.5">
