@@ -1,3 +1,7 @@
+import type { HeaderFilterMode, HeaderFilterTexts } from "@/shared/components/header-filter";
+
+import type { CommercialMasterKey } from "../types/commercial-master.types";
+
 /**
  * The words of every filter in the general masters and in the products' views, one entry per
  * concept, so a concept reads the same wherever it filters. Its `label` sits above the control
@@ -103,11 +107,69 @@ export const FILTER_TEXTS = {
   },
 } as const satisfies Record<string, FilterText>;
 
-/** The general search box and the customers' salesperson box. */
+/** The general search box of the products' views; the masters' boxes are in `MASTER_TEXTS`. */
 export const SEARCH_TEXTS = {
-  general: { label: "Buscar" },
-  salesperson: { label: "Vendedor", placeholder: "Nombre del vendedor" },
+  general: { label: "Buscar", clear: "Borrar la búsqueda" },
 } as const;
+
+/**
+ * Per master: its row in singular, for the empty state, and its search box. The box says what
+ * it really searches.
+ */
+export const MASTER_TEXTS = {
+  productos: {
+    noun: "producto",
+    // Only the SKU: the description and the barcode have their own column headers.
+    search: { label: "Referencia", placeholder: "SKU completo o su comienzo" },
+  },
+  clientes: {
+    noun: "cliente",
+    // Only the NIT: the names and the salesperson have their own column headers.
+    search: { label: "NIT", placeholder: "NIT o su comienzo, sin dígito de verificación" },
+  },
+  "proveedores-comerciales": {
+    noun: "proveedor comercial",
+    // Only the code: the name and the NITs have their own column headers.
+    search: { label: "Código", placeholder: "Código o su comienzo" },
+  },
+  "proveedores-legales": {
+    noun: "proveedor legal",
+    // Only the NIT: the legal name has its own column header.
+    search: { label: "NIT", placeholder: "NIT o su comienzo, sin dígito de verificación" },
+  },
+} as const satisfies Record<CommercialMasterKey, { noun: string; search: { label: string; placeholder: string } }>;
+
+/** The filterable column headers (`HeaderFilter`). */
+export const HEADER_FILTER_TEXTS: HeaderFilterTexts = {
+  modes: { prefix: "empieza por", words: "contiene" },
+  filterBy: (label) => `Filtrar por ${label}`,
+  field: (label, mode) => `Filtrar por ${label}, ${mode}`,
+  clear: (label) => `Quitar el filtro de ${label}`,
+};
+
+/** A column's name inside a sentence: «razón social», but «SKU» and «NIT» stay as they are. */
+const inSentence = (label: string) => {
+  const first = label.split(" ")[0];
+  return first === first.toUpperCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
+};
+
+/** One header filter in the empty state: «SKU que empiece por 1234», «razón social que contenga «diana»». */
+export const headerFilterPhrase = (label: string, mode: HeaderFilterMode, value: string) =>
+  mode === "prefix" ? `${inSentence(label)} que empiece por ${value}` : `${inSentence(label)} que contenga «${value}»`;
+
+const listFormat = new Intl.ListFormat("es-CO", { type: "conjunction" });
+
+/** The empty state when the filters leave nothing. `noun` is the master's row in singular. */
+export const EMPTY_TEXTS = {
+  /** «Ningún producto con SKU que empiece por 1234»; several read «a, b y c». */
+  byColumns: (noun: string, phrases: string[]) => `Ningún ${noun} con ${listFormat.format(phrases)}`,
+  byFilters: "Ningún registro coincide con los filtros",
+  hint: "Prueba con otro texto o quita algún filtro.",
+  clearAll: "Limpiar filtros",
+};
+
+/** The total under the table, also announced when a query ends: «1.234 registros». */
+export const resultCount = (total: number) => `${numberFormat.format(total)} ${total === 1 ? "registro" : "registros"}`;
 
 /** While a list loads, and when the DWH did not answer. */
 export const FILTER_LOADING = "Cargando…";
