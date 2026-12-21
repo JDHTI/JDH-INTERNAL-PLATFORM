@@ -3,9 +3,14 @@
 import { useId, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { Field } from "@/shared/components/ui/field";
 import { SearchableDropdown } from "@/shared/components/ui/searchable-dropdown";
 
+import { FILTER_LOADING, FILTER_TEXTS, FILTER_UNAVAILABLE, centerOptionLabel } from "../config/filter-texts";
 import type { IncreaseFilterOptions, IncreaseScope } from "../types/price-increases.types";
+
+const CENTER = FILTER_TEXTS.center;
+const INSTALLATION = FILTER_TEXTS.installation;
 
 /**
  * The C.O. and installation of the history and the analysis, kept in the URL
@@ -51,7 +56,7 @@ export function IncreaseScopeFilters({
   const loading = options === undefined;
   const unavailable = !loading && options.cos.length === 0;
   const cos = useMemo(
-    () => (options?.cos ?? []).map((item) => ({ value: item.code, label: item.name ? `${item.code} · ${item.name}` : item.code })),
+    () => (options?.cos ?? []).map((item) => ({ value: item.code, label: centerOptionLabel(item.code, item.name) })),
     [options]
   );
   const installations = useMemo(
@@ -61,45 +66,43 @@ export function IncreaseScopeFilters({
         .map((item) => ({ value: item.code, label: item.name ?? item.code })),
     [options, scope.co]
   );
-  const placeholder = (ready: string) => (loading ? "Cargando…" : unavailable ? "No disponible" : ready);
+  const placeholder = (ready: string) => (loading ? FILTER_LOADING : unavailable ? FILTER_UNAVAILABLE : ready);
   const title = unavailable ? "El DWH no respondió: no hay lista de C.O. ni de instalaciones." : undefined;
 
   return (
     <>
       <div title={title}>
-        <label htmlFor={coId} className="sr-only">
-          C.O.
-        </label>
-        <SearchableDropdown
-          id={coId}
-          options={cos}
-          value={scope.co}
-          onValueChange={(co) => {
-            const installation = options?.installations.find((item) => item.code === scope.installation);
-            // An installation outside the new C.O. would cross to nothing.
-            const keep = !co || !installation || installation.cos.includes(co);
-            onChange({ co, installation: keep ? scope.installation : "" });
-          }}
-          placeholder={placeholder("Todos los C.O.")}
-          emptyMessage="Ningún C.O. con ese código o nombre."
-          clearLabel="Quitar el C.O."
-          disabled={loading || (unavailable && !scope.co)}
-        />
+        <Field label={CENTER.label} htmlFor={coId}>
+          <SearchableDropdown
+            id={coId}
+            options={cos}
+            value={scope.co}
+            onValueChange={(co) => {
+              const installation = options?.installations.find((item) => item.code === scope.installation);
+              // An installation outside the new C.O. would cross to nothing.
+              const keep = !co || !installation || installation.cos.includes(co);
+              onChange({ co, installation: keep ? scope.installation : "" });
+            }}
+            placeholder={placeholder(CENTER.all)}
+            emptyMessage={CENTER.noMatch}
+            clearLabel={CENTER.clear}
+            disabled={loading || (unavailable && !scope.co)}
+          />
+        </Field>
       </div>
       <div title={title}>
-        <label htmlFor={installationId} className="sr-only">
-          Instalación
-        </label>
-        <SearchableDropdown
-          id={installationId}
-          options={installations}
-          value={scope.installation}
-          onValueChange={(installation) => onChange({ ...scope, installation })}
-          placeholder={placeholder("Todas las instalaciones")}
-          emptyMessage="Ninguna instalación con ese nombre."
-          clearLabel="Quitar la instalación"
-          disabled={loading || (unavailable && !scope.installation)}
-        />
+        <Field label={INSTALLATION.label} htmlFor={installationId}>
+          <SearchableDropdown
+            id={installationId}
+            options={installations}
+            value={scope.installation}
+            onValueChange={(installation) => onChange({ ...scope, installation })}
+            placeholder={placeholder(INSTALLATION.all)}
+            emptyMessage={INSTALLATION.noMatch}
+            clearLabel={INSTALLATION.clear}
+            disabled={loading || (unavailable && !scope.installation)}
+          />
+        </Field>
       </div>
     </>
   );

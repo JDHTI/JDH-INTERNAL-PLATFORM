@@ -1,6 +1,7 @@
 import { Boxes, Building, Factory, Users, type LucideIcon } from "lucide-react";
 
 import type { CommercialMasterKey } from "../types/commercial-master.types";
+import { FILTER_TEXTS, SEARCH_TEXTS, type FilterText } from "./filter-texts";
 
 /**
  * `nits` is a commercial supplier's NITs, the primary first; `sku` is the product code that opens the product's detail; `supplier` is the
@@ -16,107 +17,61 @@ export interface MasterColumn {
   kind?: ColumnKind;
 }
 
-/** A dropdown that sends one query parameter; empty means no filter. */
+/**
+ * A dropdown that sends one query parameter; empty means no filter. Its words (label, empty
+ * value, fixed options, the search inside the list) come from `FILTER_TEXTS`.
+ */
 export interface DropdownFilter {
   param: string;
-  ariaLabel: string;
-  allLabel: string;
-  options: { value: string; label: string }[];
+  text: FilterText;
   /**
-   * Options that come from the API instead of `options`: the products' suppliers and categories
-   * (`GET /commercial/products/options`), the customers' channels and billing centers
+   * Options that come from the API instead of `text.options`: the products' suppliers and
+   * categories (`GET /commercial/products/options`), the customers' channels and billing centers
    * (`GET /commercial/customers/options`). Long lists, so the dropdown takes a search box.
    */
   optionsFrom?: "suppliers" | "categories" | "channels" | "billing_centers";
   /**
    * A checklist instead of a dropdown: the parameter repeats once per ticked value and brings any
-   * of them. Nothing ticked, or every one, sends nothing.
+   * of them. Nothing ticked, or every one, sends nothing. `plural` names the ticked count
+   * («Categorías: 3») and the search inside the panel.
    */
-  multiple?: { label: string; allWord: "todos" | "todas" };
+  multiple?: { plural: string; allWord: "todos" | "todas" };
 }
 
 /** A second search box for one field, apart from the general one; debounced like it. */
 export interface FieldSearch {
   param: string;
+  label: string;
   placeholder: string;
-  ariaLabel: string;
 }
 
 /** `is_active` on every master. For customers and legal suppliers, active means the third party and the branch are. */
-const STATE_FILTER: DropdownFilter = {
-  param: "is_active",
-  ariaLabel: "Filtrar por estado",
-  allLabel: "Todos los estados",
-  options: [
-    { value: "true", label: "Activos" },
-    { value: "false", label: "Inactivos" },
-  ],
-};
+const STATE_FILTER: DropdownFilter = { param: "is_active", text: FILTER_TEXTS.state };
 
 /** «Todos», the default, sends no `has_margin`. */
-const MARGIN_FILTER: DropdownFilter = {
-  param: "has_margin",
-  ariaLabel: "Filtrar por margen",
-  allLabel: "Todos",
-  options: [
-    { value: "true", label: "Con margen" },
-    { value: "false", label: "Sin margen" },
-  ],
-};
+const MARGIN_FILTER: DropdownFilter = { param: "has_margin", text: FILTER_TEXTS.margin };
 
-const SUPPLIER_FILTER: DropdownFilter = {
-  param: "commercial_supplier_code",
-  ariaLabel: "Filtrar por proveedor",
-  allLabel: "Todos los proveedores",
-  options: [],
-  optionsFrom: "suppliers",
-};
+const SUPPLIER_FILTER: DropdownFilter = { param: "commercial_supplier_code", text: FILTER_TEXTS.supplier, optionsFrom: "suppliers" };
 
 /** Several at once (API #208): `?category=A&category=B` brings any of them. */
 const CATEGORY_FILTER: DropdownFilter = {
   param: "category",
-  ariaLabel: "Filtrar por categoría",
-  allLabel: "Todas las categorías",
-  options: [],
+  text: FILTER_TEXTS.category,
   optionsFrom: "categories",
-  multiple: { label: "Categorías", allWord: "todas" },
+  multiple: { plural: "Categorías", allWord: "todas" },
 };
 
 /** The customers' channel, by its name. */
-const CHANNEL_FILTER: DropdownFilter = {
-  param: "channel",
-  ariaLabel: "Filtrar por canal",
-  allLabel: "Todos los canales",
-  options: [],
-  optionsFrom: "channels",
-};
+const CHANNEL_FILTER: DropdownFilter = { param: "channel", text: FILTER_TEXTS.channel, optionsFrom: "channels" };
 
 /** The customers' billing operation center, by its code, shown with its name (API #208). */
-const BILLING_CENTER_FILTER: DropdownFilter = {
-  param: "billing_center_code",
-  ariaLabel: "Filtrar por C.O. de facturación",
-  allLabel: "Todos los C.O.",
-  options: [],
-  optionsFrom: "billing_centers",
-};
+const BILLING_CENTER_FILTER: DropdownFilter = { param: "billing_center_code", text: FILTER_TEXTS.billingCenter, optionsFrom: "billing_centers" };
 
 /** The salesperson's name: its words in any order, accents aside (API #208). */
-const SALESPERSON_SEARCH: FieldSearch = {
-  param: "salesperson",
-  placeholder: "Buscar por vendedor",
-  ariaLabel: "Buscar clientes por el nombre del vendedor",
-};
+const SALESPERSON_SEARCH: FieldSearch = { param: "salesperson", ...SEARCH_TEXTS.salesperson };
 
 /** With the consumption tax (liquors and wine): Nacional or Costa above 0. */
-const CONSUMPTION_TAX_FILTER: DropdownFilter = {
-  param: "has_consumption_tax",
-  ariaLabel: "Filtrar por impuesto al consumo",
-  allLabel: "Con y sin impuesto al consumo",
-  options: [
-    { value: "true", label: "Con impuesto al consumo" },
-    { value: "false", label: "Sin impuesto al consumo" },
-  ],
-};
+const CONSUMPTION_TAX_FILTER: DropdownFilter = { param: "has_consumption_tax", text: FILTER_TEXTS.consumptionTax };
 
 export interface CommercialMasterDef {
   key: CommercialMasterKey;

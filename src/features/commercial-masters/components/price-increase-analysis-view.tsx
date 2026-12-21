@@ -13,6 +13,7 @@ import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { DateRangePicker } from "@/shared/components/ui/date-range-picker";
+import { Field } from "@/shared/components/ui/field";
 import { SearchableDropdown } from "@/shared/components/ui/searchable-dropdown";
 import { Input } from "@/shared/components/ui/input";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
@@ -22,6 +23,7 @@ import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
+import { ANALYSIS_MONTH_EMPTY, FILTER_LOADING, FILTER_TEXTS, SEARCH_TEXTS, monthOptionLabel } from "../config/filter-texts";
 import { useCanManageIncreases, useGenerateAnalysisNotice, usePriceIncreaseAnalysis, usePriceIncreaseOptions } from "../hooks/use-commercial-masters";
 import { monthDays } from "../services/commercial-masters.service";
 import type {
@@ -52,7 +54,6 @@ const PERIODS: { value: AnalysisPeriod; label: string }[] = [
   { value: "all", label: "Todo el histórico" },
 ];
 const DEFAULT_WINDOW: AnalysisWindow = { kind: "preset", period: "12m" };
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** The movement filter, in plural: what the references did in the period. */
 const MOVEMENT_FILTERS: { value: IncreaseStatus; label: string }[] = [
   { value: "subio", label: "Subieron" },
@@ -88,10 +89,12 @@ export default function PriceIncreaseAnalysisView() {
   const scoped = scope.co !== "" || scope.installation !== "";
   const filtered = q !== "" || supplier !== "" || movement !== "" || scoped;
   const supplierName = options.data?.suppliers.find((item) => item.code === supplier)?.name ?? supplier;
+  const searchId = useId();
   const monthId = useId();
+  const rangeId = useId();
   const months = (options.data?.months ?? []).map((item) => ({
     value: item.month,
-    label: `${capitalize(formatMonth(item.month))} · ${numberFormat.format(item.references)} ref.`,
+    label: monthOptionLabel(formatMonth(item.month), item.references),
   }));
 
   const choose = (next: AnalysisWindow) => {
@@ -177,20 +180,22 @@ export default function PriceIncreaseAnalysisView() {
         columns="md:grid-cols-3 2xl:grid-cols-6"
         fields={
           <>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-            <Input
-              type="search"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Referencia o descripción"
-              aria-label="Buscar en el análisis de alzas por referencia o descripción"
-              className="pl-9"
-            />
-          </div>
+          <Field label={SEARCH_TEXTS.general.label} htmlFor={searchId}>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <Input
+                id={searchId}
+                type="search"
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Referencia o descripción"
+                className="pl-9"
+              />
+            </div>
+          </Field>
           <IncreaseSupplierFilter
             className="w-full"
             suppliers={options.data?.suppliers}
@@ -200,27 +205,27 @@ export default function PriceIncreaseAnalysisView() {
               setPage(1);
             }}
           />
-          <div>
-            <label htmlFor={monthId} className="sr-only">
-              Un mes
-            </label>
+          <Field label={FILTER_TEXTS.increaseMonth.label} htmlFor={monthId}>
             <SearchableDropdown
               id={monthId}
               options={months}
               value={period.kind === "month" ? period.month : ""}
               onValueChange={(month) => choose(month ? { kind: "month", month } : DEFAULT_WINDOW)}
-              placeholder={options.data ? "Un mes" : "Cargando meses…"}
-              emptyMessage="Ningún mes con ese nombre."
+              placeholder={options.data ? ANALYSIS_MONTH_EMPTY : FILTER_LOADING}
+              emptyMessage={FILTER_TEXTS.increaseMonth.noMatch}
               disabled={months.length === 0}
-              clearLabel="Quitar el mes"
+              clearLabel={FILTER_TEXTS.increaseMonth.clear}
             />
-          </div>
-          <DateRangePicker
-            label="Rango de fechas"
-            placeholder="Rango de fechas"
-            value={period.kind === "range" ? { from: period.from, to: period.to } : {}}
-            onChange={({ from, to }) => choose(from && to ? { kind: "range", from, to } : DEFAULT_WINDOW)}
-          />
+          </Field>
+          <Field label={FILTER_TEXTS.dateRange.label} htmlFor={rangeId}>
+            <DateRangePicker
+              id={rangeId}
+              label={FILTER_TEXTS.dateRange.label}
+              placeholder={FILTER_TEXTS.dateRange.all}
+              value={period.kind === "range" ? { from: period.from, to: period.to } : {}}
+              onChange={({ from, to }) => choose(from && to ? { kind: "range", from, to } : DEFAULT_WINDOW)}
+            />
+          </Field>
           <IncreaseScopeFilters options={options.data} scope={scope} onChange={changeScope} />
           </>
         }

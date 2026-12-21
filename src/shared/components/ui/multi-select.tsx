@@ -35,9 +35,12 @@ export function MultiSelect({
   onExcludedChange,
   counts,
   selectAll = false,
+  id,
   className,
   disabled,
 }: {
+  /** The trigger's id, for a visible `<label htmlFor>` above it. */
+  id?: string;
   /** What is being chosen, plural: "Categorías". Also the panel's accessible name. */
   label: string;
   /** The trigger's text when nothing is ticked: "Todas las categorías". */
@@ -127,6 +130,7 @@ export function MultiSelect({
   return (
     <div ref={containerRef} className={cn("relative", className)}>
       <button
+        id={id}
         ref={triggerRef}
         type="button"
         disabled={disabled || options.length === 0}

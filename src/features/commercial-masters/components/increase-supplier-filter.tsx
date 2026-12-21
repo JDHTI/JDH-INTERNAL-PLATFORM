@@ -2,9 +2,13 @@
 
 import { useId, useMemo } from "react";
 
+import { Field } from "@/shared/components/ui/field";
 import { SearchableDropdown } from "@/shared/components/ui/searchable-dropdown";
 
+import { FILTER_LOADING, FILTER_TEXTS, supplierOptionLabel } from "../config/filter-texts";
 import type { SupplierOption } from "../types/price-increases.types";
+
+const WORDS = FILTER_TEXTS.supplier;
 
 /**
  * The commercial supplier of the history and the analysis, picked from the
@@ -27,28 +31,21 @@ export default function IncreaseSupplierFilter({
 }) {
   const id = useId();
   const options = useMemo(
-    () =>
-      (suppliers ?? []).map((item) => ({
-        value: item.code,
-        label: `${item.name ?? "Sin nombre"} · ${item.code}`,
-      })),
+    () => (suppliers ?? []).map((item) => ({ value: item.code, label: supplierOptionLabel(item.code, item.name) })),
     [suppliers]
   );
   return (
-    <div className={className}>
-      <label htmlFor={id} className="sr-only">
-        Proveedor
-      </label>
+    <Field label={WORDS.label} htmlFor={id} className={className}>
       <SearchableDropdown
         id={id}
         value={value}
         options={options}
         onValueChange={onChange}
-        placeholder={suppliers ? "Todos los proveedores" : "Cargando proveedores…"}
-        emptyMessage="Ningún proveedor con ese nombre o código."
-        clearLabel="Quitar el proveedor"
+        placeholder={suppliers ? WORDS.all : FILTER_LOADING}
+        emptyMessage={WORDS.noMatch}
+        clearLabel={WORDS.clear}
         disabled={disabled || !suppliers}
       />
-    </div>
+    </Field>
   );
 }
