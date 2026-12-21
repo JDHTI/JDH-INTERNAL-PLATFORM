@@ -96,16 +96,18 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Factory,
     endpoint: "/commercial/suppliers",
     description: "Proveedores con los que se negocia, con sus productos y los NIT que los respaldan.",
-    searchParam: "q",
+    // The reference: the box and the Código header are one filter.
+    searchParam: "code",
     filters: [STATE_FILTER],
     rowKey: ["code"],
     columns: [
-      { key: "code", label: "Código", kind: "mono" },
-      { key: "name", label: "Nombre" },
+      { key: "code", label: "Código", kind: "mono", filter: { param: "code", mode: "prefix" } },
+      { key: "name", label: "Nombre", filter: { param: "name", mode: "words" } },
       { key: "is_active", label: "Estado", kind: "active" },
       { key: "product_count", label: "Productos", kind: "count" },
       { key: "active_product_count", label: "Activos", kind: "count" },
-      { key: "nits", label: "NIT", kind: "nits" },
+      // Any of the supplier's NITs, dots and check digit aside (API).
+      { key: "nits", label: "NIT", kind: "nits", filter: { param: "nit_prefix", mode: "prefix" } },
     ],
   },
   {

@@ -129,7 +129,8 @@ export const MASTER_TEXTS = {
   },
   "proveedores-comerciales": {
     noun: "proveedor comercial",
-    search: { label: "Buscar", placeholder: "Buscar por código o nombre" },
+    // Only the code: the name and the NITs have their own column headers.
+    search: { label: "Código", placeholder: "Código o su comienzo" },
   },
   "proveedores-legales": {
     noun: "proveedor legal",
