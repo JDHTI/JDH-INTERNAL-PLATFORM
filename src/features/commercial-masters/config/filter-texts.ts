@@ -134,7 +134,8 @@ export const MASTER_TEXTS = {
   },
   "proveedores-legales": {
     noun: "proveedor legal",
-    search: { label: "Buscar", placeholder: "Buscar por NIT o razón social" },
+    // Only the NIT: the legal name has its own column header.
+    search: { label: "NIT", placeholder: "NIT o su comienzo, sin dígito de verificación" },
   },
 } as const satisfies Record<CommercialMasterKey, { noun: string; search: { label: string; placeholder: string } }>;
 

@@ -116,13 +116,15 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Building,
     endpoint: "/commercial/legal-suppliers",
     description: "Terceros proveedores a quienes se les factura y paga, una fila por sucursal.",
-    searchParam: "q",
+    // The reference: the box and the NIT header are one filter.
+    searchParam: "nit_prefix",
     filters: [STATE_FILTER],
     rowKey: ["nit", "branch_id"],
     columns: [
-      { key: "nit", label: "NIT", kind: "mono" },
+      // Dots and a check digit after a dash are ignored (API).
+      { key: "nit", label: "NIT", kind: "mono", filter: { param: "nit_prefix", mode: "prefix" } },
       { key: "branch_id", label: "Sucursal", kind: "mono" },
-      { key: "legal_name", label: "Razón social" },
+      { key: "legal_name", label: "Razón social", filter: { param: "legal_name", mode: "words" } },
       { key: "branch_name", label: "Nombre de sucursal" },
       { key: "supplier_class", label: "Clase" },
       { key: "supplier_type", label: "Tipo" },
