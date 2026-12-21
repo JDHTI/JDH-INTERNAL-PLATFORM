@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CloudOff, FileX2, Lock, RefreshCw, Search } from "lucide-react";
 
 import FilterPanel from "@/shared/components/filter-panel";
@@ -13,15 +14,22 @@ import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { ColorDot, colorStyle, colorTint, type PaletteKey } from "@/shared/components/ui/palette-color";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
+import {
+  WAREHOUSE_CLASS_ORDER,
+  WarehouseScopeSelect,
+  scopeGroupKey,
+  type WarehouseClass,
+  type WarehouseScope,
+} from "@/shared/components/warehouse-scope-select";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
-import { FILTER_TEXTS, SEARCH_TEXTS, monthOptionLabel } from "../config/filter-texts";
-import { usePriceChangeOptions, usePriceChanges } from "../hooks/use-price-changes";
-import type { OptimalPrices, PriceChange } from "../types/price-changes.types";
+import { FILTER_TEXTS, FILTER_UNAVAILABLE, SEARCH_TEXTS, monthOptionLabel } from "../config/filter-texts";
+import { usePriceChangeOptions, usePriceChangeSites, usePriceChanges } from "../hooks/use-price-changes";
+import type { OptimalPrices, PriceChange, PriceChangeSite } from "../types/price-changes.types";
 import type { IncreaseStatus } from "../types/price-increases.types";
 import { INCREASE_STATUS, formatChange, formatIncreaseDay, formatMonth } from "./increase-format";
 import IncreaseSupplierFilter from "./increase-supplier-filter";
@@ -42,6 +50,61 @@ const LISTS: { key: keyof OptimalPrices; label: string; color: PaletteKey }[] = 
 const PRICES_HELP =
   "Precio óptimo de lista con el costo nuevo, para el margen óptimo de cada lista. Por unidad de inventario, sin IVA y sin apoyos.";
 
+const EMPTY_SCOPE: WarehouseScope = { centers: [], groups: [] };
+const CLASSES = new Set<string>(WAREHOUSE_CLASS_ORDER);
+
+/** `co` and `grupo` as the URL has them; a group whose C.O. is not there is dropped. */
+function readScope(searchParams: URLSearchParams): WarehouseScope {
+  const centers = searchParams.getAll("co");
+  const groups = searchParams.getAll("grupo").flatMap((value) => {
+    const [center, classification] = value.split(":");
+    return center && CLASSES.has(classification) && centers.includes(center)
+      ? [{ center_code: center, classification: classification as WarehouseClass }]
+      : [];
+  });
+  return { centers, groups };
+}
+
+/**
+ * The C.O. and warehouse groups, kept in the URL (`co` and `grupo`, both repeated: `grupo=001:BP`)
+ * so a shared link reads the same scope. The URL is read once; after that the panel's state
+ * leads, because the URL catches up a moment later and a quick second tick would read the old one.
+ */
+function useSiteScope(): [WarehouseScope, (next: WarehouseScope) => void] {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [scope, setLocal] = useState(() => readScope(new URLSearchParams(searchParams.toString())));
+  const setScope = (next: WarehouseScope) => {
+    setLocal(next);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("co");
+    params.delete("grupo");
+    for (const code of next.centers) params.append("co", code);
+    for (const group of next.groups) params.append("grupo", scopeGroupKey(group));
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  return [scope, setScope];
+}
+
+/**
+ * What the filter sends. Without the DWH, nothing: the selector says «No disponible» and the
+ * list still loads. Once the centers arrive, only the ones they know, so an old link does not
+ * end in a 422.
+ */
+function siteScope(scope: WarehouseScope, sites: PriceChangeSite[] | undefined, unavailable: boolean): WarehouseScope {
+  if (unavailable) return EMPTY_SCOPE;
+  if (!sites) return scope;
+  const known = new Map(sites.map((site) => [site.code, site]));
+  return {
+    centers: scope.centers.filter((code) => known.has(code)),
+    groups: scope.groups.filter((group) =>
+      known.get(group.center_code)?.warehouses.some((warehouse) => warehouse.classification === group.classification)
+    ),
+  };
+}
+
 /**
  * Comercial's view of the cost changes (2026-12-15): what each change means for the price, never
  * the cost. One row per change and regional, with the optimal price of Food Service, Mayoristas
@@ -55,17 +118,22 @@ export default function PriceChangesView() {
   const [status, setStatus] = useState<IncreaseStatus | "">("");
   const [pending, setPending] = useState(false);
   const [page, setPage] = useState(1);
+  const [urlScope, setUrlScope] = useSiteScope();
+  const sites = usePriceChangeSites();
+  const scope = siteScope(urlScope, sites.data, sites.isError);
   const q = useDebouncedValue(text.trim());
-  const filters = { q, supplier, category, month, status, pending };
+  const filters = { q, supplier, category, month, status, pending, co: scope.centers, group: scope.groups.map(scopeGroupKey) };
   const query = usePriceChanges({ ...filters, page, size: PAGE_SIZE });
   const options = usePriceChangeOptions(filters);
   const searchId = useId();
   const categoryId = useId();
   const monthId = useId();
+  const siteId = useId();
   const result = query.data;
   const rows = result?.items ?? [];
   const counts = result?.counts;
-  const filtered = q !== "" || supplier !== "" || category !== "" || month !== "" || status !== "" || pending;
+  const scoped = scope.centers.length > 0;
+  const filtered = q !== "" || supplier !== "" || category !== "" || month !== "" || status !== "" || pending || scoped;
 
   const categoryOptions = useMemo(() => (options.data?.categories ?? []).map((item) => ({ value: item, label: item })), [options.data]);
   const monthOptions = useMemo(
@@ -94,13 +162,18 @@ export default function PriceChangesView() {
     setStatus("");
     setPending(false);
     setPage(1);
+    if (urlScope.centers.length > 0) setUrlScope(EMPTY_SCOPE);
+  };
+  const changeScope = (next: WarehouseScope) => {
+    setUrlScope(next);
+    setPage(1);
   };
 
   return (
     <div className="space-y-3">
       <FilterPanel
         label="Filtros de cambios de precio"
-        columns="md:grid-cols-4"
+        columns="md:grid-cols-3 xl:grid-cols-5"
         fields={
           <>
             <Field label={SEARCH_TEXTS.general.label} htmlFor={searchId}>
@@ -144,6 +217,24 @@ export default function PriceChangesView() {
                 className="w-full"
               />
             </Field>
+            <div title={sites.isError ? "El DWH no respondió: no hay lista de C.O. ni de bodegas." : undefined}>
+              <Field label="C.O. y bodegas" htmlFor={siteId}>
+                <WarehouseScopeSelect
+                  id={siteId}
+                  centers={sites.data}
+                  value={scope}
+                  onChange={changeScope}
+                  allLabel={FILTER_TEXTS.center.all}
+                  panelLabel="C.O. y bodegas de los cambios de precio"
+                  loading={sites.isPending}
+                  unavailable={sites.isError ? FILTER_UNAVAILABLE : undefined}
+                  showRegional
+                  // From xl the filter is the last column: the panel opens toward the page.
+                  panelClassName="xl:left-auto xl:right-0"
+                  note={<p>Sin grupos marcados, el C.O. cuenta todas sus bodegas activas.</p>}
+                />
+              </Field>
+            </div>
           </>
         }
         chips={
@@ -171,6 +262,11 @@ export default function PriceChangesView() {
           )
         }
       />
+      {scoped && (
+        <p className="text-xs text-text-secondary">
+          Solo referencias activas en esas bodegas; cuentan las alzas nacionales y las de su regional.
+        </p>
+      )}
 
       {query.isPending ? (
         <div className="h-72 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando los cambios de precio" />

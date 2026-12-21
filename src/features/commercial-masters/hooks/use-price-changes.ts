@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "@/shared/lib/api-client";
 
-import { getPriceChangeOptions, listPriceChanges } from "../services/price-changes.service";
+import { getPriceChangeOptions, listPriceChangeSites, listPriceChanges } from "../services/price-changes.service";
 import type { PriceChangeOptionFilters, PriceChangeParams } from "../types/price-changes.types";
 
 export const priceChangeKeys = {
@@ -22,6 +22,16 @@ export function usePriceChanges(params: PriceChangeParams) {
     queryFn: () => listPriceChanges(params),
     retry: retryTransient,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The centers and warehouse groups of the regional filter: a short master, read once an hour. */
+export function usePriceChangeSites() {
+  return useQuery({
+    queryKey: [...priceChangeKeys.all, "sites"] as const,
+    queryFn: listPriceChangeSites,
+    retry: retryTransient,
+    staleTime: 60 * 60_000,
   });
 }
 

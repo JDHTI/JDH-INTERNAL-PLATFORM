@@ -1,3 +1,4 @@
+import type { WarehouseClass } from "@/shared/components/warehouse-scope-select";
 import type { Decimal } from "@/shared/lib/format";
 
 import type { IncreaseStatus, MonthOption, SupplierOption } from "./price-increases.types";
@@ -65,6 +66,10 @@ export interface PriceChangeParams {
   status: IncreaseStatus | "";
   /** Only the ones SIESA does not have yet. */
   pending: boolean;
+  /** Operation centers by code (API #232); none is every one. */
+  co: string[];
+  /** Warehouse groups ticked inside those centers: "001:BP", "001:BSP", "001:PROMO". */
+  group: string[];
   page: number;
   size: number;
 }
@@ -75,6 +80,18 @@ export interface PriceChangeOptions {
   categories: string[];
   /** The latest month first. */
   months: MonthOption[];
+}
+
+/**
+ * An active operation center of the regional and warehouse filter (`/price-changes/sites`, API
+ * #232), by code, with the warehouses of its groups. `warehouses` empty: none to tick.
+ */
+export interface PriceChangeSite {
+  code: string;
+  name: string | null;
+  regional_code: string | null;
+  regional_name: string | null;
+  warehouses: { code: string; name: string | null; classification: WarehouseClass; classification_label: string }[];
 }
 
 /** The filters the options follow: every one but the list each option describes. */
