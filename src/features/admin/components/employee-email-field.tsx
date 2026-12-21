@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { listAdminEmployees } from "@/features/directory/services/directory.service";
+import { listAdminEmployees, listEmployees } from "@/features/directory/services/directory.service";
 import { Autocomplete } from "@/shared/components/ui/autocomplete";
 import { COMPANY_EMAIL_DOMAIN } from "@/shared/config/general.config";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
@@ -13,7 +13,8 @@ import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
  * directory (hidden people included, since this is the admin panel), so any
  * of the company's accounts can be found by name or email. Whatever is typed
  * stays: the API resolves the email, and says so when the person is not
- * synced yet.
+ * synced yet. A module run by people who are not platform admins passes
+ * `directory="public"`: the visible directory, which anyone signed in reads.
  */
 export default function EmployeeEmailField({
   id,
@@ -23,6 +24,7 @@ export default function EmployeeEmailField({
   placeholder = `nombre.apellido@${COMPANY_EMAIL_DOMAIN}`,
   disabled,
   describedBy,
+  directory = "admin",
 }: {
   id: string;
   value: string;
@@ -32,13 +34,16 @@ export default function EmployeeEmailField({
   placeholder?: string;
   disabled?: boolean;
   describedBy?: string;
+  directory?: "admin" | "public";
 }) {
   const q = useDebouncedValue(value.trim());
   const enabled = q.length >= 2;
   const { data, isFetching } = useQuery({
-    queryKey: ["admin", "employee-search", q],
+    queryKey: ["admin", "employee-search", directory, q],
     queryFn: () =>
-      listAdminEmployees({ q, includeHidden: true, includeInactive: false, page: 1, size: 8 }),
+      directory === "public"
+        ? listEmployees({ q, page: 1, size: 8 })
+        : listAdminEmployees({ q, includeHidden: true, includeInactive: false, page: 1, size: 8 }),
     enabled,
     staleTime: 60_000,
   });

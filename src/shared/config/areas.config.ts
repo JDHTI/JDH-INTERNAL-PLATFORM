@@ -54,6 +54,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   ThumbsUp,
+  UserRoundCheck,
   Users,
   Warehouse,
   Workflow,
@@ -95,6 +96,9 @@ export const COMMERCIAL_BUDGET_SEGMENT = "presupuesto-comercial";
 
 /** The rep master upload to the DWH, moved from the supplier platform (features/commercial-budget). */
 export const VENDOR_MASTER_SEGMENT = "maestro-vendedores";
+
+/** Who covers which salespeople, and the classifications that say how much each person sees (features/customer-delegations). */
+export const CUSTOMER_DELEGATIONS_SEGMENT = "delegacion-clientes";
 
 /** Prospects on the map, commercial zones and visit routes (features/commercial-map). */
 export const COMMERCIAL_MAP_SEGMENT = "mapa-comercial";
@@ -571,6 +575,15 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     icon: BriefcaseBusiness,
     available: true,
     permission: "maestro-vendedores",
+  },
+  {
+    // On by default in BI and Comercial: supernumeraries, replacements and the call center see other sellers' customers.
+    key: CUSTOMER_DELEGATIONS_SEGMENT,
+    name: "Delegación de clientes",
+    category: "Gestión comercial",
+    icon: UserRoundCheck,
+    available: true,
+    permission: "delegacion-clientes",
   },
   {
     key: COMMERCIAL_MAP_SEGMENT,
