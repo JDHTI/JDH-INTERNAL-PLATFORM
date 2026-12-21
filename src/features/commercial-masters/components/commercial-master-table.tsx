@@ -216,24 +216,6 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
             )}
           </div>
         </Field>
-        {master.fieldSearch && (
-          <Field label={master.fieldSearch.label} htmlFor={`${fieldId}-${master.fieldSearch.param}`} className="lg:w-56">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-                aria-hidden="true"
-              />
-              <Input
-                id={`${fieldId}-${master.fieldSearch.param}`}
-                type="search"
-                value={typed[master.fieldSearch.param] ?? ""}
-                onChange={(event) => type(master.fieldSearch!.param, event.target.value)}
-                placeholder={master.fieldSearch.placeholder}
-                className="pl-9"
-              />
-            </div>
-          </Field>
-        )}
         {master.filters.map((filter) => {
           const raw = filterValues[filter.param];
           const choose = (next: string | string[]) => {

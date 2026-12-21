@@ -1,7 +1,7 @@
 import { Boxes, Building, Factory, Users, type LucideIcon } from "lucide-react";
 
 import type { ColumnFilterParam, CommercialMasterKey, HeaderFilterMode } from "../types/commercial-master.types";
-import { FILTER_TEXTS, SEARCH_TEXTS, type FilterText } from "./filter-texts";
+import { FILTER_TEXTS, type FilterText } from "./filter-texts";
 
 /**
  * `nits` is a commercial supplier's NITs, the primary first; `sku` is the product code that opens the product's detail; `supplier` is the
@@ -40,13 +40,6 @@ export interface DropdownFilter {
   multiple?: { plural: string; allWord: "todos" | "todas" };
 }
 
-/** A second search box for one field, apart from the general one; debounced like it. */
-export interface FieldSearch {
-  param: string;
-  label: string;
-  placeholder: string;
-}
-
 /** `is_active` on every master. For customers and legal suppliers, active means the third party and the branch are. */
 const STATE_FILTER: DropdownFilter = { param: "is_active", text: FILTER_TEXTS.state };
 
@@ -69,9 +62,6 @@ const CHANNEL_FILTER: DropdownFilter = { param: "channel", text: FILTER_TEXTS.ch
 /** The customers' billing operation center, by its code, shown with its name (API #208). */
 const BILLING_CENTER_FILTER: DropdownFilter = { param: "billing_center_code", text: FILTER_TEXTS.billingCenter, optionsFrom: "billing_centers" };
 
-/** The salesperson's name: its words in any order, accents aside (API #208). */
-const SALESPERSON_SEARCH: FieldSearch = { param: "salesperson", ...SEARCH_TEXTS.salesperson };
-
 /** With the consumption tax (liquors and wine): Nacional or Costa above 0. */
 const CONSUMPTION_TAX_FILTER: DropdownFilter = { param: "has_consumption_tax", text: FILTER_TEXTS.consumptionTax };
 
@@ -87,7 +77,6 @@ export interface CommercialMasterDef {
    */
   searchParam: string;
   filters: DropdownFilter[];
-  fieldSearch?: FieldSearch;
   /** Fields that together identify a row; NIT alone repeats per branch. */
   rowKey: string[];
   columns: MasterColumn[];
@@ -148,16 +137,17 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Users,
     endpoint: "/commercial/customers",
     description: "Clientes con su canal, unidad de negocio y vendedor, una fila por sucursal.",
-    searchParam: "q",
+    // The reference: the box and the NIT header are one filter.
+    searchParam: "nit_prefix",
     filters: [STATE_FILTER, CHANNEL_FILTER, BILLING_CENTER_FILTER],
-    fieldSearch: SALESPERSON_SEARCH,
     rowKey: ["nit", "branch_id"],
     columns: [
-      { key: "nit", label: "NIT", kind: "mono" },
+      // Dots and a check digit after a dash are ignored (API).
+      { key: "nit", label: "NIT", kind: "mono", filter: { param: "nit_prefix", mode: "prefix" } },
       { key: "branch_id", label: "Sucursal", kind: "mono" },
-      { key: "legal_name", label: "Razón social" },
-      { key: "branch_name", label: "Nombre de sucursal" },
-      { key: "establishment_name", label: "Establecimiento" },
+      { key: "legal_name", label: "Razón social", filter: { param: "legal_name", mode: "words" } },
+      { key: "branch_name", label: "Nombre de sucursal", filter: { param: "branch_name", mode: "words" } },
+      { key: "establishment_name", label: "Establecimiento", filter: { param: "establishment_name", mode: "words" } },
       { key: "channel", label: "Canal" },
       { key: "business_unit", label: "Unidad de negocio" },
       { key: "business_group", label: "Grupo" },
@@ -165,7 +155,8 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
       { key: "logistics_zone", label: "Zona logística" },
       { key: "department", label: "Departamento" },
       { key: "city", label: "Ciudad" },
-      { key: "salesperson_name", label: "Vendedor" },
+      // Was a box of its own beside the search; now its header, like the other names.
+      { key: "salesperson_name", label: "Vendedor", filter: { param: "salesperson", mode: "words" } },
       { key: "is_active", label: "Activo", kind: "active" },
     ],
   },

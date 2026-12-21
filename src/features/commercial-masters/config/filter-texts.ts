@@ -107,10 +107,9 @@ export const FILTER_TEXTS = {
   },
 } as const satisfies Record<string, FilterText>;
 
-/** The general search box and the customers' salesperson box. */
+/** The general search box of the products' views; the masters' boxes are in `MASTER_TEXTS`. */
 export const SEARCH_TEXTS = {
   general: { label: "Buscar", clear: "Borrar la búsqueda" },
-  salesperson: { label: "Vendedor", placeholder: "Nombre del vendedor" },
 } as const;
 
 /**
@@ -125,7 +124,8 @@ export const MASTER_TEXTS = {
   },
   clientes: {
     noun: "cliente",
-    search: { label: "Buscar", placeholder: "Buscar por NIT, razón social o establecimiento" },
+    // Only the NIT: the names and the salesperson have their own column headers.
+    search: { label: "NIT", placeholder: "NIT o su comienzo, sin dígito de verificación" },
   },
   "proveedores-comerciales": {
     noun: "proveedor comercial",
@@ -155,10 +155,12 @@ const inSentence = (label: string) => {
 export const headerFilterPhrase = (label: string, mode: HeaderFilterMode, value: string) =>
   mode === "prefix" ? `${inSentence(label)} que empiece por ${value}` : `${inSentence(label)} que contenga «${value}»`;
 
+const listFormat = new Intl.ListFormat("es-CO", { type: "conjunction" });
+
 /** The empty state when the filters leave nothing. `noun` is the master's row in singular. */
 export const EMPTY_TEXTS = {
-  /** «Ningún producto con SKU que empiece por 1234». */
-  byColumns: (noun: string, phrases: string[]) => `Ningún ${noun} con ${phrases.join(" y ")}`,
+  /** «Ningún producto con SKU que empiece por 1234»; several read «a, b y c». */
+  byColumns: (noun: string, phrases: string[]) => `Ningún ${noun} con ${listFormat.format(phrases)}`,
   byFilters: "Ningún registro coincide con los filtros",
   hint: "Prueba con otro texto o quita algún filtro.",
   clearAll: "Limpiar filtros",
