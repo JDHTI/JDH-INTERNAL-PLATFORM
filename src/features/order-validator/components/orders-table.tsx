@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
@@ -32,10 +33,43 @@ interface OrdersViewProps {
   onSelect: (document: string) => void;
   onRevoke: (document: string) => void;
   onOpenSupport: (supportId: string) => void;
+  /** «Solo líneas por validar»: the detail leaves out the lines that pass straight. */
+  onlyPending: boolean;
 }
 
 /** Pending and ready orders can be marked as released; a released one only from its detail. */
 const isSelectable = (order: ValidationOrder) => order.status !== "liberado";
+
+/**
+ * The lines an order's detail shows. With «Solo líneas por validar» on, the ones ready to
+ * release drop out and the detail says how many, so no line seems to be missing; when every
+ * line passes, one sentence takes the place of an empty table.
+ */
+function DetailLines({
+  order,
+  onlyPending,
+  children,
+}: {
+  order: ValidationOrder;
+  onlyPending: boolean;
+  children: (lines: OrderLine[]) => ReactNode;
+}) {
+  const lines = onlyPending ? order.lines.filter((line) => line.status !== "listo_para_liberar") : order.lines;
+  const hidden = order.lines.length - lines.length;
+  if (hidden > 0 && lines.length === 0) {
+    return <p className="px-4 py-2.5 text-sm text-text-secondary">Todas las líneas pasan la validación.</p>;
+  }
+  return (
+    <>
+      {hidden > 0 && (
+        <p className="px-4 py-1.5 text-xs text-text-secondary">
+          {hidden === 1 ? "1 línea oculta: pasa la validación." : `${hidden} líneas ocultas: pasan la validación.`}
+        </p>
+      )}
+      {children(lines)}
+    </>
+  );
+}
 
 /**
  * The status of an order and how it was released, the same in the table and on
@@ -265,6 +299,7 @@ export function OrdersTable({
   onSelectAll,
   onRevoke,
   onOpenSupport,
+  onlyPending,
   sort,
   onSort,
 }: OrdersViewProps & {
@@ -371,7 +406,9 @@ export function OrdersTable({
                     <OrderMeta order={order} />
                     <OrderAlerts order={order} canManage={canManage} />
                     <ApprovalSummary order={order} canManage={canManage} onRevoke={() => onRevoke(order.document)} />
-                    <OrderLinesTable lines={order.lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />
+                    <DetailLines order={order} onlyPending={onlyPending}>
+                      {(lines) => <OrderLinesTable lines={lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />}
+                    </DetailLines>
                   </td>
                 </tr>
               )}
@@ -384,7 +421,7 @@ export function OrdersTable({
 }
 
 /** Phone: one card per order with the same summary, its lines as blocks when opened. */
-export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSelect, onRevoke, onOpenSupport }: OrdersViewProps) {
+export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSelect, onRevoke, onOpenSupport, onlyPending }: OrdersViewProps) {
   return (
     <ul className="divide-y divide-border rounded-lg border border-border bg-surface md:hidden">
       {rows.map((order) => {
@@ -432,7 +469,9 @@ export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSe
                 <OrderMeta order={order} />
                 <OrderAlerts order={order} canManage={canManage} />
                 <ApprovalSummary order={order} canManage={canManage} onRevoke={() => onRevoke(order.document)} />
-                <OrderLines lines={order.lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />
+                <DetailLines order={order} onlyPending={onlyPending}>
+                  {(lines) => <OrderLines lines={lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />}
+                </DetailLines>
               </div>
             )}
           </li>
