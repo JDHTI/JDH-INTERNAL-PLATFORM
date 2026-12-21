@@ -296,7 +296,9 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         </StatePanel>
       ) : (
         <div className="space-y-3">
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+          {/* With the sticky actions column, scrolling to a focused control stops short of it:
+              otherwise the last header's ✕ lands under that column, hidden and unclickable. */}
+          <div className={cn("overflow-x-auto rounded-lg border border-border bg-surface", editsMargins && "scroll-pr-14")}>
             <table className="w-full min-w-max text-left text-sm">
               <caption className="sr-only">{master.name}</caption>
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
