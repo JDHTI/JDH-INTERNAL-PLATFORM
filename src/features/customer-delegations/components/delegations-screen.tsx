@@ -9,6 +9,7 @@ import { ViewTab } from "@/shared/components/ui/view-tab";
 import { errorMessage } from "@/shared/lib/api-client";
 
 import { useDelegationPermissions } from "../hooks/use-customer-delegations";
+import ClassificationsTab from "./classifications-tab";
 import PeopleTab from "./people-tab";
 
 type Tab = "personas" | "clasificaciones";
@@ -58,9 +59,12 @@ export default function DelegationsScreen() {
         <ViewTab selected={tab === "personas"} onSelect={() => setTab("personas")} controls={PANEL_ID}>
           Personas
         </ViewTab>
+        <ViewTab selected={tab === "clasificaciones"} onSelect={() => setTab("clasificaciones")} controls={PANEL_ID}>
+          Clasificaciones
+        </ViewTab>
       </div>
       <div id={PANEL_ID} role="tabpanel">
-        {tab === "personas" && <PeopleTab canManage={canManage} />}
+        {tab === "personas" ? <PeopleTab canManage={canManage} /> : <ClassificationsTab canManage={canManage} />}
       </div>
     </div>
   );
