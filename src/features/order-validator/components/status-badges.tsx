@@ -198,11 +198,18 @@ const DISCOUNT_LOOK: Record<DiscountSource, { tone: BadgeTone; label: string; sh
     short: "Mal montado",
     help: "La referencia tiene actividades temporales, pero ninguna vigente el día de la validación: la línea queda retenida.",
   },
+  actividad_vencida: {
+    tone: "warning",
+    label: "Actividad vencida",
+    short: "Act. vencida",
+    help: "La actividad temporal de la referencia ya venció: la línea se valida como un producto normal y el descuento es del cliente.",
+  },
 };
 
 /**
  * The line's discount in a chip, with where it comes from (API #203), so it reads at a glance;
- * a badly keyed one is red. Without a discount, a dash; on an API that does not say where it
+ * a badly keyed one is red, one under an ended activity (API #234) only a warning: the line is
+ * not held for it. Without a discount, a dash; on an API that does not say where it
  * comes from, the figure as before.
  */
 export function DiscountChip({
