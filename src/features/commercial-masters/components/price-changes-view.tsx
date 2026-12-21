@@ -9,6 +9,7 @@ import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dropdown } from "@/shared/components/ui/dropdown";
+import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { ColorDot, colorStyle, colorTint, type PaletteKey } from "@/shared/components/ui/palette-color";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
@@ -18,6 +19,7 @@ import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
+import { FILTER_TEXTS, SEARCH_TEXTS, monthOptionLabel } from "../config/filter-texts";
 import { usePriceChangeOptions, usePriceChanges } from "../hooks/use-price-changes";
 import type { OptimalPrices, PriceChange } from "../types/price-changes.types";
 import type { IncreaseStatus } from "../types/price-increases.types";
@@ -57,6 +59,7 @@ export default function PriceChangesView() {
   const filters = { q, supplier, category, month, status, pending };
   const query = usePriceChanges({ ...filters, page, size: PAGE_SIZE });
   const options = usePriceChangeOptions(filters);
+  const searchId = useId();
   const categoryId = useId();
   const monthId = useId();
   const result = query.data;
@@ -69,7 +72,7 @@ export default function PriceChangesView() {
     () =>
       (options.data?.months ?? []).map((item) => ({
         value: item.month,
-        label: `${formatMonth(item.month)} · ${numberFormat.format(item.references)} ${item.references === 1 ? "referencia" : "referencias"}`,
+        label: monthOptionLabel(formatMonth(item.month), item.references),
       })),
     [options.data]
   );
@@ -100,47 +103,47 @@ export default function PriceChangesView() {
         columns="md:grid-cols-4"
         fields={
           <>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-              <Input
-                type="search"
-                value={text}
-                onChange={(event) => change(setText)(event.target.value)}
-                placeholder="Referencia o descripción"
-                aria-label="Buscar en los cambios de precio por referencia o descripción"
-                className="pl-9"
-              />
-            </div>
+            <Field label={SEARCH_TEXTS.general.label} htmlFor={searchId}>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+                <Input
+                  id={searchId}
+                  type="search"
+                  value={text}
+                  onChange={(event) => change(setText)(event.target.value)}
+                  placeholder="Referencia o descripción"
+                  className="pl-9"
+                />
+              </div>
+            </Field>
             <IncreaseSupplierFilter className="w-full" suppliers={options.data?.suppliers} value={supplier} onChange={change(setSupplier)} />
-            <div>
-              <label htmlFor={categoryId} className="sr-only">Categoría</label>
+            <Field label={FILTER_TEXTS.category.label} htmlFor={categoryId}>
               <Dropdown
                 id={categoryId}
                 value={category}
                 options={categoryOptions}
                 onValueChange={change(setCategory)}
-                placeholder="Todas las categorías"
+                placeholder={FILTER_TEXTS.category.all}
                 clearable
-                clearLabel="Quitar la categoría"
+                clearLabel={FILTER_TEXTS.category.clear}
                 searchable
-                searchPlaceholder="Buscar categoría"
-                emptyMessage="Ninguna categoría con ese nombre."
+                searchPlaceholder={FILTER_TEXTS.category.search}
+                emptyMessage={FILTER_TEXTS.category.noMatch}
                 className="w-full"
               />
-            </div>
-            <div>
-              <label htmlFor={monthId} className="sr-only">Mes del incremento</label>
+            </Field>
+            <Field label={FILTER_TEXTS.increaseMonth.label} htmlFor={monthId}>
               <Dropdown
                 id={monthId}
                 value={month}
                 options={monthOptions}
                 onValueChange={change(setMonth)}
-                placeholder="Todos los meses"
+                placeholder={FILTER_TEXTS.increaseMonth.all}
                 clearable
-                clearLabel="Quitar el mes"
+                clearLabel={FILTER_TEXTS.increaseMonth.clear}
                 className="w-full"
               />
-            </div>
+            </Field>
           </>
         }
         chips={

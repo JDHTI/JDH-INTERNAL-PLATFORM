@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CloudOff, FileSpreadsheet, FileX2, Percent, RefreshCw, Search } from "lucide-react";
 
 import Pager from "@/shared/components/pager";
@@ -8,6 +8,7 @@ import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dropdown } from "@/shared/components/ui/dropdown";
+import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
@@ -15,6 +16,7 @@ import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
+import { FILTER_LOADING, SEARCH_TEXTS, centerOptionLabel, supplierOptionLabel } from "../config/filter-texts";
 import { findCommercialMaster, type DropdownFilter, type MasterColumn } from "../config/masters.config";
 import {
   useCanManageProducts,
@@ -37,14 +39,6 @@ const PAGE_SIZE = 50;
  */
 const MARGIN_ONLY_FILTERS = new Set(["has_margin", "has_consumption_tax"]);
 const isMarginColumn = (column: MasterColumn) => column.key.startsWith("margin_") || column.key.startsWith("liquor_tax");
-
-/** The search box inside each API-fed dropdown. */
-const SEARCH_WORDS: Record<NonNullable<DropdownFilter["optionsFrom"]>, { placeholder: string; empty: string }> = {
-  suppliers: { placeholder: "Buscar proveedor", empty: "Ningún proveedor coincide." },
-  categories: { placeholder: "Buscar categoría", empty: "Ninguna categoría coincide." },
-  channels: { placeholder: "Buscar canal", empty: "Ningún canal coincide." },
-  billing_centers: { placeholder: "Buscar C.O.", empty: "Ningún C.O. coincide." },
-};
 
 const numberFormat = new Intl.NumberFormat("es-CO");
 const percentFormat = new Intl.NumberFormat("es-CO", { style: "percent", maximumFractionDigits: 2 });
@@ -83,6 +77,7 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
   const [openSku, setOpenSku] = useState<string | null>(null);
   const [updatingMargins, setUpdatingMargins] = useState(false);
   const [marginSku, setMarginSku] = useState<string | null>(null);
+  const fieldId = useId();
   // The same managers who load the margin file edit one product's margins by hand.
   const editsMargins = master.key === "productos" && canManage;
   const q = useDebouncedValue(text.trim());
@@ -93,12 +88,12 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
   const options = useProductFilterOptions(wants("suppliers", "categories"));
   const customerOptions = useCustomerFilterOptions(wants("channels", "billing_centers"));
   const loadedOptions: Record<NonNullable<DropdownFilter["optionsFrom"]>, { value: string; label: string }[] | undefined> = {
-    suppliers: options.data?.suppliers.map((item) => ({ value: item.code, label: item.name ? `${item.name} · ${item.code}` : item.code })),
+    suppliers: options.data?.suppliers.map((item) => ({ value: item.code, label: supplierOptionLabel(item.code, item.name) })),
     categories: options.data?.categories.map((category) => ({ value: category, label: category })),
     channels: customerOptions.data?.channels.map((channel) => ({ value: channel, label: channel })),
     billing_centers: customerOptions.data?.billing_centers.map((center) => ({
       value: center.code,
-      label: center.name ? `${center.code} · ${center.name}` : center.code,
+      label: centerOptionLabel(center.code, center.name),
     })),
   };
 
@@ -107,7 +102,7 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
   for (const filter of master.filters) {
     const value = filterValues[filter.param];
     if (Array.isArray(value)) {
-      const all = filter.optionsFrom ? loadedOptions[filter.optionsFrom]?.length : filter.options.length;
+      const all = filter.optionsFrom ? loadedOptions[filter.optionsFrom]?.length : filter.text.options?.length;
       if (value.length > 0 && value.length !== all) sentFilters[filter.param] = value;
     } else if (value) {
       sentFilters[filter.param] = value;
@@ -130,43 +125,48 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
 
   return (
     <div className="space-y-4">
-      {/* Up to five filters on products: they wrap under the search instead of squeezing it. */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
-        <div className="relative flex-1 lg:min-w-72 lg:max-w-xl">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setPage(1);
-            }}
-            placeholder={master.searchPlaceholder}
-            aria-label={`Buscar en ${master.name}`}
-            className="pl-9"
-          />
-        </div>
-        {master.fieldSearch && (
-          <div className="relative lg:w-56">
+      {/* Up to five filters on products: they wrap under the search instead of squeezing it. Each
+          one has its label above (DESIGN.md §7.2), so the controls line up at the bottom. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-end">
+        <Field label={SEARCH_TEXTS.general.label} htmlFor={`${fieldId}-q`} className="flex-1 lg:min-w-72 lg:max-w-xl">
+          <div className="relative">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
               aria-hidden="true"
             />
             <Input
+              id={`${fieldId}-q`}
               type="search"
-              value={fieldText}
+              value={text}
               onChange={(event) => {
-                setFieldText(event.target.value);
+                setText(event.target.value);
                 setPage(1);
               }}
-              placeholder={master.fieldSearch.placeholder}
-              aria-label={master.fieldSearch.ariaLabel}
+              placeholder={master.searchPlaceholder}
               className="pl-9"
             />
           </div>
+        </Field>
+        {master.fieldSearch && (
+          <Field label={master.fieldSearch.label} htmlFor={`${fieldId}-${master.fieldSearch.param}`} className="lg:w-56">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
+                aria-hidden="true"
+              />
+              <Input
+                id={`${fieldId}-${master.fieldSearch.param}`}
+                type="search"
+                value={fieldText}
+                onChange={(event) => {
+                  setFieldText(event.target.value);
+                  setPage(1);
+                }}
+                placeholder={master.fieldSearch.placeholder}
+                className="pl-9"
+              />
+            </div>
+          </Field>
         )}
         {master.filters.map((filter) => {
           const raw = filterValues[filter.param];
@@ -174,53 +174,50 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
             setFilterValues((current) => ({ ...current, [filter.param]: next }));
             setPage(1);
           };
-          const loaded = filter.optionsFrom ? loadedOptions[filter.optionsFrom] : filter.options;
-          if (filter.multiple) {
-            // A checklist with «Seleccionar todas», to tick several (API #208).
-            return (
-              <MultiSelect
-                key={filter.param}
-                className="lg:w-56"
-                label={filter.multiple.label}
-                allLabel={loaded ? filter.allLabel : "Cargando…"}
-                allWord={filter.multiple.allWord}
-                options={(loaded ?? []).map((option) => option.value)}
-                value={Array.isArray(raw) ? raw : []}
-                onValueChange={choose}
-                selectAll
-                disabled={!loaded}
-              />
-            );
-          }
+          const { text: words } = filter;
+          const id = `${fieldId}-${filter.param}`;
+          const loaded = filter.optionsFrom ? loadedOptions[filter.optionsFrom] : (words.options ?? []);
           const value = typeof raw === "string" ? raw : "";
-          if (filter.optionsFrom) {
-            // Long lists from the API: the same dropdown as the other filters, with a search box
-            // inside that narrows the list.
-            return (
-              <Dropdown
-                key={filter.param}
-                className="lg:w-56"
-                value={value}
-                onValueChange={choose}
-                options={[{ value: "", label: filter.allLabel }, ...(loaded ?? [])]}
-                placeholder={loaded ? filter.allLabel : "Cargando…"}
-                disabled={!loaded}
-                aria-label={filter.ariaLabel}
-                searchable
-                searchPlaceholder={SEARCH_WORDS[filter.optionsFrom].placeholder}
-                emptyMessage={SEARCH_WORDS[filter.optionsFrom].empty}
-              />
-            );
-          }
           return (
-            <Dropdown
-              key={filter.param}
-              className="lg:w-48"
-              value={value}
-              onValueChange={choose}
-              options={[{ value: "", label: filter.allLabel }, ...filter.options]}
-              aria-label={filter.ariaLabel}
-            />
+            <Field key={filter.param} label={words.label} htmlFor={id} className={filter.optionsFrom ? "lg:w-56" : "lg:w-48"}>
+              {filter.multiple ? (
+                // A checklist with «Seleccionar todas», to tick several (API #208).
+                <MultiSelect
+                  id={id}
+                  label={filter.multiple.plural}
+                  allLabel={loaded ? words.all : FILTER_LOADING}
+                  allWord={filter.multiple.allWord}
+                  options={(loaded ?? []).map((option) => option.value)}
+                  value={Array.isArray(raw) ? raw : []}
+                  onValueChange={choose}
+                  selectAll
+                  disabled={!loaded}
+                />
+              ) : filter.optionsFrom ? (
+                // Long lists from the API: the same dropdown as the other filters, with a search box
+                // inside that narrows the list.
+                <Dropdown
+                  id={id}
+                  value={value}
+                  onValueChange={choose}
+                  options={[{ value: "", label: words.all }, ...(loaded ?? [])]}
+                  placeholder={loaded ? words.all : FILTER_LOADING}
+                  disabled={!loaded}
+                  aria-label={words.label}
+                  searchable
+                  searchPlaceholder={words.search}
+                  emptyMessage={words.noMatch}
+                />
+              ) : (
+                <Dropdown
+                  id={id}
+                  value={value}
+                  onValueChange={choose}
+                  options={[{ value: "", label: words.all }, ...(loaded ?? [])]}
+                  aria-label={words.label}
+                />
+              )}
+            </Field>
           );
         })}
         {filtered && (

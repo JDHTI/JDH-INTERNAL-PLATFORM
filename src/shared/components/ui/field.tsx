@@ -12,6 +12,7 @@ export function Field({
   optional = false,
   hint,
   error,
+  className,
   children,
 }: {
   label: string;
@@ -19,10 +20,12 @@ export function Field({
   optional?: boolean;
   hint?: string;
   error?: string | null;
+  /** The wrapper's width in a filter row (`lg:w-48`). */
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-[13px] font-medium">
         {label}
         {optional && (

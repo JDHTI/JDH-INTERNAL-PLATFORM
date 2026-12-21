@@ -21,6 +21,7 @@ import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 
+import { SEARCH_TEXTS } from "../config/filter-texts";
 import {
   useExportPriceIncreases,
   useMarkPriceIncreasesLoaded,
@@ -64,6 +65,7 @@ export default function PriceIncreasesView() {
   const [pending, setPending] = useState(false);
   const [page, setPage] = useState(1);
   const [scope, setScope] = useIncreaseScope();
+  const searchId = useId();
   const q = useDebouncedValue(text.trim());
   const query = usePriceIncreases({ q, supplier, status, pending, ...scope, page, size: PAGE_SIZE });
   const options = usePriceIncreaseOptions();
@@ -151,20 +153,22 @@ export default function PriceIncreasesView() {
         columns="md:grid-cols-4"
         fields={
           <>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-              <Input
-                type="search"
-                value={text}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Referencia o descripción"
-                aria-label="Buscar en el histórico de alzas por referencia o descripción"
-                className="pl-9"
-              />
-            </div>
+            <Field label={SEARCH_TEXTS.general.label} htmlFor={searchId}>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+                <Input
+                  id={searchId}
+                  type="search"
+                  value={text}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Referencia o descripción"
+                  className="pl-9"
+                />
+              </div>
+            </Field>
             <IncreaseSupplierFilter
               className="w-full"
               suppliers={options.data?.suppliers}
