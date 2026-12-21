@@ -51,7 +51,10 @@ export function formatFileSize(sizeKb: number | null | undefined): string {
 
 /** "15 jul 2026" — siempre con año: es una fecha de revisión, no un timestamp editorial reciente. */
 export function formatDocumentoDate(isoDate: string): string {
+  // `revisionDate` es una fecha sin hora: `new Date` la lee como medianoche
+  // UTC, y en hora de Colombia caía el día anterior.
   return new Date(isoDate).toLocaleDateString("es-CO", {
+    timeZone: "UTC",
     day: "numeric",
     month: "short",
     year: "numeric",

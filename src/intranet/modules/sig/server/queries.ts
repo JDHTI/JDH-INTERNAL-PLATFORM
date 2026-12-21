@@ -183,8 +183,7 @@ function agruparPorSeccion(documentos: Documento[]): DocumentosPorSeccion {
 
 /**
  * Documentos de un módulo agrupados por sección. Trae `contenido` porque las
- * secciones de texto (historia, misión, mapa de procesos) se leen en la
- * misma página.
+ * secciones de texto (historia, misión, visión) se leen en la misma página.
  */
 export async function getSigModulo(
   modulo: SigModulo
