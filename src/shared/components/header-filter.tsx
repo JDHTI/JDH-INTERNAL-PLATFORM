@@ -84,7 +84,9 @@ export default function HeaderFilter({
 
   return (
     // While open it paints above a sticky column (a table's actions), which would cover its end.
-    <th scope="col" ref={cellRef} className={cn("px-3 py-1", editing && "relative z-10", className)}>
+    // Its name is the column's: without it a screen reader names every cell of the column after
+    // the controls inside («Filtrar por SKU. 1234 Quitar el filtro de SKU»).
+    <th scope="col" ref={cellRef} aria-label={label} className={cn("px-3 py-1", editing && "relative z-10", className)}>
       {editing ? (
         <div
           style={{ width }}
@@ -123,7 +125,7 @@ export default function HeaderFilter({
       ) : value ? (
         <span className="inline-flex max-w-full items-center gap-0.5">
           <button ref={buttonRef} type="button" onClick={open} title={texts.field(label, modeWord)} className={cn(trigger, "text-text-primary")}>
-            <span className="sr-only">{texts.filterBy(label)}. </span>
+            <span className="sr-only normal-case">{texts.filterBy(label)}. </span>
             <span aria-hidden="true">{label}:</span>
             <span className="max-w-40 truncate font-normal normal-case tracking-normal text-sm">{value}</span>
           </button>
@@ -145,7 +147,8 @@ export default function HeaderFilter({
         </span>
       ) : (
         <button ref={buttonRef} type="button" onClick={open} title={texts.filterBy(label)} className={trigger}>
-          <span className="sr-only">{texts.filterBy(label)}</span>
+          {/* normal-case: the header's uppercase would reach the spoken name («FILTRAR POR SKU»). */}
+          <span className="sr-only normal-case">{texts.filterBy(label)}</span>
           <span aria-hidden="true">{label}</span>
           <Search className="size-3 shrink-0 text-text-secondary" aria-hidden="true" />
         </button>
