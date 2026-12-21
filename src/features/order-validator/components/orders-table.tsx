@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
@@ -285,6 +285,47 @@ function SortHeader({
   );
 }
 
+/**
+ * The orders' header stays at the top of the page while the rows scroll under it. A box with
+ * `overflow-x: auto` would hold the sticky header inside itself, so while the table fits its box
+ * the box clips instead (`overflow-x: clip` makes no scroll container). In a window too narrow
+ * for the table the box scrolls sideways and the header goes up with the rows. `stuck` draws the
+ * header's bottom line once rows pass under it.
+ */
+function useStickyHead() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(true);
+  const [stuck, setStuck] = useState(false);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    const table = tableRef.current;
+    if (!box || !table) return;
+    const measure = () => setFits(table.offsetWidth <= box.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    // The workspace scrolls inside its <main>, not the window.
+    const observer = new IntersectionObserver(
+      ([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+      { root: sentinel.closest("main"), threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
+
+  return { boxRef, tableRef, sentinelRef, fits, stuck: fits && stuck };
+}
+
 /** Desktop: one dense row per order, its lines in a dense table when opened. */
 export function OrdersTable({
   rows,
@@ -311,11 +352,17 @@ export function OrdersTable({
   sort: OrderSort;
   onSort: (sort: OrderSort) => void;
 }) {
+  const { boxRef, tableRef, sentinelRef, fits, stuck } = useStickyHead();
   return (
-    <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
-      <table className="w-full min-w-[64rem] text-left text-[13px]">
+    <div ref={boxRef} className={cn("hidden rounded-lg border border-border bg-surface md:block", fits ? "overflow-x-clip" : "overflow-x-auto")}>
+      <div ref={sentinelRef} aria-hidden="true" />
+      <table ref={tableRef} className="w-full min-w-[64rem] text-left text-[13px]">
         <caption className="sr-only">Pedidos del archivo con su estado de validación</caption>
-        <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+        {/* `-top-6` undoes the workspace <main>'s md:p-6: sticky stops at its padding, and the rows would show above the header. */}
+        <thead
+          data-stuck={stuck || undefined}
+          className="sticky -top-6 z-10 bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary data-[stuck]:shadow-[0_1px_0_var(--border)]"
+        >
           <tr>
             {canManage && (
               <th scope="col" className="w-9 px-2 py-1.5">

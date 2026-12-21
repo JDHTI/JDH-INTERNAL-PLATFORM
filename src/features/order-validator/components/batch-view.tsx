@@ -61,6 +61,8 @@ const SORT_OPTIONS: { value: OrderSort; label: string }[] = [
 const parseSort = (stored: unknown): OrderSort | null =>
   SORT_OPTIONS.some((option) => option.value === stored) ? (stored as OrderSort) : null;
 
+const selectionText = (count: number) => (count === 1 ? "1 pedido seleccionado" : `${numberFormat.format(count)} pedidos seleccionados`);
+
 const ONLY_PENDING_KEY = "order-validation:only-pending-lines";
 const parseFlag = (stored: unknown): boolean | null => (typeof stored === "boolean" ? stored : null);
 
@@ -379,55 +381,31 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
         )}
       </div>
 
-      {/* Sticky so "Marcar como liberados" stays in reach while the rows are ticked down the page. */}
-      <div className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-2 bg-canvas py-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
-            <StatusChip active={status === ALL} onClick={() => chooseStatus(ALL)} count={total}>
-              Todos
+      <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+          <StatusChip active={status === ALL} onClick={() => chooseStatus(ALL)} count={total}>
+            Todos
+          </StatusChip>
+          {STATUS_ORDER.map((value) => (
+            <StatusChip key={value} active={status === value} onClick={() => chooseStatus(value)} count={counts?.[value] ?? null}>
+              {statusLabel(value)}
             </StatusChip>
-            {STATUS_ORDER.map((value) => (
-              <StatusChip key={value} active={status === value} onClick={() => chooseStatus(value)} count={counts?.[value] ?? null}>
-                {statusLabel(value)}
-              </StatusChip>
-            ))}
-          </div>
-          <label
-            className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11"
-            title="En el detalle de cada pedido oculta las líneas que pasan la validación"
-          >
-            <Switch checked={onlyPending} onCheckedChange={setOnlyPending} />
-            Solo líneas por validar
-          </label>
+          ))}
         </div>
-        {canManage && (
-          // The region stays mounted so a screen reader announces the count as it
-          // appears; the count and the button exist only while something is selected.
-          <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-            {selectedDocuments.length > 0 && (
-              <>
-                <span className="text-sm tabular-nums text-text-secondary">
-                  {selectedDocuments.length === 1 ? "1 pedido seleccionado" : `${selectedDocuments.length} pedidos seleccionados`}
-                </span>
-                {/* Selecting every order of the page also offers to open or close all of them. */}
-                {allSelected && (
-                  <>
-                    <Button variant="outline" onClick={expandAll}>
-                      <ChevronsUpDown aria-hidden="true" /> Desplegar todo
-                    </Button>
-                    <Button variant="outline" onClick={collapseAll}>
-                      <ChevronsDownUp aria-hidden="true" /> Colapsar todo
-                    </Button>
-                  </>
-                )}
-                <Button onClick={() => setAction({ kind: "approve", documents: selectedDocuments })}>
-                  <UserCheck aria-hidden="true" /> Marcar como liberados
-                </Button>
-              </>
-            )}
-          </div>
-        )}
+        <label
+          className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11"
+          title="En el detalle de cada pedido oculta las líneas que pasan la validación"
+        >
+          <Switch checked={onlyPending} onCheckedChange={setOnlyPending} />
+          Solo líneas por validar
+        </label>
       </div>
+      {/* Stays mounted so a screen reader hears the count as it changes; the bar below is only there while something is ticked. */}
+      {canManage && (
+        <p className="sr-only" aria-live="polite">
+          {selectedDocuments.length === 0 ? "" : selectionText(selectedDocuments.length)}
+        </p>
+      )}
 
       {orders.isPending ? (
         <div className="h-72 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label="Cargando pedidos" />
@@ -482,6 +460,29 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
             onOpenSupport={setSupportId}
             onlyPending={onlyPending}
           />
+          {/*
+            Pinned to the bottom so «Marcar como liberados» stays in reach while orders are ticked down
+            the page. The negative bottom undoes the workspace <main>'s p-4 / md:p-6, where sticky stops.
+          */}
+          {canManage && selectedDocuments.length > 0 && (
+            <div className="sticky -bottom-4 z-20 flex flex-wrap items-center justify-end gap-3 rounded-t-lg border border-border bg-surface px-3 py-2 shadow-md md:-bottom-6">
+              <span className="mr-auto text-sm tabular-nums text-text-secondary">{selectionText(selectedDocuments.length)}</span>
+              {/* Selecting every order of the page also offers to open or close all of them. */}
+              {allSelected && (
+                <>
+                  <Button variant="outline" onClick={expandAll}>
+                    <ChevronsUpDown aria-hidden="true" /> Desplegar todo
+                  </Button>
+                  <Button variant="outline" onClick={collapseAll}>
+                    <ChevronsDownUp aria-hidden="true" /> Colapsar todo
+                  </Button>
+                </>
+              )}
+              <Button onClick={() => setAction({ kind: "approve", documents: selectedDocuments })}>
+                <UserCheck aria-hidden="true" /> Marcar como liberados
+              </Button>
+            </div>
+          )}
 
           {result && (
             <div className="flex flex-wrap items-center justify-between gap-2">
