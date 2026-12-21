@@ -916,6 +916,11 @@ export interface Quotation extends QuotationSummary {
    * see and edit it, and once the delegation ends the replacement only reads it. Null otherwise.
    */
   delegated_from?: { code: string; name: string }[] | null;
+  /**
+   * Why this person may only read it, in the API's words: «La delegación terminó: la cotización
+   * pasó a PEREZ ANA (0051)». Null when they can edit it or there is nothing to say.
+   */
+  read_only_reason?: string | null;
   channel_code: string | null;
   price_list_name: string | null;
   /** Active customers on the same SIESA list: a price written there reaches all of them. */

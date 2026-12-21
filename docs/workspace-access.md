@@ -204,9 +204,10 @@ Vendedores:
 - **Lo hecho por delegación:** la cotización trae `delegated_from` y la cabecera dice «Por
   delegación: cliente de {vendedor} ({código})». El titular y su coordinador la ven y la editan.
   Cuando la delegación termina, el reemplazo la abre en solo lectura (`can_edit: false`) con el
-  aviso «La delegación terminó: la cotización pasó a {titular}».
-- **Listado:** la columna «Vendedor del cliente» sale cuando se ven cotizaciones de otros o la
-  persona tiene vendedores delegados.
+  aviso de `read_only_reason` («La delegación terminó: la cotización pasó a {titular}»).
+- **Listado:** «Creada por» y «Vendedor del cliente» salen cuando alguna fila es de otra persona,
+  también en «Mis cotizaciones» del titular, que tiene ahí lo que el reemplazo hizo por sus
+  clientes. «Vendedor del cliente» sale además cuando la persona tiene vendedores delegados.
 - **Presupuesto comercial:** no recibe la delegación.
 
 ## 4. Panel de administración (`/ti/administracion/areas`)

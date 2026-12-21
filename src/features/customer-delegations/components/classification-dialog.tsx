@@ -121,7 +121,7 @@ function ClassificationForm({
                         setLevel(option);
                         if (errors.level) setErrors((state) => ({ ...state, level: undefined }));
                       }}
-                      className="mt-1 size-4 shrink-0 accent-[var(--primary)]"
+                      className="mt-1 size-4 shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{LEVEL_LABELS[option]}</span>

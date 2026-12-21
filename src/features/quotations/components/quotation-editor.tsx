@@ -1032,7 +1032,7 @@ function Editor({ quotation, basePath, rulesBasePath }: { quotation: Quotation; 
       <ReviewBanner quotation={quotation} canManage={canManage} canValidate={canValidate} />
       {/* A draft never sent to validation is deleted 30 days after it was created; the API says when. */}
       <DeletionNotice deletedOn={quotation.deleted_on} />
-      <DelegationEndedNotice quotation={quotation} />
+      {quotation.can_edit === false && <DelegationEndedNotice reason={quotation.read_only_reason} />}
       <Warnings quotation={quotation} />
 
       {quotation.lines.length > 0 && perItemReview && (

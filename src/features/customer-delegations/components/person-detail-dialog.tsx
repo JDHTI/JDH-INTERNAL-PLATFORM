@@ -17,12 +17,12 @@ import { useDelegationHistory, useEndDelegation, useSellerDelegations, useUpdate
 import {
   DELEGATION_STATUS,
   LEVEL_LABELS,
-  PERSON_STATUS,
   actionLabel,
   describeEvent,
   formatDay,
   formatMoment,
   formatRange,
+  personStatus,
   sellerLabel,
   sortDelegations,
 } from "../lib/format";
@@ -62,7 +62,7 @@ function PersonDetail({ person, canManage }: { person: ClassifiedUser; canManage
   const delegations = useSellerDelegations(person.user.id, includeEnded);
   const [assigning, setAssigning] = useState(false);
   const [ending, setEnding] = useState<SellerDelegation | null>(null);
-  const state = PERSON_STATUS[person.status];
+  const state = personStatus(person);
   const switchId = useId();
   const items = sortDelegations(delegations.data ?? []);
 

@@ -219,7 +219,7 @@ function SellerChoice({ seller, checked, onToggle }: { seller: SellerOption; che
         htmlFor={inputId}
         className={cn("flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-canvas-subtle max-md:min-h-11", checked && "bg-primary-subtle")}
       >
-        <input id={inputId} type="checkbox" checked={checked} onChange={onToggle} className="mt-1 size-4 shrink-0 accent-[var(--primary)]" />
+        <input id={inputId} type="checkbox" checked={checked} onChange={onToggle} className="mt-1 size-4 shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">
             {seller.name} <span className="font-mono text-xs font-normal text-text-secondary">{seller.code}</span>

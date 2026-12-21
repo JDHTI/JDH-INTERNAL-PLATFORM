@@ -14,6 +14,7 @@ import { Input } from "@/shared/components/ui/input";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { useSession } from "@/features/session/hooks/use-session";
 
 import { useQuotationPermissions, useQuotations } from "../hooks/use-quotations";
 import { KIND_COPY, useQuotationKind } from "../lib/kind";
@@ -56,8 +57,6 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
   // A coordinator's (or a Call Center leader's) «everyone» is their team, and says so.
   const teamLabel = permissions?.team_scope === "assigned" && !canValidate ? "Mi equipo" : "Todas";
   const [mine, setMine] = useState(!seesAll);
-  // Whose customer each row is matters once the rows are someone else's, or the person covers other sellers.
-  const showSeller = !mine || (permissions?.delegated_sellers?.length ?? 0) > 0;
   // Everyone opens on every status, Comercial and BI alike (decided 2026-11-09); the pending ones are one pick away.
   const [status, setStatus] = useState<QuotationStatus | "">("");
   const [text, setText] = useState("");
@@ -69,6 +68,13 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
   const result = quotations.data;
   const items = result?.items ?? [];
   const filtered = status !== "" || q !== "";
+  // «Mis cotizaciones» of a salesperson also holds what a replacement made for their customers
+  // (customer delegations), so who made each row shows whenever one is someone else's.
+  const email = useSession().data?.email.toLowerCase();
+  const othersInRows = email !== undefined && items.some((item) => item.created_by.toLowerCase() !== email);
+  const showAuthor = !mine || othersInRows;
+  // Whose customer each row is matters once the rows are someone else's, or the person covers other sellers.
+  const showSeller = showAuthor || (permissions?.delegated_sellers?.length ?? 0) > 0;
 
   const reset = (apply: () => void) => {
     apply();
@@ -175,8 +181,8 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
         )
       ) : (
         <div className={cn("space-y-3", quotations.isPlaceholderData && "opacity-60")}>
-          <QuotationCards items={items} basePath={basePath} showAuthor={!mine} showSeller={showSeller} isList={isList} />
-          <QuotationTable items={items} basePath={basePath} showAuthor={!mine} showSeller={showSeller} isList={isList} />
+          <QuotationCards items={items} basePath={basePath} showAuthor={showAuthor} showSeller={showSeller} isList={isList} />
+          <QuotationTable items={items} basePath={basePath} showAuthor={showAuthor} showSeller={showSeller} isList={isList} />
           {result && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs tabular-nums text-text-secondary">

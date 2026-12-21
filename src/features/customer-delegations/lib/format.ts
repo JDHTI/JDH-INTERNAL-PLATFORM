@@ -28,10 +28,20 @@ export const DELEGATION_STATUS: Record<DelegationStatus, { label: string; tone: 
   terminada: { label: "Terminada", tone: "neutral" },
 };
 
-export const PERSON_STATUS: Record<ClassifiedUserStatus, { label: string; tone: BadgeTone }> = {
+const PERSON_STATUS: Record<ClassifiedUserStatus | "programada", { label: string; tone: BadgeTone }> = {
   vigente: { label: "Vigente", tone: "success" },
+  programada: { label: "Programada", tone: "info" },
   vencido: { label: "Vencida", tone: "neutral" },
 };
+
+/**
+ * The classification's status as the table says it. The API has two (`vigente`, `vencido`) and
+ * sends `vigente` for one that starts later; that one reads «Programada», from `valid_from`.
+ */
+export function personStatus(person: Pick<ClassifiedUser, "status" | "valid_from">): { label: string; tone: BadgeTone } {
+  if (person.status === "vigente" && person.valid_from > todayIso()) return PERSON_STATUS.programada;
+  return PERSON_STATUS[person.status];
+}
 
 const count = new Intl.NumberFormat("es-CO");
 export const formatCount = (n: number) => count.format(n);
@@ -125,8 +135,14 @@ export function describeEvent(event: DelegationEvent): string | null {
   const seller = pick("seller_name");
   const code = pick("seller_code");
   if (seller || code) parts.push(seller && code ? `${seller} (${code})` : (seller ?? code ?? ""));
+  const nameBefore = text(before?.classification_name);
+  const nameAfter = text(after?.classification_name);
   const classification = pick("classification_name") ?? pick("name");
-  if (classification) parts.push(classification);
+  if (nameBefore && nameAfter && nameBefore !== nameAfter) parts.push(`${nameBefore} → ${nameAfter}`);
+  else if (classification) parts.push(classification);
+  if (before && after && typeof before.is_active === "boolean" && before.is_active !== after.is_active) {
+    parts.push(after.is_active ? "reactivada" : "desactivada");
+  }
   const untilBefore = text(before?.valid_until);
   const untilAfter = text(after?.valid_until);
   if (untilBefore && untilAfter && untilBefore !== untilAfter) {

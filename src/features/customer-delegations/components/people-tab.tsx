@@ -15,7 +15,7 @@ import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
 
 import { useClassifications, useClassifiedPeople } from "../hooks/use-customer-delegations";
-import { PERSON_STATUS, customersSeen, formatCount, formatDay, formatRange, sellerLabel } from "../lib/format";
+import { customersSeen, formatCount, formatDay, formatRange, personStatus, sellerLabel } from "../lib/format";
 import { PEOPLE_PAGE_SIZE, type ClassifiedUser, type PeopleStatusFilter } from "../types/customer-delegations.types";
 import AssignSellersDialog from "./assign-sellers-dialog";
 import ClassifyDialog from "./classify-dialog";
@@ -230,7 +230,7 @@ function PersonRow({
   onAssign: () => void;
   onRemove: () => void;
 }) {
-  const state = PERSON_STATUS[person.status];
+  const state = personStatus(person);
   const name = person.user.name || person.user.email;
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors duration-150 hover:bg-primary-subtle">
@@ -316,7 +316,7 @@ function PersonCard({
   onAssign: () => void;
   onRemove: () => void;
 }) {
-  const state = PERSON_STATUS[person.status];
+  const state = personStatus(person);
   const name = person.user.name || person.user.email;
   return (
     <li className="space-y-2 rounded-lg border border-border bg-surface p-3">

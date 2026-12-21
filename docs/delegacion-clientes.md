@@ -35,6 +35,9 @@ detalle.
 **Pestaña «Personas».** Una fila por persona clasificada:
 - **Columnas:** Persona (nombre, correo y los badges «Inactiva» y «Sin cotizador»), Clasificación,
   Clientes que ve, Vigencia, Estado y Acciones.
+- **Estado:** el API tiene dos (`vigente`, `vencido`) y manda `vigente` también para una
+  clasificación que empieza después. La UI la muestra como «Programada» cuando `valid_from` es
+  posterior a hoy (hora de Bogotá).
 - **Clientes que ve:**
   - «Todos los clientes en el cotizador»;
   - el nombre del vendedor si es uno;
@@ -85,7 +88,9 @@ Ver `docs/workspace-access.md` §3b. En resumen:
   con `delegated_sellers` y dice de quién son y hasta cuándo.
 - **La cotización abierta:**
   - la cabecera dice «Por delegación: cliente de {vendedor}»;
-  - si la delegación terminó, el reemplazo la ve en solo lectura y con el aviso.
-- **El listado:** suma «Vendedor del cliente» cuando se ven cotizaciones de otros o hay vendedores
-  delegados.
+  - si la delegación terminó, el reemplazo la ve en solo lectura (`can_edit: false`) y con el texto
+    de `read_only_reason` tal como llega del API.
+- **El listado:** suma «Creada por» y «Vendedor del cliente» cuando se ven cotizaciones de otros,
+  también en «Mis cotizaciones» de un vendedor que tiene ahí lo que un reemplazo hizo por sus
+  clientes. «Vendedor del cliente» sale además cuando la persona tiene vendedores delegados.
 - **Actualización de listas · Por cliente:** el selector muestra el vendedor de cada cliente.
