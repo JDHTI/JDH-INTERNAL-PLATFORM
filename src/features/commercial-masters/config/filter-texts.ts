@@ -1,3 +1,7 @@
+import type { HeaderFilterMode, HeaderFilterTexts } from "@/shared/components/header-filter";
+
+import type { CommercialMasterKey } from "../types/commercial-master.types";
+
 /**
  * The words of every filter in the general masters and in the products' views, one entry per
  * concept, so a concept reads the same wherever it filters. Its `label` sits above the control
@@ -105,9 +109,62 @@ export const FILTER_TEXTS = {
 
 /** The general search box and the customers' salesperson box. */
 export const SEARCH_TEXTS = {
-  general: { label: "Buscar" },
+  general: { label: "Buscar", clear: "Borrar la búsqueda" },
   salesperson: { label: "Vendedor", placeholder: "Nombre del vendedor" },
 } as const;
+
+/**
+ * Per master: its row in singular, for the empty state, and its search box. The box says what
+ * it really searches.
+ */
+export const MASTER_TEXTS = {
+  productos: {
+    noun: "producto",
+    search: { label: "Buscar", placeholder: "Buscar por SKU, descripción o código de barras" },
+  },
+  clientes: {
+    noun: "cliente",
+    search: { label: "Buscar", placeholder: "Buscar por NIT, razón social o establecimiento" },
+  },
+  "proveedores-comerciales": {
+    noun: "proveedor comercial",
+    search: { label: "Buscar", placeholder: "Buscar por código o nombre" },
+  },
+  "proveedores-legales": {
+    noun: "proveedor legal",
+    search: { label: "Buscar", placeholder: "Buscar por NIT o razón social" },
+  },
+} as const satisfies Record<CommercialMasterKey, { noun: string; search: { label: string; placeholder: string } }>;
+
+/** The filterable column headers (`HeaderFilter`). */
+export const HEADER_FILTER_TEXTS: HeaderFilterTexts = {
+  modes: { prefix: "empieza por", words: "contiene" },
+  filterBy: (label) => `Filtrar por ${label}`,
+  field: (label, mode) => `Filtrar por ${label}, ${mode}`,
+  clear: (label) => `Quitar el filtro de ${label}`,
+};
+
+/** A column's name inside a sentence: «razón social», but «SKU» and «NIT» stay as they are. */
+const inSentence = (label: string) => {
+  const first = label.split(" ")[0];
+  return first === first.toUpperCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
+};
+
+/** One header filter in the empty state: «SKU que empiece por 1234», «razón social que contenga «diana»». */
+export const headerFilterPhrase = (label: string, mode: HeaderFilterMode, value: string) =>
+  mode === "prefix" ? `${inSentence(label)} que empiece por ${value}` : `${inSentence(label)} que contenga «${value}»`;
+
+/** The empty state when the filters leave nothing. `noun` is the master's row in singular. */
+export const EMPTY_TEXTS = {
+  /** «Ningún producto con SKU que empiece por 1234». */
+  byColumns: (noun: string, phrases: string[]) => `Ningún ${noun} con ${phrases.join(" y ")}`,
+  byFilters: "Ningún registro coincide con los filtros",
+  hint: "Prueba con otro texto o quita algún filtro.",
+  clearAll: "Limpiar filtros",
+};
+
+/** The total under the table, also announced when a query ends: «1.234 registros». */
+export const resultCount = (total: number) => `${numberFormat.format(total)} ${total === 1 ? "registro" : "registros"}`;
 
 /** While a list loads, and when the DWH did not answer. */
 export const FILTER_LOADING = "Cargando…";

@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
-import { CloudOff, FileSpreadsheet, FileX2, Percent, RefreshCw, Search } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { CloudOff, FileSpreadsheet, FileX2, Percent, RefreshCw, Search, X } from "lucide-react";
 
+import HeaderFilter from "@/shared/components/header-filter";
 import Pager from "@/shared/components/pager";
 import StatePanel from "@/shared/components/state-panel";
 import { Badge } from "@/shared/components/ui/badge";
@@ -11,12 +12,21 @@ import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Field } from "@/shared/components/ui/field";
 import { Input } from "@/shared/components/ui/input";
 import { MultiSelect } from "@/shared/components/ui/multi-select";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { toNumber, type Decimal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-import { FILTER_LOADING, SEARCH_TEXTS, centerOptionLabel, supplierOptionLabel } from "../config/filter-texts";
+import {
+  EMPTY_TEXTS,
+  FILTER_LOADING,
+  HEADER_FILTER_TEXTS,
+  MASTER_TEXTS,
+  SEARCH_TEXTS,
+  centerOptionLabel,
+  headerFilterPhrase,
+  resultCount,
+  supplierOptionLabel,
+} from "../config/filter-texts";
 import { findCommercialMaster, type DropdownFilter, type MasterColumn } from "../config/masters.config";
 import {
   useCanManageProducts,
@@ -32,6 +42,12 @@ import ProductDialog from "./product-dialog";
 
 const PAGE_SIZE = 50;
 
+/** DESIGN.md §7.3: every search that hits the API waits 350ms after the last key. */
+const DEBOUNCE_MS = 350;
+
+/** A `words` filter with fewer characters is not sent: one letter matches half the master. */
+const MIN_WORDS_LENGTH = 2;
+
 /**
  * The products master's columns and filters that `productos-margenes` opens (API #165): the
  * margins and the liquor tax. Without it the API sends them empty and ignores the filters, so
@@ -46,6 +62,9 @@ const pesoFormat = new Intl.NumberFormat("es-CO", { style: "currency", currency:
 
 /** The consumption tax groups SIESA uses for liquors and wine. */
 const TAX_GROUPS: Record<string, string> = { "0503": "Vino", "0509": "Licores" };
+
+/** Trimmed, with its inner spaces collapsed, as the API reads it. */
+const clean = (text: string) => text.trim().replace(/\s+/g, " ");
 
 /**
  * Server-paged table of one general master. The server already lists active
@@ -69,9 +88,11 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         filters: definition.filters.filter((filter) => !MARGIN_ONLY_FILTERS.has(filter.param)),
       }
     : definition;
-  const [text, setText] = useState("");
-  // A second box for one field (the customers' salesperson), debounced like the general one.
-  const [fieldText, setFieldText] = useState("");
+  const texts = MASTER_TEXTS[master.key];
+  // The search box and the column headers, by API parameter: what is typed, and what the query
+  // sends. The box and the reference column share their parameter, so they are one filter.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [applied, setApplied] = useState<Record<string, string>>({});
   const [filterValues, setFilterValues] = useState<Record<string, string | string[]>>({});
   const [page, setPage] = useState(1);
   const [openSku, setOpenSku] = useState<string | null>(null);
@@ -80,8 +101,19 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
   const fieldId = useId();
   // The same managers who load the margin file edit one product's margins by hand.
   const editsMargins = master.key === "productos" && canManage;
-  const q = useDebouncedValue(text.trim());
-  const fieldQ = useDebouncedValue(fieldText.trim());
+
+  // What is typed reaches the query once typing pauses; Enter and the ✕ do not wait.
+  useEffect(() => {
+    const timer = setTimeout(() => setApplied(typed), DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const type = (param: string, value: string, now = false) => {
+    const next = { ...typed, [param]: value };
+    setTyped(next);
+    if (now) setApplied(next);
+    setPage(1);
+  };
+  const commit = () => setApplied(typed);
 
   // The dropdowns' values load once, only where a filter asks for them.
   const wants = (...sources: DropdownFilter["optionsFrom"][]) => master.filters.some((filter) => sources.includes(filter.optionsFrom));
@@ -108,43 +140,80 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
       sentFilters[filter.param] = value;
     }
   }
-  if (master.fieldSearch && fieldQ) sentFilters[master.fieldSearch.param] = fieldQ;
+  const filterColumns = master.columns.filter((column) => column.filter);
+  const modeOf = (param: string) => filterColumns.find((column) => column.filter?.param === param)?.filter?.mode;
+  for (const [param, text] of Object.entries(applied)) {
+    const value = clean(text);
+    if (value === "" || (modeOf(param) === "words" && value.length < MIN_WORDS_LENGTH)) continue;
+    sentFilters[param] = value;
+  }
 
-  const query = useCommercialMaster({ master: master.key, q, filters: sentFilters, page, size: PAGE_SIZE });
+  const query = useCommercialMaster({ master: master.key, filters: sentFilters, page, size: PAGE_SIZE });
   const result = query.data;
   const rows = result?.items ?? [];
   const filtered =
-    q !== "" || fieldQ !== "" || Object.values(filterValues).some((value) => (Array.isArray(value) ? value.length > 0 : value !== ""));
+    Object.values(typed).some((text) => clean(text) !== "") ||
+    Object.values(filterValues).some((value) => (Array.isArray(value) ? value.length > 0 : value !== ""));
+  // Until the query catches up with what is typed, the table stays: a header being typed in
+  // must not unmount under the cursor because an older answer was empty.
+  const keepsTable = filtered || Object.keys(sentFilters).length > 0 || query.isPlaceholderData;
 
   const clearFilters = () => {
-    setText("");
-    setFieldText("");
+    setTyped({});
+    setApplied({});
     setFilterValues({});
     setPage(1);
   };
+
+  // «Ningún producto con SKU que empiece por 1234»: what the header filters sent, in words.
+  const phrases = filterColumns.flatMap((column) => {
+    const value = sentFilters[column.filter!.param];
+    return typeof value === "string" ? [headerFilterPhrase(column.label, column.filter!.mode, value)] : [];
+  });
+  const emptyTitle = phrases.length > 0 ? EMPTY_TEXTS.byColumns(texts.noun, phrases) : EMPTY_TEXTS.byFilters;
+
+  const searchValue = typed[master.searchParam] ?? "";
+  const searchColumn = filterColumns.find((column) => column.filter?.param === master.searchParam);
+  const searchId = `${fieldId}-${master.searchParam}`;
 
   return (
     <div className="space-y-4">
       {/* Up to five filters on products: they wrap under the search instead of squeezing it. Each
           one has its label above (DESIGN.md §7.2), so the controls line up at the bottom. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-end">
-        <Field label={SEARCH_TEXTS.general.label} htmlFor={`${fieldId}-q`} className="flex-1 lg:min-w-72 lg:max-w-xl">
+        <Field label={texts.search.label} htmlFor={searchId} className="flex-1 lg:min-w-72 lg:max-w-xl">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
               aria-hidden="true"
             />
             <Input
-              id={`${fieldId}-q`}
+              id={searchId}
               type="search"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                setPage(1);
+              autoComplete="off"
+              value={searchValue}
+              onChange={(event) => type(master.searchParam, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commit();
               }}
-              placeholder={master.searchPlaceholder}
-              className="pl-9"
+              placeholder={texts.search.placeholder}
+              // The browser's own ✕ is hidden: the one below has a name and the same look as the headers'.
+              className="pl-9 pr-9 max-md:h-11 [&::-webkit-search-cancel-button]:appearance-none"
             />
+            {searchValue && (
+              <button
+                type="button"
+                onClick={() => type(master.searchParam, "", true)}
+                aria-label={searchColumn ? HEADER_FILTER_TEXTS.clear(searchColumn.label) : SEARCH_TEXTS.general.clear}
+                title={searchColumn ? HEADER_FILTER_TEXTS.clear(searchColumn.label) : SEARCH_TEXTS.general.clear}
+                className={cn(
+                  "absolute right-1 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-text-secondary hover:bg-canvas-subtle hover:text-text-primary max-md:size-9",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                )}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </Field>
         {master.fieldSearch && (
@@ -157,11 +226,8 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
               <Input
                 id={`${fieldId}-${master.fieldSearch.param}`}
                 type="search"
-                value={fieldText}
-                onChange={(event) => {
-                  setFieldText(event.target.value);
-                  setPage(1);
-                }}
+                value={typed[master.fieldSearch.param] ?? ""}
+                onChange={(event) => type(master.fieldSearch!.param, event.target.value)}
                 placeholder={master.fieldSearch.placeholder}
                 className="pl-9"
               />
@@ -222,7 +288,7 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         })}
         {filtered && (
           <Button variant="ghost" onClick={clearFilters}>
-            Limpiar filtros
+            {EMPTY_TEXTS.clearAll}
           </Button>
         )}
         {master.key === "productos" && canManage && (
@@ -233,36 +299,44 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         )}
       </div>
 
+      {/* The total, read out when a query ends: the table changes without moving the focus. */}
+      <p role="status" className="sr-only">
+        {result && !query.isFetching ? resultCount(result.total) : ""}
+      </p>
+
       {query.isPending ? (
         <div className="h-72 animate-pulse rounded-lg bg-canvas-subtle" aria-busy="true" aria-label={`Cargando ${master.name}`} />
       ) : query.isError && !result ? (
         <LoadError name={master.name} error={query.error} onRetry={() => query.refetch()} />
-      ) : rows.length === 0 ? (
-        filtered ? (
-          <StatePanel
-            icon={FileX2}
-            title="Ningún registro coincide con los filtros"
-            action={<Button variant="outline" onClick={clearFilters}>Limpiar filtros</Button>}
-          >
-            Prueba con otro texto o quita algún filtro.
-          </StatePanel>
-        ) : (
-          <StatePanel icon={FileX2} title={`Aún no hay registros en ${master.name.toLowerCase()}`}>
-            Los datos llegan cuando termina la sincronización de maestros y la importación de Excel.
-          </StatePanel>
-        )
+      ) : rows.length === 0 && !keepsTable ? (
+        <StatePanel icon={FileX2} title={`Aún no hay registros en ${master.name.toLowerCase()}`}>
+          Los datos llegan cuando termina la sincronización de maestros y la importación de Excel.
+        </StatePanel>
       ) : (
-        <div className={cn("space-y-3", query.isPlaceholderData && "opacity-60")}>
+        <div className="space-y-3">
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full min-w-max text-left text-sm">
               <caption className="sr-only">{master.name}</caption>
               <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                 <tr>
-                  {master.columns.map((column) => (
-                    <th key={column.key} scope="col" className={cn("px-3 py-2", alignment(column))}>
-                      {column.label}
-                    </th>
-                  ))}
+                  {master.columns.map((column) =>
+                    column.filter ? (
+                      <HeaderFilter
+                        key={column.key}
+                        label={column.label}
+                        mode={column.filter.mode}
+                        value={typed[column.filter.param] ?? ""}
+                        onChange={(value, now) => type(column.filter!.param, value, now)}
+                        onCommit={commit}
+                        texts={HEADER_FILTER_TEXTS}
+                        className={alignment(column)}
+                      />
+                    ) : (
+                      <th key={column.key} scope="col" className={cn("px-3 py-2", alignment(column))}>
+                        {column.label}
+                      </th>
+                    )
+                  )}
                   {editsMargins && (
                     <th scope="col" className="sticky right-0 w-14 bg-canvas-subtle px-3 py-2">
                       <span className="sr-only">Acciones</span>
@@ -270,42 +344,58 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((row) => (
-                  <tr
-                    key={master.rowKey.map((key) => String(row[key] ?? "")).join("|")}
-                    // An inactive row stays in the list, muted: the Estado column still says so in words.
-                    className={cn("h-10 hover:bg-primary-subtle", row.is_active === false && "opacity-60")}
-                  >
-                    {master.columns.map((column) => (
-                      <td key={column.key} className={cn("px-3 py-2", alignment(column), column.kind === "mono" && "font-mono text-[13px]")}>
-                        <Cell column={column} value={row[column.key]} row={row} onOpenSku={setOpenSku} />
-                      </td>
-                    ))}
-                    {editsMargins && (
-                      <td className="sticky right-0 bg-surface px-2 py-1 text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setMarginSku(String(row.sku))}
-                          aria-label={`Editar márgenes de ${String(row.sku)}`}
-                          title="Editar márgenes"
-                        >
-                          <Percent aria-hidden="true" />
-                        </Button>
-                      </td>
-                    )}
+              {/* The previous rows stay, dimmed, while the next answer loads; the header does not. */}
+              <tbody className={cn("divide-y divide-border", query.isPlaceholderData && "opacity-60")}>
+                {rows.length === 0 ? (
+                  // Inside the table, so the header with the filter being typed stays on screen.
+                  <tr>
+                    <td colSpan={master.columns.length + (editsMargins ? 1 : 0)} className="p-0">
+                      <StatePanel
+                        icon={FileX2}
+                        title={emptyTitle}
+                        action={<Button variant="outline" onClick={clearFilters}>{EMPTY_TEXTS.clearAll}</Button>}
+                        // Pinned to the left: on a wide master the middle of the row is off screen.
+                        className="sticky left-0 w-fit max-w-[min(40rem,85vw)] rounded-none border-0"
+                      >
+                        {EMPTY_TEXTS.hint}
+                      </StatePanel>
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  rows.map((row) => (
+                    <tr
+                      key={master.rowKey.map((key) => String(row[key] ?? "")).join("|")}
+                      // An inactive row stays in the list, muted: the Estado column still says so in words.
+                      className={cn("h-10 hover:bg-primary-subtle", row.is_active === false && "opacity-60")}
+                    >
+                      {master.columns.map((column) => (
+                        <td key={column.key} className={cn("px-3 py-2", alignment(column), column.kind === "mono" && "font-mono text-[13px]")}>
+                          <Cell column={column} value={row[column.key]} row={row} onOpenSku={setOpenSku} />
+                        </td>
+                      ))}
+                      {editsMargins && (
+                        <td className="sticky right-0 bg-surface px-2 py-1 text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setMarginSku(String(row.sku))}
+                            aria-label={`Editar márgenes de ${String(row.sku)}`}
+                            title="Editar márgenes"
+                          >
+                            <Percent aria-hidden="true" />
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
 
-          {result && (
+          {result && rows.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs tabular-nums text-text-secondary">
-                {numberFormat.format(result.total)} {result.total === 1 ? "registro" : "registros"}
-              </span>
+              <span className="text-xs tabular-nums text-text-secondary">{resultCount(result.total)}</span>
               <Pager page={result.page} size={result.size} total={result.total} count={rows.length} onPageChange={setPage} />
             </div>
           )}

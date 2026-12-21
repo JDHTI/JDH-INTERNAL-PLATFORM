@@ -1,6 +1,6 @@
 import { Boxes, Building, Factory, Users, type LucideIcon } from "lucide-react";
 
-import type { CommercialMasterKey } from "../types/commercial-master.types";
+import type { ColumnFilterParam, CommercialMasterKey, HeaderFilterMode } from "../types/commercial-master.types";
 import { FILTER_TEXTS, SEARCH_TEXTS, type FilterText } from "./filter-texts";
 
 /**
@@ -15,6 +15,8 @@ export interface MasterColumn {
   key: string;
   label: string;
   kind?: ColumnKind;
+  /** Filtered from its header (`HeaderFilter`): the API parameter and how it matches. */
+  filter?: { param: ColumnFilterParam; mode: HeaderFilterMode };
 }
 
 /**
@@ -79,7 +81,11 @@ export interface CommercialMasterDef {
   icon: LucideIcon;
   endpoint: string;
   description: string;
-  searchPlaceholder: string;
+  /**
+   * The parameter the search box sends. When a column filters the same parameter, the box and
+   * that header are one filter: typing in one shows in the other. Its words are in `MASTER_TEXTS`.
+   */
+  searchParam: string;
   filters: DropdownFilter[];
   fieldSearch?: FieldSearch;
   /** Fields that together identify a row; NIT alone repeats per branch. */
@@ -101,7 +107,7 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Factory,
     endpoint: "/commercial/suppliers",
     description: "Proveedores con los que se negocia, con sus productos y los NIT que los respaldan.",
-    searchPlaceholder: "Buscar por código o nombre",
+    searchParam: "q",
     filters: [STATE_FILTER],
     rowKey: ["code"],
     columns: [
@@ -119,7 +125,7 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Building,
     endpoint: "/commercial/legal-suppliers",
     description: "Terceros proveedores a quienes se les factura y paga, una fila por sucursal.",
-    searchPlaceholder: "Buscar por NIT o razón social",
+    searchParam: "q",
     filters: [STATE_FILTER],
     rowKey: ["nit", "branch_id"],
     columns: [
@@ -142,7 +148,7 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Users,
     endpoint: "/commercial/customers",
     description: "Clientes con su canal, unidad de negocio y vendedor, una fila por sucursal.",
-    searchPlaceholder: "Buscar por NIT, razón social o establecimiento",
+    searchParam: "q",
     filters: [STATE_FILTER, CHANNEL_FILTER, BILLING_CENTER_FILTER],
     fieldSearch: SALESPERSON_SEARCH,
     rowKey: ["nit", "branch_id"],
@@ -169,7 +175,7 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Boxes,
     endpoint: "/commercial/products",
     description: "Catálogo de productos con su proveedor comercial, marca y clasificación.",
-    searchPlaceholder: "Buscar por SKU, descripción o código de barras",
+    searchParam: "q",
     filters: [STATE_FILTER, MARGIN_FILTER, SUPPLIER_FILTER, CATEGORY_FILTER, CONSUMPTION_TAX_FILTER],
     rowKey: ["sku"],
     columns: [

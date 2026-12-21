@@ -33,16 +33,11 @@ import type {
 /** Rows stay untyped here: the table is driven by each master's column list. */
 export type MasterRow = Record<string, unknown>;
 
-export async function listCommercialMaster({
-  master,
-  q,
-  filters,
-  page,
-  size,
-}: CommercialMasterParams): Promise<CommercialPage<MasterRow>> {
+/** The search box travels as one more filter, under its master's `search.param`. */
+export async function listCommercialMaster({ master, filters, page, size }: CommercialMasterParams): Promise<CommercialPage<MasterRow>> {
   const def = findCommercialMaster(master);
   if (!def) throw new Error(`Maestro desconocido: ${master}`);
-  return apiFetch<CommercialPage<MasterRow>>(def.endpoint, { query: { ...filters, q, page, size } });
+  return apiFetch<CommercialPage<MasterRow>>(def.endpoint, { query: { ...filters, page, size } });
 }
 
 /**

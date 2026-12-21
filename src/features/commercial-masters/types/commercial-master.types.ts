@@ -237,9 +237,46 @@ export interface MarginReport {
   changes_truncated: boolean;
 }
 
+export type { HeaderFilterMode } from "@/shared/components/header-filter";
+
+/**
+ * What each master filters from its column headers (API: masters-header-filters). `prefix` for
+ * codes and documents, `words` for names; the search box is the reference column's filter.
+ */
+export type ProductColumnFilters = {
+  sku?: string;
+  description?: string;
+  supplier_sku?: string;
+  barcode?: string;
+};
+
+export type CustomerColumnFilters = {
+  nit_prefix?: string;
+  legal_name?: string;
+  branch_name?: string;
+  establishment_name?: string;
+  salesperson?: string;
+};
+
+export type CommercialSupplierColumnFilters = {
+  code?: string;
+  name?: string;
+  nit_prefix?: string;
+};
+
+export type LegalSupplierColumnFilters = {
+  nit_prefix?: string;
+  legal_name?: string;
+};
+
+export type ColumnFilterParam =
+  | keyof ProductColumnFilters
+  | keyof CustomerColumnFilters
+  | keyof CommercialSupplierColumnFilters
+  | keyof LegalSupplierColumnFilters;
+
 export interface CommercialMasterParams {
   master: CommercialMasterKey;
-  q: string;
   /** API query parameter to value; an empty value means no filter. A list repeats the parameter. */
   filters: Record<string, string | string[]>;
   page: number;

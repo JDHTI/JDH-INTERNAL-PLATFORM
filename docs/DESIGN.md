@@ -295,6 +295,20 @@ cae a **2.97** ❌; 38 % es el mínimo que pasa en los cuatro casos.
 | Claro (#1d1d1b) | #737372 · **3.56** ✅ | #737372 / #262624 · **3.19** ✅ |
 | Oscuro (#151513) | #6e6e6d · **3.58** ✅ | #6e6e6d / #1f1f1d · **3.23** ✅ |
 
+**Encabezado filtrable (§7.3; 2026-12-21)**
+
+El encabezado va sobre `--canvas-subtle` y el campo abierto sobre `--surface`. En oscuro,
+`--text-secondary` (blanco al 64 %) aplanado sobre cada fondo.
+
+| Primer plano | Claro | Oscuro |
+|---|---|---|
+| `--text-secondary` (nombre, lupa, ✕) sobre `--canvas-subtle` | #696968 / #f2f2f2 · **4.91** ✅ | #ababaa / #151513 · **7.96** ✅ |
+| `--text-primary` (valor activo) sobre `--canvas-subtle` | #1d1d1b / #f2f2f2 · **15.08** ✅ | #ffffff / #151513 · **18.28** ✅ |
+| `--text-primary` (texto) sobre `--surface` | #1d1d1b / #ffffff · **16.88** ✅ | #ffffff / #262624 · **15.16** ✅ |
+| `--text-secondary` (nombre y modo) sobre `--surface` | #6e6e6d / #ffffff · **5.10** ✅ | #b1b1b0 / #262624 · **7.06** ✅ |
+| Borde `--ring` contra `--canvas-subtle` (fuera) | #28568c / #f2f2f2 · **6.70** ✅ | #8fb0d9 / #151513 · **8.17** ✅ |
+| Borde `--ring` contra `--surface` (dentro) | #28568c / #ffffff · **7.50** ✅ | #8fb0d9 / #262624 · **6.77** ✅ |
+
 **Estados semánticos**
 
 | Estado | Claro / #ffffff | Oscuro / #1d1d1b |
@@ -802,6 +816,26 @@ Es la pantalla dominante de la plataforma. Su calidad determina la percepción d
   **`e.stopPropagation()` obligatorio** en el contenedor de acciones, o el clic de editar
   dispara también el clic de fila.
 - Ordenamiento: clic en encabezado, flecha 12px. Una sola columna a la vez.
+- **Encabezado filtrable** (`shared/components/header-filter.tsx`). Para columnas donde se
+  necesita precisión (códigos, documentos, nombres), sin agregar cajas a la fila de filtros:
+  - En reposo se lee como cualquier encabezado, con una lupa de 12px en `--text-secondary`. Es un
+    botón («Filtrar por SKU»). Las columnas que no filtran no cambian.
+  - Clic o Enter convierte la celda en un campo en su sitio: 32px de alto (44px en móvil), fondo
+    `--surface`, borde `--ring` (el campo solo existe con el foco adentro) y anillo de foco. Adentro
+    van el nombre de la columna, el texto y el modo («empieza por», «contiene»). Al abrir toma un
+    ancho fijo, como mínimo 224px: la grilla no se mueve mientras se escribe.
+  - El modo es fijo por columna: `prefix` para códigos y documentos, `words` (cada palabra, en
+    cualquier orden, sin tildes) para nombres. Un filtro `words` con menos de 2 caracteres no se envía.
+  - Tab pasa al siguiente encabezado filtrable; Escape o clic fuera cierran el campo y conservan
+    el valor. Enter consulta sin esperar el debounce.
+  - Con valor se lee «SKU: 1234» en `--text-primary` y una ✕ («Quitar el filtro de SKU»). El
+    estado es texto, no solo color. Clic en el valor vuelve a abrir el campo.
+  - Si el buscador de la pantalla busca la columna de referencia, son **un solo filtro**: lo que se
+    escribe en uno aparece en el otro.
+  - **Sin resultados, el encabezado se queda.** El vacío va dentro de la tabla, en una fila que
+    ocupa todas las columnas, fijo a la izquierda, dice qué se filtró («Ningún producto con SKU que
+    empiece por 1234») y ofrece «Limpiar filtros». Quien escribe no pierde el foco ni el texto.
+  - El total de registros se anuncia en una región `role="status"` cuando termina la consulta.
 - Búsqueda **siempre con debounce de 350ms**. Sin debounce se dispara una petición por tecla.
 - Paginación abajo a la derecha: «X–Y de Z» + anterior/siguiente. Filtrar reinicia a página 1.
 - **Filtro por sede** es transversal: va a repetirse en todos los módulos y vive en el toolbar,
