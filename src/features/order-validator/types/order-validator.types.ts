@@ -26,9 +26,11 @@ export type AlertCode = "margen_100" | "bajo_objetivo" | "falta_impuesto_licor" 
  * Where a line's discount comes from (API #203): a temporary activity in force the day it was
  * validated; the customer, when the reference has no temporary activities (only informs); or
  * badly keyed, when it has activities but none in force (the line is held, reason
- * `descuento_mal_montado`).
+ * `descuento_mal_montado`). Ended (API #234): the reference's activity ended before the day of
+ * the validation, so it is judged as a normal product on its margin and the discount is the
+ * customer's; only flagged.
  */
-export type DiscountSource = "actividad_temporal" | "cliente" | "mal_montado";
+export type DiscountSource = "actividad_temporal" | "cliente" | "mal_montado" | "actividad_vencida";
 
 /** Labels come from the API so the UI never spells a status, a reason or an alert by hand. */
 export interface ValidatorCatalogs {
