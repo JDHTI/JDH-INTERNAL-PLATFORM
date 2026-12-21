@@ -175,12 +175,13 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
     icon: Boxes,
     endpoint: "/commercial/products",
     description: "Catálogo de productos con su proveedor comercial, marca y clasificación.",
-    searchParam: "q",
+    // The reference: the box and the SKU header are one filter, so digits never match a description.
+    searchParam: "sku",
     filters: [STATE_FILTER, MARGIN_FILTER, SUPPLIER_FILTER, CATEGORY_FILTER, CONSUMPTION_TAX_FILTER],
     rowKey: ["sku"],
     columns: [
-      { key: "sku", label: "SKU", kind: "sku" },
-      { key: "description", label: "Descripción" },
+      { key: "sku", label: "SKU", kind: "sku", filter: { param: "sku", mode: "prefix" } },
+      { key: "description", label: "Descripción", filter: { param: "description", mode: "words" } },
       { key: "is_active", label: "Activo", kind: "active" },
       // Who JDH buys it from, by name; the manufacturer stays further on.
       { key: "commercial_supplier_name", label: "Proveedor", kind: "supplier" },
@@ -195,7 +196,7 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
       { key: "liquor_tax", label: "Impuesto al consumo Nacional", kind: "money" },
       { key: "liquor_tax_coast", label: "Impuesto al consumo Costa", kind: "money" },
       { key: "liquor_tax_group", label: "Grupo impositivo", kind: "tax_group" },
-      { key: "supplier_sku", label: "SKU del proveedor", kind: "mono" },
+      { key: "supplier_sku", label: "SKU del proveedor", kind: "mono", filter: { param: "supplier_sku", mode: "prefix" } },
       { key: "manufacturer", label: "Fabricante" },
       { key: "brand", label: "Marca" },
       { key: "category", label: "Categoría" },
@@ -204,7 +205,8 @@ export const COMMERCIAL_MASTERS: CommercialMasterDef[] = [
       // 1 when SIESA has it empty or in 0; null only for services, which this master no longer lists (API #229).
       { key: "pack_factor", label: "Unidad de empaque", kind: "count" },
       { key: "inventory_unit", label: "Unidad" },
-      { key: "main_barcode", label: "Código de barras", kind: "mono" },
+      // A full EAN brings one row.
+      { key: "main_barcode", label: "Código de barras", kind: "mono", filter: { param: "barcode", mode: "prefix" } },
     ],
   },
 ];

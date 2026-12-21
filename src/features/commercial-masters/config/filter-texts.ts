@@ -120,7 +120,8 @@ export const SEARCH_TEXTS = {
 export const MASTER_TEXTS = {
   productos: {
     noun: "producto",
-    search: { label: "Buscar", placeholder: "Buscar por SKU, descripción o código de barras" },
+    // Only the SKU: the description and the barcode have their own column headers.
+    search: { label: "Referencia", placeholder: "SKU completo o su comienzo" },
   },
   clientes: {
     noun: "cliente",
