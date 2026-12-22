@@ -1,21 +1,22 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowUp, ChevronDown } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
-import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@/shared/components/ui/menu";
 import { useStickyHead } from "@/shared/hooks/use-sticky-head";
 import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { formatCop } from "@/features/supports/lib/format";
 
 import { alertedRows, formatMarginPct, formatOrderDate } from "../lib/format";
+import { sortLines, type LineSort } from "../lib/line-sort";
 import type { OrderLine, OrderSort, OrderSortColumn, ValidationOrder } from "../types/order-validator.types";
 import ApprovalSummary from "./approval-summary";
 import OrderLines from "./order-lines";
 import OrderLinesTable from "./order-lines-table";
 import SelectBox from "./select-box";
+import SortMenuHeader from "./sort-menu-header";
 import {
   AlertBadge,
   ItemThresholdReleaseBadge,
@@ -36,6 +37,9 @@ interface OrdersViewProps {
   onOpenSupport: (supportId: string) => void;
   /** «Solo líneas por validar»: the detail leaves out the lines that pass straight. */
   onlyPending: boolean;
+  /** One choice for the lines of every open order; the orders' own sort never moves them. */
+  lineSort: LineSort;
+  onLineSort: (sort: LineSort) => void;
 }
 
 /** Pending and ready orders can be marked as released; a released one only from its detail. */
@@ -44,15 +48,17 @@ const isSelectable = (order: ValidationOrder) => order.status !== "liberado";
 /**
  * The lines an order's detail shows. With «Solo líneas por validar» on, the ones ready to
  * release drop out and the detail says how many, so no line seems to be missing; when every
- * line passes, one sentence takes the place of an empty table.
+ * line passes, one sentence takes the place of an empty table. What is left is what gets sorted.
  */
 function DetailLines({
   order,
   onlyPending,
+  sort,
   children,
 }: {
   order: ValidationOrder;
   onlyPending: boolean;
+  sort: LineSort;
   children: (lines: OrderLine[]) => ReactNode;
 }) {
   const lines = onlyPending ? order.lines.filter((line) => line.status !== "listo_para_liberar") : order.lines;
@@ -67,7 +73,7 @@ function DetailLines({
           {hidden === 1 ? "1 línea oculta: pasa la validación." : `${hidden} líneas ocultas: pasan la validación.`}
         </p>
       )}
-      {children(lines)}
+      {children(sortLines(lines, sort))}
     </>
   );
 }
@@ -220,69 +226,28 @@ function OrderMeta({ order }: { order: ValidationOrder }) {
 }
 
 /**
- * A header that sorts its column on the server, like the quoter's: the menu says it in words
- * («Mayor a menor», «Menor a mayor») and «Quitar el orden» goes back to the API's default, the
- * orders that need attention first. One column at a time; `aria-sort` says which.
+ * A header that sorts the orders on the server, one column at a time; without it, the API's
+ * default, the orders that need attention first.
  */
 function SortHeader({
-  label,
   column,
   sort,
   onSort,
-  numeric = false,
-  help,
+  ...header
 }: {
   label: string;
   column: OrderSortColumn;
   sort: OrderSort;
   onSort: (sort: OrderSort) => void;
-  /** A column of figures: the header and its menu line up on the right. */
   numeric?: boolean;
-  /** What the column holds, ahead of the sort state in the header's tooltip. */
   help?: string;
 }) {
-  const direction = sort === `${column}_asc` ? "asc" : sort === `${column}_desc` ? "desc" : null;
-  const Icon = direction === null ? ArrowUpDown : direction === "desc" ? ArrowDown : ArrowUp;
-  const words = direction === null ? null : direction === "desc" ? "mayor a menor" : "menor a mayor";
   return (
-    <th
-      scope="col"
-      aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
-      className={cn("px-2 py-1", numeric && "text-right")}
-    >
-      <Menu
-        align={numeric ? "end" : "start"}
-        trigger={
-          <>
-            <span>{label}</span>
-            <Icon className={cn("size-3 shrink-0", direction ? "text-text-primary" : "text-text-secondary")} aria-hidden="true" />
-          </>
-        }
-        triggerLabel={`Ordenar por ${label.toLowerCase()}${words ? `. Ahora: ${words}` : ""}`}
-        triggerTitle={`${help ? `${help}. ` : ""}${words ? `${label}, ordenado: ${words}` : `Ordenar por ${label.toLowerCase()}`}`}
-        triggerClassName={cn(
-          "inline-flex min-h-7 items-center gap-1 whitespace-nowrap rounded-sm font-semibold uppercase tracking-[0.06em] hover:text-text-primary",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          numeric && "ml-auto",
-          direction && "text-text-primary"
-        )}
-      >
-        <MenuRadioGroup
-          value={direction ? `${column}_${direction}` : ""}
-          label={`Orden por ${label.toLowerCase()}`}
-          onValueChange={(next) => onSort(next as OrderSort)}
-        >
-          <MenuRadioItem value={`${column}_desc`}>Mayor a menor</MenuRadioItem>
-          <MenuRadioItem value={`${column}_asc`}>Menor a mayor</MenuRadioItem>
-        </MenuRadioGroup>
-        {direction && (
-          <>
-            <MenuSeparator />
-            <MenuItem onClick={() => onSort("attention")}>Quitar el orden</MenuItem>
-          </>
-        )}
-      </Menu>
-    </th>
+    <SortMenuHeader
+      {...header}
+      direction={sort === `${column}_asc` ? "asc" : sort === `${column}_desc` ? "desc" : null}
+      onChange={(direction) => onSort(direction ? `${column}_${direction}` : "attention")}
+    />
   );
 }
 
@@ -301,6 +266,8 @@ export function OrdersTable({
   onRevoke,
   onOpenSupport,
   onlyPending,
+  lineSort,
+  onLineSort,
   sort,
   onSort,
 }: OrdersViewProps & {
@@ -413,8 +380,16 @@ export function OrdersTable({
                     <OrderMeta order={order} />
                     <OrderAlerts order={order} canManage={canManage} />
                     <ApprovalSummary order={order} canManage={canManage} onRevoke={() => onRevoke(order.document)} />
-                    <DetailLines order={order} onlyPending={onlyPending}>
-                      {(lines) => <OrderLinesTable lines={lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />}
+                    <DetailLines order={order} onlyPending={onlyPending} sort={lineSort}>
+                      {(lines) => (
+                        <OrderLinesTable
+                          lines={lines}
+                          alertedRows={alertedRows(order)}
+                          onOpenSupport={onOpenSupport}
+                          sort={lineSort}
+                          onSort={onLineSort}
+                        />
+                      )}
                     </DetailLines>
                   </td>
                 </tr>
@@ -428,7 +403,19 @@ export function OrdersTable({
 }
 
 /** Phone: one card per order with the same summary, its lines as blocks when opened. */
-export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSelect, onRevoke, onOpenSupport, onlyPending }: OrdersViewProps) {
+export function OrdersList({
+  rows,
+  expanded,
+  canManage,
+  selected,
+  onToggle,
+  onSelect,
+  onRevoke,
+  onOpenSupport,
+  onlyPending,
+  lineSort,
+  onLineSort,
+}: OrdersViewProps) {
   return (
     <ul className="divide-y divide-border rounded-lg border border-border bg-surface md:hidden">
       {rows.map((order) => {
@@ -476,8 +463,16 @@ export function OrdersList({ rows, expanded, canManage, selected, onToggle, onSe
                 <OrderMeta order={order} />
                 <OrderAlerts order={order} canManage={canManage} />
                 <ApprovalSummary order={order} canManage={canManage} onRevoke={() => onRevoke(order.document)} />
-                <DetailLines order={order} onlyPending={onlyPending}>
-                  {(lines) => <OrderLines lines={lines} alertedRows={alertedRows(order)} onOpenSupport={onOpenSupport} />}
+                <DetailLines order={order} onlyPending={onlyPending} sort={lineSort}>
+                  {(lines) => (
+                    <OrderLines
+                      lines={lines}
+                      alertedRows={alertedRows(order)}
+                      onOpenSupport={onOpenSupport}
+                      sort={lineSort}
+                      onSort={onLineSort}
+                    />
+                  )}
                 </DetailLines>
               </div>
             )}

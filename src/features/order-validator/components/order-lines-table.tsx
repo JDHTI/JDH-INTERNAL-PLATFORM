@@ -10,24 +10,31 @@ import { cn } from "@/shared/lib/utils";
 import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@/features/supports/lib/format";
 
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
+import type { LineSort } from "../lib/line-sort";
 import type { OrderLine } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
+import SortMenuHeader from "./sort-menu-header";
 import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, ThresholdCoveredChip } from "./status-badges";
 
 /**
- * The lines of one order as a dense table, in the order the API sends them.
- * Row height and padding are the minimum that stays readable: the point is to
- * see many orders on one screen. A line's checked supports open in a row under it.
+ * The lines of one order as a dense table, already sorted; the margin's header
+ * changes the sort of every open order. Row height and padding are the minimum
+ * that stays readable: the point is to see many orders on one screen. A line's
+ * checked supports open in a row under it.
  */
 export default function OrderLinesTable({
   lines,
   alertedRows,
   onOpenSupport,
+  sort,
+  onSort,
 }: {
   lines: OrderLine[];
   /** File rows an order alert points at; their lines are marked. */
   alertedRows: Set<number>;
   onOpenSupport: (supportId: string) => void;
+  sort: LineSort;
+  onSort: (sort: LineSort) => void;
 }) {
   const [withChecks, setWithChecks] = useState<Set<string>>(new Set());
   const toggleChecks = (id: string) =>
@@ -51,7 +58,14 @@ export default function OrderLinesTable({
             Costo prom.
           </th>
           <th scope="col" className="px-2 py-1 text-right" title="Existencias en la bodega de la línea">Existencias</th>
-          <th scope="col" className="px-2 py-1 text-right">Margen en pedido</th>
+          {/* No padding of its own: the button's height already gives the row the others' look. */}
+          <SortMenuHeader
+            label="Margen en pedido"
+            direction={sort === "margin_asc" ? "asc" : sort === "margin_desc" ? "desc" : null}
+            onChange={(direction) => onSort(direction ? `margin_${direction}` : "default")}
+            numeric
+            className="py-0"
+          />
           <th scope="col" className="px-2 py-1 text-right">Objetivo</th>
           <th scope="col" className="px-2 py-1">Motivo</th>
           <th scope="col" className="py-1 pl-2 pr-4"><span className="sr-only">Apoyos</span></th>
