@@ -420,10 +420,6 @@ export interface FilterField {
   type: FieldType;
   operators: FilterOp[];
   values?: string[];
-  /** How the values of a closed list read (API #245): only the class and the type have them. */
-  value_labels?: Record<string, string>;
-  /** The number is a fraction (0.05 is 5 %): typed as a percentage, sent as a fraction (API #245). */
-  percent?: boolean;
   sortable: boolean;
 }
 
@@ -456,6 +452,8 @@ export interface SupportSearchBody {
   business_groups?: string[];
   supplier_codes?: string[];
   product_skus?: string[];
+  /** The supports of these salespeople's customers. Absent, no filter; an empty list brings none. Up to 1.000. */
+  seller_codes?: string[];
   has_issues?: boolean;
   has_conflicts?: boolean;
   /** Only the ones whose customer has another support of the reference at another level. */
@@ -473,6 +471,15 @@ export interface SupportSearchBody {
   sort: string[];
   page: number;
   size: number;
+}
+
+/** `GET /supplier-supports/salespeople`: a salesperson with active customers, from the DWH. */
+export interface SupportSalesperson {
+  code: string;
+  name: string | null;
+  team: string | null;
+  regional: string | null;
+  is_active: boolean;
 }
 
 /** The API may publish a vocabulary as bare strings or as value/label pairs. */

@@ -16,19 +16,13 @@ export default function MultiSelect({
   value,
   onChange,
   emptyLabel,
-  labelOf = (item) => item,
-  "aria-label": ariaLabel,
   "aria-describedby": describedBy,
 }: {
-  id?: string;
+  id: string;
   options: string[];
   value: string[];
   onChange: (next: string[]) => void;
   emptyLabel: string;
-  /** How a coded option reads; without it the options read as they are. */
-  labelOf?: (item: string) => string;
-  /** Where no visible label names it: read ahead of what is chosen. */
-  "aria-label"?: string;
   "aria-describedby"?: string;
 }) {
   const listId = useId();
@@ -68,8 +62,7 @@ export default function MultiSelect({
         )}
       >
         <span className={cn("min-w-0 truncate", value.length === 0 && "text-text-secondary")}>
-          {ariaLabel && <span className="sr-only">{ariaLabel}: </span>}
-          {value.length === 0 ? emptyLabel : value.map(labelOf).join(", ")}
+          {value.length === 0 ? emptyLabel : value.join(", ")}
         </span>
         <ChevronDown
           className={cn("size-4 shrink-0 text-text-secondary transition-transform", isOpen && "rotate-180")}
@@ -92,7 +85,7 @@ export default function MultiSelect({
                 onChange={() => toggle(item)}
                 className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
-              {labelOf(item)}
+              {item}
             </label>
           ))}
         </div>

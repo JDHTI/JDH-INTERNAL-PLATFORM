@@ -30,6 +30,7 @@ import {
   listFilterFields,
   listProfiles,
   listSupportConflicts,
+  listSupportSalespeople,
   runBulkLoad,
   saveProfile,
   searchSupports,
@@ -102,6 +103,20 @@ export function useFilterFields() {
     queryKey: supportKeys.fields(),
     queryFn: listFilterFields,
     staleTime: 10 * 60_000,
+    retry: retryTransient,
+  });
+}
+
+/**
+ * The salespeople behind the seller filters. Its key is apart from `supportKeys.all` on purpose:
+ * a write refreshes the supports, not this list, which changes with the masters.
+ */
+export function useSupportSalespeople() {
+  return useQuery({
+    queryKey: ["supplier-support-salespeople"],
+    queryFn: listSupportSalespeople,
+    staleTime: 60 * 60_000,
+    gcTime: 60 * 60_000,
     retry: retryTransient,
   });
 }
