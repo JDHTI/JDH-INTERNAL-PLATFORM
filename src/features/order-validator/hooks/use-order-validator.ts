@@ -91,8 +91,7 @@ export function useBatchOrders(params: OrderParams) {
 export function useUploadBatch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, thresholdPoints, scope }: { file: File; thresholdPoints: string | null; scope: ThresholdScope }) =>
-      uploadBatch(file, thresholdPoints, scope),
+    mutationFn: (file: File) => uploadBatch(file),
     onSuccess: () => client.invalidateQueries({ queryKey: [...validatorKeys.all, "batches"] }),
   });
 }

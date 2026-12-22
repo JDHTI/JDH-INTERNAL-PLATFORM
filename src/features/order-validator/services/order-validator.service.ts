@@ -33,13 +33,14 @@ export async function getBatch(id: string): Promise<ValidationBatch> {
   return apiFetch<ValidationBatch>(`${BASE}/${encodeURIComponent(id)}`);
 }
 
-/** 422 carries a Spanish `detail` about what is wrong with the file; it is shown as is. */
-export async function uploadBatch(file: File, thresholdPoints: string | null, scope: ThresholdScope): Promise<ValidationBatch> {
+/**
+ * The file starts with a threshold of 0 on the order; it is changed inside the file
+ * (`setMarginThreshold`). 422 carries a Spanish `detail` about what is wrong with the file; it is
+ * shown as is.
+ */
+export async function uploadBatch(file: File): Promise<ValidationBatch> {
   const body = new FormData();
   body.append("file", file);
-  // Left out, the API uses its default threshold.
-  if (thresholdPoints) body.append("margin_threshold_points", thresholdPoints);
-  body.append("threshold_scope", scope);
   return apiFetch<ValidationBatch>(BASE, { method: "POST", body });
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CloudOff, FileSpreadsheet, FileX2, Loader2, MoreHorizontal, RefreshCw, Trash2, Upload } from "lucide-react";
@@ -8,24 +8,13 @@ import { CloudOff, FileSpreadsheet, FileX2, Loader2, MoreHorizontal, RefreshCw, 
 import Pager from "@/shared/components/pager";
 import StatePanel from "@/shared/components/state-panel";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { Menu, MenuItem } from "@/shared/components/ui/menu";
-import { Segmented } from "@/shared/components/ui/segmented";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useBatches, useCanManageValidations, useUploadBatch } from "../hooks/use-order-validator";
-import {
-  ACCEPTED_EXTENSIONS,
-  THRESHOLD_MAX,
-  THRESHOLD_MIN,
-  formatDateTime,
-  hasAcceptedExtension,
-  SCOPE_EXPLANATION,
-  SCOPE_OPTIONS,
-  parseThresholdPoints,
-} from "../lib/format";
-import type { ThresholdScope, ValidationBatch } from "../types/order-validator.types";
+import { ACCEPTED_EXTENSIONS, formatDateTime, hasAcceptedExtension } from "../lib/format";
+import type { ValidationBatch } from "../types/order-validator.types";
 import DeleteBatchDialog from "./delete-batch-dialog";
 
 const PAGE_SIZE = 20;
@@ -145,16 +134,14 @@ function Count({ value, of }: { value: number; of: number }) {
 /**
  * Drop target and button for the SIESA report. The file is sent as soon as it
  * is chosen: there is nothing else to fill in, and the API validates every
- * line before it answers, so the button says so while it waits.
+ * line before it answers, so the button says so while it waits. The margin
+ * threshold is tried and saved inside the file (`ThresholdControl`).
  */
 function UploadZone({ basePath }: { basePath: string }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [threshold, setThreshold] = useState("");
-  const [scope, setScope] = useState<ThresholdScope>("pedido");
-  const thresholdId = useId();
   const upload = useUploadBatch();
 
   const send = (file: File | undefined) => {
@@ -163,13 +150,8 @@ function UploadZone({ basePath }: { basePath: string }) {
       setError(`El archivo debe ser ${ACCEPTED_EXTENSIONS.join(", ")}. Elegiste "${file.name}".`);
       return;
     }
-    const thresholdPoints = parseThresholdPoints(threshold);
-    if (thresholdPoints === "invalid") {
-      setError(`El umbral de margen va de ${THRESHOLD_MIN} a ${THRESHOLD_MAX} puntos.`);
-      return;
-    }
     setError(null);
-    upload.mutate({ file, thresholdPoints, scope }, {
+    upload.mutate(file, {
       onSuccess: (batch) => router.push(`${basePath}/${batch.id}`),
       onError: (failure) => setError(errorMessage(failure)),
     });
@@ -189,11 +171,11 @@ function UploadZone({ basePath }: { basePath: string }) {
         send(event.dataTransfer.files[0]);
       }}
       className={cn(
-        "flex flex-col gap-3 rounded-lg border border-dashed p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 rounded-lg border border-dashed p-4 transition-colors sm:flex-row sm:flex-wrap sm:items-center",
         dragging ? "border-ring bg-primary-subtle" : "border-border-control"
       )}
     >
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3 sm:flex-1">
         <FileSpreadsheet className="mt-0.5 size-5 shrink-0 text-text-secondary" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
           <h2 id="validator-upload-title" className="text-base font-semibold">
@@ -206,47 +188,25 @@ function UploadZone({ basePath }: { basePath: string }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-44 space-y-1">
-          <label htmlFor={thresholdId} className="block text-[13px] font-medium">
-            Umbral de margen (pts) <span className="font-normal text-text-secondary">(opcional)</span>
-          </label>
-          <Input
-            id={thresholdId}
-            inputMode="decimal"
-            value={threshold}
-            onChange={(event) => setThreshold(event.target.value)}
-            placeholder="0,5"
-            aria-describedby={`${thresholdId}-hint`}
-          />
-        </div>
-        <div className="space-y-1">
-          <span aria-hidden="true" className="block text-[13px] font-medium">Aplicar a</span>
-          <Segmented label="Aplicar el umbral a" value={scope} options={SCOPE_OPTIONS} onChange={setScope} disabled={upload.isPending} />
-        </div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED_EXTENSIONS.join(",")}
-          className="sr-only"
-          tabIndex={-1}
-          aria-label="Archivo de pedidos retenidos"
-          onChange={(event) => {
-            send(event.target.files?.[0]);
-            event.target.value = "";
-          }}
-        />
-        <Button onClick={() => inputRef.current?.click()} disabled={upload.isPending} className="shrink-0">
-          {upload.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-          {upload.isPending ? "Validando archivo…" : "Subir archivo"}
-        </Button>
-      </div>
-      <p id={`${thresholdId}-hint`} className="w-full text-[13px] text-text-secondary sm:order-last">
-        {SCOPE_EXPLANATION[scope]} Vacío usa el umbral del servicio.
-      </p>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPTED_EXTENSIONS.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Archivo de pedidos retenidos"
+        onChange={(event) => {
+          send(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <Button onClick={() => inputRef.current?.click()} disabled={upload.isPending} className="shrink-0 max-md:h-11">
+        {upload.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+        {upload.isPending ? "Validando archivo…" : "Subir archivo"}
+      </Button>
 
       {error && (
-        <p role="alert" className="w-full rounded-md bg-danger-surface px-3 py-2 text-sm text-danger sm:order-last">
+        <p role="alert" className="w-full rounded-md bg-danger-surface px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}
