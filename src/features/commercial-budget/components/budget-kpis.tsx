@@ -19,6 +19,9 @@ import {
 import { monthPace, projectedClose, type MonthPace } from "../lib/pace";
 import type { BudgetBoard } from "../types/commercial-budget.types";
 
+/** What the sale, margin and customers cards need of a month. */
+export type BudgetFigures = Pick<BudgetBoard, "period" | "totals">;
+
 type Tone = "success" | "danger" | "neutral";
 
 const toneText: Record<Tone, string> = {
@@ -115,36 +118,14 @@ export default function BudgetKpis({ board }: { board: BudgetBoard }) {
   const against = (other: number | null) => (other ? basis / other - 1 : null);
   const vsLastYear = against(lastYear);
   const vsAverage = against(average);
-  const running = pace?.running ?? false;
-
-  const marginCompliance = toNumber(totals.derived.margin_compliance ?? null);
-  const customersCompliance = toNumber(totals.derived.customers_compliance ?? null);
 
   return (
     <section aria-label="Cifras del mes" className="@container">
       <div className="grid gap-3">
-        <SalesAgainstBudget board={board} pace={pace} projection={projection} />
+        <SalesAgainstBudget board={board} />
         <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4">
-          <BudgetTile
-            label="Margen del mes"
-            value={formatPercent(totals.current.margin)}
-            gap={<Delta value={toNumber(totals.derived.margin_gap)} text={formatPoints(totals.derived.margin_gap)} />}
-            budget={totals.budget_margin === null ? null : `frente al ppto de ${formatPercent(totals.budget_margin)}`}
-            noBudget="Sin presupuesto de margen cargado"
-            compliance={totals.derived.margin_compliance}
-            // A margin is a ratio, not a sum that grows with the month: it meets the budget or not.
-            tone={marginCompliance === null ? "neutral" : marginCompliance >= 1 ? "success" : "danger"}
-          />
-          <BudgetTile
-            label="Clientes con compra"
-            value={formatCount(totals.current.customers)}
-            gap={<Delta value={toNumber(totals.derived.customers_gap)} text={`${formatSignedCount(totals.derived.customers_gap)} clientes`} />}
-            budget={totals.budget_customers === null ? null : `frente al ppto de ${formatCount(totals.budget_customers)}`}
-            noBudget="Sin presupuesto de clientes cargado"
-            compliance={totals.derived.customers_compliance}
-            // Customers add up during the month: short of the budget is red only once it is over.
-            tone={customersCompliance === null ? "neutral" : customersCompliance >= 1 ? "success" : running ? "neutral" : "danger"}
-          />
+          <MarginTile board={board} />
+          <CustomersTile board={board} />
           <Tile label={projection !== null ? "Cierre proyectado contra" : "Venta del mes contra"}>
             <dl className="mt-1.5 space-y-1 text-[13px]">
               <div className="flex items-baseline justify-between gap-2">
@@ -168,6 +149,43 @@ export default function BudgetKpis({ board }: { board: BudgetBoard }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** The month's margin against its budget. Seguimiento de ventas shows it too. */
+export function MarginTile({ board }: { board: BudgetFigures }) {
+  const { totals } = board;
+  const compliance = toNumber(totals.derived.margin_compliance ?? null);
+  return (
+    <BudgetTile
+      label="Margen del mes"
+      value={formatPercent(totals.current.margin)}
+      gap={<Delta value={toNumber(totals.derived.margin_gap)} text={formatPoints(totals.derived.margin_gap)} />}
+      budget={totals.budget_margin === null ? null : `frente al ppto de ${formatPercent(totals.budget_margin)}`}
+      noBudget="Sin presupuesto de margen cargado"
+      compliance={totals.derived.margin_compliance}
+      // A margin is a ratio, not a sum that grows with the month: it meets the budget or not.
+      tone={compliance === null ? "neutral" : compliance >= 1 ? "success" : "danger"}
+    />
+  );
+}
+
+/** The customers who bought against their budget. Seguimiento de ventas shows it too. */
+export function CustomersTile({ board }: { board: BudgetFigures }) {
+  const { totals } = board;
+  const compliance = toNumber(totals.derived.customers_compliance ?? null);
+  const running = monthPace(board.period.period)?.running ?? false;
+  return (
+    <BudgetTile
+      label="Clientes con compra"
+      value={formatCount(totals.current.customers)}
+      gap={<Delta value={toNumber(totals.derived.customers_gap)} text={`${formatSignedCount(totals.derived.customers_gap)} clientes`} />}
+      budget={totals.budget_customers === null ? null : `frente al ppto de ${formatCount(totals.budget_customers)}`}
+      noBudget="Sin presupuesto de clientes cargado"
+      compliance={totals.derived.customers_compliance}
+      // Customers add up during the month: short of the budget is red only once it is over.
+      tone={compliance === null ? "neutral" : compliance >= 1 ? "success" : running ? "neutral" : "danger"}
+    />
   );
 }
 
@@ -261,8 +279,11 @@ function CollectionTile({ board, pace }: { board: BudgetBoard; pace: MonthPace |
   );
 }
 
-function SalesAgainstBudget({ board, pace, projection }: { board: BudgetBoard; pace: MonthPace | null; projection: number | null }) {
+/** The month's sale against its budget, with the pace mark and the projected close. */
+export function SalesAgainstBudget({ board }: { board: BudgetFigures }) {
   const { totals } = board;
+  const pace = monthPace(board.period.period);
+  const projection = pace ? projectedClose(toNumber(totals.current.net) ?? 0, pace) : null;
   const budget = toNumber(totals.budget_sales);
   const compliance = toNumber(totals.derived.compliance);
   const running = pace?.running ?? false;

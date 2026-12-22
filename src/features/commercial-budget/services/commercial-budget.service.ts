@@ -68,7 +68,11 @@ export function uploadBudget(period: Period, file: File, apply: boolean, note: s
   return apiFetch<BudgetUploadReport>(`${month(period)}/budget-upload`, { method: "POST", query: { apply }, body: form });
 }
 
-/** A finished month with its sales copied: 400 otherwise, 409 when already closed. */
+/**
+ * A finished month with its sales copied: 400 otherwise, 409 when already closed. Since API #237
+ * also 422 when the sales detail of one of its months is missing, and 409 when the sales were
+ * being copied; the API's message says what to do.
+ */
 export function closeBudgetPeriod(period: Period): Promise<BudgetPeriod> {
   return apiFetch<BudgetPeriod>(`${month(period)}/close`, { method: "POST" });
 }

@@ -17,6 +17,7 @@ import {
   Calculator,
   CalendarCheck,
   CalendarClock,
+  ChartNoAxesCombined,
   ClipboardCheck,
   ClipboardList,
   ClipboardPen,
@@ -93,6 +94,9 @@ export const MARGIN_RULES_SEGMENT = "ajuste-margenes";
 
 /** Sales, margin and customers by sales rep against the month's budget (features/commercial-budget). */
 export const COMMERCIAL_BUDGET_SEGMENT = "presupuesto-comercial";
+
+/** The month's sales behind that budget, by customer, supplier and product (features/sales-tracking). */
+export const SALES_TRACKING_SEGMENT = "seguimiento-ventas";
 
 /** The rep master upload to the DWH, moved from the supplier platform (features/commercial-budget). */
 export const VENDOR_MASTER_SEGMENT = "maestro-vendedores";
@@ -566,6 +570,15 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     icon: Target,
     available: true,
     permission: "presupuesto-comercial",
+  },
+  {
+    // On by default in BI and Comercial, for every member with a role; read only (API #237).
+    key: SALES_TRACKING_SEGMENT,
+    name: "Seguimiento de ventas",
+    category: "Gestión comercial",
+    icon: ChartNoAxesCombined,
+    available: true,
+    permission: "seguimiento-ventas",
   },
   {
     // On by default in BI: the upload writes straight to the DWH through dwh-platform.

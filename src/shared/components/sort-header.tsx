@@ -11,7 +11,7 @@ export type SortOrder = "asc" | "desc";
 export const th = "h-11 px-2.5 py-1.5 align-middle leading-tight";
 export const td = "px-2.5 py-2 align-top";
 
-const TEXT_SORTS = ["sku", "supplier", "document", "co", "customer", "seller", "name", "key"];
+const TEXT_SORTS = ["sku", "supplier", "document", "co", "customer", "seller", "name", "key", "label"];
 
 /** How each direction reads: text alphabetically, dates by age, figures by size. */
 function orderWords(field: string): Record<SortOrder, string> {
