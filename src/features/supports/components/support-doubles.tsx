@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Layers } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { Badge, badgeVariants } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -91,10 +91,10 @@ export function DoublesBadge({ support, onOpen }: { support: SupplierSupport; on
       <Popover.Trigger
         className={cn(
           badgeVariants({ tone: "warning" }),
-          "whitespace-normal text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
+          // The status column is narrow: small and without an icon, the text takes two lines.
+          "whitespace-normal px-1.5 text-left text-xs leading-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
         )}
       >
-        <Layers aria-hidden="true" />
         {doublesText(support)}
         <ChevronDown className={cn("transition-transform duration-150", open && "rotate-180")} aria-hidden="true" />
       </Popover.Trigger>

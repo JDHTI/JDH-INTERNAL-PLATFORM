@@ -40,7 +40,18 @@ export default function MultiSelect({
     onChange(value.includes(item) ? value.filter((current) => current !== item) : [...value, item]);
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div
+      ref={containerRef}
+      className="relative w-full"
+      onKeyDown={(event) => {
+        // Closes the list without also closing the dialog around it, as the Dropdown does.
+        if (event.key !== "Escape" || !isOpen) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }}
+    >
       <button
         id={id}
         ref={triggerRef}
