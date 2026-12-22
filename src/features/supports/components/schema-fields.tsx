@@ -20,6 +20,7 @@ import { isPercentField, type Draft } from "../lib/form-values";
 import type { CalcMethodRule, FormFieldSpec, SupportCatalogs } from "../types/support.types";
 import BasePicker, { CUSTOMER_PICKER, PRODUCT_PICKER, type BasePickerConfig } from "@/shared/components/pickers/base-picker";
 import BranchSelect, { useCustomerMasterBranches } from "@/shared/components/pickers/branch-select";
+import AuthorizerSelect from "./authorizer-select";
 import MultiSelect from "./multi-select";
 
 const PICKERS: Record<string, BasePickerConfig> = {
@@ -160,6 +161,10 @@ function SchemaField({
   // A category of the products master, for the margin exception by category (API #211).
   if (spec.name === "product_category") {
     return field(<CategoryField {...common} value={text} onChange={onChange} />);
+  }
+  // Who authorized a JDH exception (API #245): the directors a margin request may go to.
+  if (spec.name === "authorized_by") {
+    return field(<AuthorizerSelect {...common} value={text} onChange={onChange} />);
   }
   if (spec.name === "customer_group") {
     return field(<GroupField {...common} value={text} onChange={onChange} />);

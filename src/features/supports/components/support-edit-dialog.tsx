@@ -38,6 +38,7 @@ import {
   type SupportTier,
   type ValueUnit,
 } from "../types/support.types";
+import AuthorizerSelect from "./authorizer-select";
 import GlobalConfirmDialog from "./global-confirm-dialog";
 import OverlapDialog from "./overlap-dialog";
 import PromoCheck from "./promo-check";
@@ -76,7 +77,7 @@ interface Draft {
   tiers: TierDraft[];
 }
 
-/** «Excepción margen JDH», by reference or by category: no supplier money, only the authorized minimum margin. */
+/** «Excepción JDH», by reference or by category: no supplier money, only the authorized minimum margin. */
 const isException = (support: SupplierSupport) => MIN_MARGIN_METHODS.includes(support.calc_method ?? "");
 
 /** The exception by category (API #211): one NIT and a category, no supplier, unit, prices or tiers. */
@@ -357,8 +358,8 @@ function EditForm({
           <Field label="Programa" htmlFor={`${id}-program`} optional>
             <Input id={`${id}-program`} value={draft.program} onChange={(e) => set("program", e.target.value)} />
           </Field>
-          <Field label="Autorizado por" htmlFor={`${id}-auth`} optional>
-            <Input id={`${id}-auth`} value={draft.authorized_by} onChange={(e) => set("authorized_by", e.target.value)} />
+          <Field label="Quién autoriza" htmlFor={`${id}-auth`} optional>
+            <AuthorizerSelect id={`${id}-auth`} value={draft.authorized_by} onChange={(name) => set("authorized_by", name)} />
           </Field>
         </div>
         <Field label="Notas" htmlFor={`${id}-notes`} optional>
@@ -493,9 +494,16 @@ function EditForm({
         <Field label="Programa" htmlFor={`${id}-program`} optional>
           <Input id={`${id}-program`} value={draft.program} onChange={(e) => set("program", e.target.value)} />
         </Field>
-        <Field label="Autorizado por" htmlFor={`${id}-auth`} optional>
-          <Input id={`${id}-auth`} value={draft.authorized_by} onChange={(e) => set("authorized_by", e.target.value)} />
-        </Field>
+        {/* A JDH exception says which director authorized it (API #245); the rest keep their free text. */}
+        {isException(support) || minPrice ? (
+          <Field label="Quién autoriza" htmlFor={`${id}-auth`} optional>
+            <AuthorizerSelect id={`${id}-auth`} value={draft.authorized_by} onChange={(name) => set("authorized_by", name)} />
+          </Field>
+        ) : (
+          <Field label="Autorizado por" htmlFor={`${id}-auth`} optional>
+            <Input id={`${id}-auth`} value={draft.authorized_by} onChange={(e) => set("authorized_by", e.target.value)} />
+          </Field>
+        )}
       </div>
 
       <Field label="Notas" htmlFor={`${id}-notes`} optional>
