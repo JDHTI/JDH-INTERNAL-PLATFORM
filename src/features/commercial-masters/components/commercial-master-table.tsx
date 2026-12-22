@@ -39,6 +39,7 @@ import type { CommercialMasterKey, SupplierNit } from "../types/commercial-maste
 import MarginEditDialog from "./margin-edit-dialog";
 import MarginUpdaterDialog from "./margin-updater-dialog";
 import ProductDialog from "./product-dialog";
+import ProductSync from "./product-sync";
 
 const PAGE_SIZE = 50;
 
@@ -72,7 +73,14 @@ const clean = (text: string) => text.trim().replace(/\s+/g, " ");
  * Products are the exception to read-only: their code opens the product, and
  * managers can edit it or update margins from a file.
  */
-export default function CommercialMasterTable({ masterKey }: { masterKey: CommercialMasterKey }) {
+export default function CommercialMasterTable({
+  masterKey,
+  refreshHref,
+}: {
+  masterKey: CommercialMasterKey;
+  /** «Actualización de maestros» in this area, when the person may open it. */
+  refreshHref?: string;
+}) {
   // Looked up here, not passed down: the definition holds an icon component,
   // which a Server Component cannot hand to a Client Component.
   const definition = findCommercialMaster(masterKey)!;
@@ -178,6 +186,18 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
 
   return (
     <div className="space-y-4">
+      {/* What is done to the whole master, apart from what narrows the list. */}
+      {master.key === "productos" && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 empty:hidden">
+          <ProductSync canManage={canManage} refreshHref={refreshHref} />
+          {canManage && (
+            <Button variant="outline" className="max-md:h-11" onClick={() => setUpdatingMargins(true)}>
+              {/* The file no longer writes the channel margins (API #222): only notes and liquor tax. */}
+              <FileSpreadsheet aria-hidden="true" /> Observaciones e impuesto
+            </Button>
+          )}
+        </div>
+      )}
       {/* Up to five filters on products: they wrap under the search instead of squeezing it. Each
           one has its label above (DESIGN.md §7.2), so the controls line up at the bottom. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-end">
@@ -271,12 +291,6 @@ export default function CommercialMasterTable({ masterKey }: { masterKey: Commer
         {filtered && (
           <Button variant="ghost" onClick={clearFilters}>
             {EMPTY_TEXTS.clearAll}
-          </Button>
-        )}
-        {master.key === "productos" && canManage && (
-          <Button variant="outline" className="lg:ml-auto" onClick={() => setUpdatingMargins(true)}>
-            {/* The file no longer writes the channel margins (API #222): only notes and liquor tax. */}
-            <FileSpreadsheet aria-hidden="true" /> Observaciones e impuesto
           </Button>
         )}
       </div>

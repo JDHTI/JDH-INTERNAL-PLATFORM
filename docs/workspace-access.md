@@ -156,6 +156,11 @@ veían el histórico de alzas con sus costos.
 - **Márgenes e impuesto al licor:** van con `productos-margenes`, leído de `can_see_margins` de
   `GET /commercial/permissions`. Sin ella, la tabla quita esas columnas y los filtros «Margen» e
   «Impuesto al consumo», y el detalle quita la sección de márgenes. El API ya los manda vacíos.
+- **«Actualizar productos»** (API #238): copia a la plataforma lo que el DWH tiene ahora, en segundo
+  plano. El botón sale con `can_manage` de `GET /commercial/permissions`; los demás ven solo la fecha.
+  Comparte el control con «Sincronizar ventas» (`shared/components/sync-control.tsx`,
+  `shared/hooks/use-sync-run.ts`). La ayuda enlaza a Actualización de maestros solo si el área le da
+  esa clave a la persona.
 - **En Comercial:** Director y Coordinador tienen las cuatro claves; los asesores, solo el
   catálogo. BI y el líder de Abastecimiento las tienen por `*`.
 

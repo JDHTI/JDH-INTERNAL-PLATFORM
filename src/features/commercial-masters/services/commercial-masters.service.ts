@@ -11,6 +11,7 @@ import type {
   CustomerFilterOptions,
   ProductMarginsInput,
   ProductPatch,
+  ProductSyncRun,
 } from "../types/commercial-master.types";
 import type {
   AnalysisPage,
@@ -52,6 +53,21 @@ export async function getCommercialPermissions(): Promise<CommercialPermissions>
 /** The suppliers and categories the products master's dropdowns offer, from the master itself. */
 export async function getProductFilterOptions(): Promise<ProductFilterOptions> {
   return apiFetch<ProductFilterOptions>("/commercial/products/options");
+}
+
+const PRODUCT_SYNC = "/commercial/products/sync";
+
+/** The latest copy of the products from the DWH, by hand or daily; null when none has run. */
+export async function getProductSync(): Promise<ProductSyncRun | null> {
+  return apiFetch<ProductSyncRun | null>(PRODUCT_SYNC);
+}
+
+/**
+ * Queues a copy of what the DWH has now (202; it runs in the background). Managers only (403);
+ * 409 when one is in course or the background jobs are off.
+ */
+export async function startProductSync(): Promise<ProductSyncRun> {
+  return apiFetch<ProductSyncRun>(PRODUCT_SYNC, { method: "POST" });
 }
 
 /** The channels and billing centers the customers master's dropdowns offer. */
