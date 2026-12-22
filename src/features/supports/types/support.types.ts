@@ -366,7 +366,7 @@ export interface SupportPage {
   size: number;
 }
 
-export type FieldType = "text" | "enum" | "number" | "date" | "bool" | "array" | "uuid" | "issues";
+export type FieldType = "text" | "enum" | "number" | "date" | "datetime" | "bool" | "array" | "uuid" | "issues";
 
 export type FilterOp =
   | "eq"
@@ -393,6 +393,10 @@ export interface FilterField {
   type: FieldType;
   operators: FilterOp[];
   values?: string[];
+  /** How the values of a closed list read (API #245): only the class and the type have them. */
+  value_labels?: Record<string, string>;
+  /** The number is a fraction (0.05 is 5 %): typed as a percentage, sent as a fraction (API #245). */
+  percent?: boolean;
   sortable: boolean;
 }
 

@@ -66,10 +66,11 @@ export const supportKeys = {
 const retryTransient = (count: number, error: Error) =>
   !(error instanceof ApiError && [401, 403, 404, 409, 422, 429].includes(error.status)) && count < 1;
 
-export function useSupportSearch(body: SupportSearchBody) {
+export function useSupportSearch(body: SupportSearchBody, enabled = true) {
   return useQuery({
     queryKey: supportKeys.search(body),
     queryFn: () => searchSupports(body),
+    enabled,
     retry: retryTransient,
     placeholderData: keepPreviousData,
   });

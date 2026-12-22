@@ -156,6 +156,7 @@ const CHOICE_LABELS: Record<string, Record<string, string>> = {
     rebate_periodico: "Rebate periódico",
   },
   value_unit: { unidad: "Unidad", caja: "Caja", kg: "Kilo" },
+  status: { activo: "Activo", pendiente_revision: "Por revisar", anulado: "Anulado" },
 };
 
 /** `labels` are the API's own for that field, when it publishes them (calc_method_labels). */
