@@ -5,11 +5,13 @@ import { ChevronDown, FileSearch } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
+import { Dropdown } from "@/shared/components/ui/dropdown";
 import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { calcMethodLabel, formatCop, formatDay, formatNumber, humanize } from "@/features/supports/lib/format";
 
 import { MARGIN_BASIS_LABELS, differs, formatMarginPct, lineOrderMargin, reviewAlerts } from "../lib/format";
+import { LINE_SORT_OPTIONS, parseLineSort, type LineSort } from "../lib/line-sort";
 import type { OrderLine, SupportCheck } from "../types/order-validator.types";
 import { InventoryCost } from "./inventory-cost";
 import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBadge, StatusBadge, ThresholdCoveredChip } from "./status-badges";
@@ -18,33 +20,51 @@ import { DiscountChip, LineAlertBadges, LiquorTaxBadge, NoEffectBadge, OutcomeBa
  * The lines of one order, each with its decision. A line is a block rather
  * than a table row because it carries a list of checks, and the same block
  * reads on a phone. `onOpenSupport` opens the
- * support's detail in the supports master's own dialog.
+ * support's detail in the supports master's own dialog. With no column headers
+ * to sort from, the sort (one for every open order) is a control above the lines.
  */
 export default function OrderLines({
   lines,
   alertedRows,
   onOpenSupport,
+  sort,
+  onSort,
 }: {
   lines: OrderLine[];
   /** File rows an order alert points at; their lines are marked. */
   alertedRows: Set<number>;
   onOpenSupport: (supportId: string) => void;
+  sort: LineSort;
+  onSort: (sort: LineSort) => void;
 }) {
   return (
-    <ul className="divide-y divide-border">
-      {lines.map((line) => {
-        const flagged = alertedRows.has(line.row_number) || reviewAlerts(line).length > 0;
-        const full = line.alerts?.includes("margen_100") || line.reason === "margen_100";
-        return (
-          <li
-            key={line.id}
-            className={cn(flagged && (full ? "shadow-[inset_3px_0_0_var(--danger)]" : "shadow-[inset_3px_0_0_var(--warning)]"))}
-          >
-            <LineBlock line={line} onOpenSupport={onOpenSupport} />
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {lines.length > 1 && (
+        <div className="border-b border-border px-4 py-2">
+          <Dropdown
+            aria-label="Orden de las líneas"
+            options={LINE_SORT_OPTIONS}
+            value={sort}
+            onValueChange={(next) => onSort(parseLineSort(next) ?? "default")}
+            className="w-full"
+          />
+        </div>
+      )}
+      <ul className="divide-y divide-border">
+        {lines.map((line) => {
+          const flagged = alertedRows.has(line.row_number) || reviewAlerts(line).length > 0;
+          const full = line.alerts?.includes("margen_100") || line.reason === "margen_100";
+          return (
+            <li
+              key={line.id}
+              className={cn(flagged && (full ? "shadow-[inset_3px_0_0_var(--danger)]" : "shadow-[inset_3px_0_0_var(--warning)]"))}
+            >
+              <LineBlock line={line} onOpenSupport={onOpenSupport} />
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

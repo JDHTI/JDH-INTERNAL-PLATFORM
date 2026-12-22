@@ -29,6 +29,7 @@ import {
   useValidatorCatalogs,
 } from "../hooks/use-order-validator";
 import { formatDateTime, parseThresholdPoints } from "../lib/format";
+import { parseLineSort, type LineSort } from "../lib/line-sort";
 import type { OrderSort, TeamCount, ThresholdScope, ValidationBatch, ValidationStatus } from "../types/order-validator.types";
 import ApprovalDialog, { type ApprovalAction } from "./approval-dialog";
 import DeleteBatchDialog from "./delete-batch-dialog";
@@ -66,6 +67,9 @@ const selectionText = (count: number) => (count === 1 ? "1 pedido seleccionado" 
 const ONLY_PENDING_KEY = "order-validation:only-pending-lines";
 const parseFlag = (stored: unknown): boolean | null => (typeof stored === "boolean" ? stored : null);
 
+const LINE_SORT_KEY = "order-validation:line-sort";
+const DEFAULT_LINE_SORT: LineSort = "default";
+
 /** One uploaded file: its totals, the filters, and every order with its lines. */
 export default function BatchView({ batchId, basePath }: { batchId: string; basePath: string }) {
   const batch = useBatch(batchId);
@@ -77,6 +81,8 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
   const [sort, setSort] = useStoredPreference(SORT_KEY, DEFAULT_SORT, parseSort);
   // Also kept in this browser. Only the detail of each order changes: the counts and chips do not.
   const [onlyPending, setOnlyPending] = useStoredPreference(ONLY_PENDING_KEY, false, parseFlag);
+  // Sorted here, not by the API: every order comes with all its lines.
+  const [lineSort, setLineSort] = useStoredPreference(LINE_SORT_KEY, DEFAULT_LINE_SORT, parseLineSort);
   const [status, setStatus] = useState<ValidationStatus | typeof ALL>(ALL);
   const [text, setText] = useState("");
   const [operationCenter, setOperationCenter] = useState(ALL);
@@ -442,6 +448,8 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
             onRevoke={(document) => setAction({ kind: "revoke", document })}
             onOpenSupport={setSupportId}
             onlyPending={onlyPending}
+            lineSort={lineSort}
+            onLineSort={setLineSort}
           />
           <OrdersTable
             rows={rows}
@@ -459,6 +467,8 @@ export default function BatchView({ batchId, basePath }: { batchId: string; base
             onRevoke={(document) => setAction({ kind: "revoke", document })}
             onOpenSupport={setSupportId}
             onlyPending={onlyPending}
+            lineSort={lineSort}
+            onLineSort={setLineSort}
           />
           {/*
             Pinned to the bottom so «Marcar como liberados» stays in reach while orders are ticked down
