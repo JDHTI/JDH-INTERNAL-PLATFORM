@@ -439,7 +439,15 @@ export type Compliance = "cumple" | "bajo_minimo" | "sin_objetivo" | "sin_costo"
  */
 export type MarginBasis = "lista" | "mayoristas" | "salsamentarias" | "masivo_food" | "market" | "apoyo";
 
-export type CustomerScope = "mine" | "all";
+/** `delegated`: only the customers of the salespeople delegated to the person (customer delegations). */
+export type CustomerScope = "mine" | "all" | "delegated";
+
+/** A salesperson whose customers the person covers today, until the given day ("YYYY-MM-DD"). */
+export interface DelegatedSeller {
+  code: string;
+  name: string;
+  valid_until: string;
+}
 
 export type { SalesScope } from "@/features/salespeople/types/salespeople.types";
 import type { SalesScope } from "@/features/salespeople/types/salespeople.types";
@@ -474,6 +482,11 @@ export interface QuotationPermissions {
    * own portfolio, or nothing until TI links them (docs/workspace-access.md).
    */
   sales_scope: SalesScope;
+  /**
+   * The salespeople delegated to the person today (a supernumerary, a replacement): «Clientes
+   * delegados» searches with `scope=delegated`. Empty or missing without delegations.
+   */
+  delegated_sellers?: DelegatedSeller[];
   /** Quotes and is not BI: may ask an internal support for references under the minimum. */
   can_request_support?: boolean;
   /** BI reads the calculation rules; Comercial (false) reads the operating manual. Missing on older API builds. */
@@ -598,6 +611,9 @@ export interface QuotationSummary {
   group_customers?: number;
   is_temporary_customer: boolean;
   temporary_customer: TemporaryCustomer | null;
+  /** The customer's salesperson in SIESA, for the list's «Vendedor del cliente». Missing on older API builds. */
+  salesperson_code?: string | null;
+  salesperson_name?: string | null;
   kind: QuotationKind;
   /** A list update: started from a customer's list (`cliente`) or from the list itself. */
   source: "cliente" | "lista" | null;
@@ -895,6 +911,16 @@ export interface Quotation extends QuotationSummary {
    * `created_by`. Missing on older API builds.
    */
   can_edit?: boolean;
+  /**
+   * Made by a replacement for these salespeople's customers (customer delegations): their owners
+   * see and edit it, and once the delegation ends the replacement only reads it. Null otherwise.
+   */
+  delegated_from?: { code: string; name: string }[] | null;
+  /**
+   * Why this person may only read it, in the API's words: «La delegación terminó: la cotización
+   * pasó a PEREZ ANA (0051)». Null when they can edit it or there is nothing to say.
+   */
+  read_only_reason?: string | null;
   channel_code: string | null;
   price_list_name: string | null;
   /** Active customers on the same SIESA list: a price written there reaches all of them. */

@@ -14,6 +14,7 @@ import { Input } from "@/shared/components/ui/input";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { useSession } from "@/features/session/hooks/use-session";
 
 import { useQuotationPermissions, useQuotations } from "../hooks/use-quotations";
 import { KIND_COPY, useQuotationKind } from "../lib/kind";
@@ -67,6 +68,13 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
   const result = quotations.data;
   const items = result?.items ?? [];
   const filtered = status !== "" || q !== "";
+  // «Mis cotizaciones» of a salesperson also holds what a replacement made for their customers
+  // (customer delegations), so who made each row shows whenever one is someone else's.
+  const email = useSession().data?.email.toLowerCase();
+  const othersInRows = email !== undefined && items.some((item) => item.created_by.toLowerCase() !== email);
+  const showAuthor = !mine || othersInRows;
+  // Whose customer each row is matters once the rows are someone else's, or the person covers other sellers.
+  const showSeller = showAuthor || (permissions?.delegated_sellers?.length ?? 0) > 0;
 
   const reset = (apply: () => void) => {
     apply();
@@ -173,8 +181,8 @@ export default function QuotationsBrowser({ basePath }: { basePath: string }) {
         )
       ) : (
         <div className={cn("space-y-3", quotations.isPlaceholderData && "opacity-60")}>
-          <QuotationCards items={items} basePath={basePath} showAuthor={!mine} isList={isList} />
-          <QuotationTable items={items} basePath={basePath} showAuthor={!mine} isList={isList} />
+          <QuotationCards items={items} basePath={basePath} showAuthor={showAuthor} showSeller={showSeller} isList={isList} />
+          <QuotationTable items={items} basePath={basePath} showAuthor={showAuthor} showSeller={showSeller} isList={isList} />
           {result && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs tabular-nums text-text-secondary">
@@ -198,11 +206,14 @@ export function QuotationTable({
   items,
   basePath,
   showAuthor,
+  showSeller = showAuthor,
   isList,
 }: {
   items: QuotationSummary[];
   basePath: string;
   showAuthor: boolean;
+  /** «Vendedor del cliente»: with other people's quotations, or for someone who covers other sellers. */
+  showSeller?: boolean;
   isList: boolean;
 }) {
   return (
@@ -226,6 +237,7 @@ export function QuotationTable({
             >
               Bajo objetivo
             </th>
+            {showSeller && <th scope="col" className="px-3 py-2">Vendedor del cliente</th>}
             {showAuthor && <th scope="col" className="px-3 py-2">Creada por</th>}
             <th scope="col" className="px-3 py-2">Actualizada</th>
           </tr>
@@ -275,6 +287,11 @@ export function QuotationTable({
                 {formatCount(item.below_rule_count)}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">{formatCount(item.below_target_count)}</td>
+              {showSeller && (
+                <td className="max-w-56 px-3 py-2">
+                  <SellerCell item={item} />
+                </td>
+              )}
               {showAuthor && <td className="px-3 py-2">{item.created_by}</td>}
               <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDateTime(item.updated_at)}</td>
             </tr>
@@ -282,6 +299,17 @@ export function QuotationTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The customer's salesperson in SIESA; a temporary customer or a list has none. */
+function SellerCell({ item }: { item: QuotationSummary }) {
+  if (!item.salesperson_name && !item.salesperson_code) return <span className="text-text-secondary">Sin vendedor</span>;
+  return (
+    <>
+      <span className="block truncate">{item.salesperson_name ?? "Sin nombre"}</span>
+      {item.salesperson_code && <span className="block font-mono text-xs text-text-secondary">{item.salesperson_code}</span>}
+    </>
   );
 }
 
@@ -424,10 +452,12 @@ export function QuotationCards({
   items,
   basePath,
   showAuthor,
+  showSeller = showAuthor,
 }: {
   items: QuotationSummary[];
   basePath: string;
   showAuthor: boolean;
+  showSeller?: boolean;
   /** Same card for both: a list update shows its status too. */
   isList?: boolean;
 }) {
@@ -442,6 +472,12 @@ export function QuotationCards({
             <span className="block min-w-0">
               <span className="block truncate font-medium">{titleOf(item)}</span>
               <CustomerSubline item={item} />
+              {showSeller && item.salesperson_name && (
+                <span className="block truncate text-xs text-text-secondary">
+                  Vendedor del cliente: {item.salesperson_name}
+                  {item.salesperson_code && ` (${item.salesperson_code})`}
+                </span>
+              )}
               {showAuthor && <span className="block truncate text-xs text-text-secondary">Creada por {item.created_by}</span>}
             </span>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

@@ -60,7 +60,10 @@ function customerPicker(kind: ListKind): BasePickerConfig {
     toOption: (row) => ({
       value: text(row.nit),
       label: text(row.name) || text(row.nit),
-      hint: [`NIT ${text(row.nit)}`, text(row.channel)].filter(Boolean).join(" · ") + (row.is_active === false ? " · inactivo" : ""),
+      // The seller says whose customer it is: a replacement works on someone else's.
+      hint:
+        [`NIT ${text(row.nit)}`, text(row.channel), text(row.salesperson_name) && `Vendedor: ${text(row.salesperson_name)}`].filter(Boolean).join(" · ") +
+        (row.is_active === false ? " · inactivo" : ""),
     }),
   };
 }

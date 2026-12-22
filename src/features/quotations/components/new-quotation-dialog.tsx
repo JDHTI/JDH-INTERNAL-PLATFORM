@@ -18,6 +18,7 @@ import { useProductFilterOptions } from "@/features/commercial-masters/hooks/use
 
 import { useCreateQuotation, useQuotationCustomerBranches, useQuotationPermissions } from "../hooks/use-quotations";
 import { choiceFrom } from "../lib/choice-error";
+import { delegatedSellersText } from "../lib/delegation";
 import { WINDOW_OPTIONS } from "../lib/format";
 import { QUOTATIONS_BASE, type QuotationSeed } from "../services/quotations.service";
 import type { CustomerScope, WindowMonths } from "../types/quotations.types";
@@ -29,21 +30,25 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 const MAX_TEXT = 120;
 
 /**
- * The customers the API offers for quoting. "mine" is short (the seller's own
- * portfolio), so it lists on focus; "all" is the whole base and waits for two
- * characters like the other pickers. «Asignar cliente» uses the same search.
+ * The customers the API offers for quoting. "mine" and "delegated" are short (the
+ * seller's own portfolio, the delegated sellers' customers), so they list on
+ * focus; "all" is the whole base and waits for two characters like the other
+ * pickers. «Asignar cliente» uses the same search.
  */
 export function customerPicker(scope: CustomerScope): BasePickerConfig {
+  const short = scope !== "all";
   return {
     label: "Cliente",
-    placeholder: scope === "mine" ? "Elige o escribe nombre, NIT o grupo" : "Nombre, NIT o grupo empresarial",
+    placeholder: short ? "Elige o escribe nombre, NIT o grupo" : "Nombre, NIT o grupo empresarial",
     endpoint: `${QUOTATIONS_BASE}/customers`,
     query: { scope },
-    minChars: scope === "mine" ? 0 : 2,
+    minChars: short ? 0 : 2,
     emptyText:
-      scope === "mine"
-        ? "Ninguno de los clientes de tu cartera coincide. Prueba con el NIT o regístralo como cliente temporal."
-        : "Sin coincidencias. Prueba con el NIT, o regístralo como cliente temporal si aún no existe en SIESA.",
+      scope === "delegated"
+        ? "Ninguno de los clientes delegados coincide. Prueba con el NIT."
+        : scope === "mine"
+          ? "Ninguno de los clientes de tu cartera coincide. Prueba con el NIT o regístralo como cliente temporal."
+          : "Sin coincidencias. Prueba con el NIT, o regístralo como cliente temporal si aún no existe en SIESA.",
     toOption: (row) => {
       const channel = text(row.channel);
       const seller = text(row.salesperson_name);
@@ -67,13 +72,19 @@ export function customerPicker(scope: CustomerScope): BasePickerConfig {
  * and center most of its branches have.
  */
 function groupPicker(scope: CustomerScope): BasePickerConfig {
+  const short = scope !== "all";
   return {
     label: "Grupo empresarial",
-    placeholder: scope === "mine" ? "Elige o escribe el nombre del grupo" : "Nombre del grupo empresarial",
+    placeholder: short ? "Elige o escribe el nombre del grupo" : "Nombre del grupo empresarial",
     endpoint: `${QUOTATIONS_BASE}/business-groups`,
     query: { scope },
-    minChars: scope === "mine" ? 0 : 2,
-    emptyText: scope === "mine" ? "Ningún grupo de tu cartera coincide." : "Ningún grupo empresarial coincide.",
+    minChars: short ? 0 : 2,
+    emptyText:
+      scope === "delegated"
+        ? "Ningún grupo de los clientes delegados coincide."
+        : scope === "mine"
+          ? "Ningún grupo de tu cartera coincide."
+          : "Ningún grupo empresarial coincide.",
     toOption: (row) => {
       const customers = typeof row.customers === "number" ? row.customers : null;
       const branches = typeof row.branches === "number" ? row.branches : null;
@@ -156,10 +167,15 @@ function NewQuotationForm({
   const permissions = useQuotationPermissions();
   const sellerLinked = permissions.data?.seller_linked === true;
   const salesScope = permissions.data?.sales_scope ?? "none";
+  // The salespeople someone covers as a supernumerary or a replacement; their customers are a chip of their own.
+  const delegated = permissions.data?.delegated_sellers ?? [];
+  const hasDelegated = delegated.length > 0;
   // Without a portfolio there is no SIESA customer to list, but a temporary one can still be quoted.
-  const portfolio = salesScope !== "none";
+  const portfolio = salesScope !== "none" || hasDelegated;
   // Only whoever sees every customer chooses between all and their own; the rest get their portfolio.
   const canChoose = salesScope === "all";
+  // A seller or a coordinator has customers of their own; a delegate who is neither only has the delegated ones.
+  const ownPortfolio = sellerLinked || salesScope === "team";
   const [modeChoice, setModeChoice] = useState<Mode | null>(null);
   const [customer, setCustomer] = useState<AutocompleteOption | null>(null);
   const [target, setTarget] = useState<Target>("customer");
@@ -172,11 +188,17 @@ function NewQuotationForm({
   const [errors, setErrors] = useState<Partial<Record<"name" | "legalName" | "center", string>>>({});
   const [error, setError] = useState<string | null>(null);
 
-  // Without a linked seller "mis clientes" is always empty, so it starts on everyone.
-  const defaultMode: Mode = !portfolio ? "temporary" : canChoose && !sellerLinked ? "all" : "mine";
+  // Without a linked seller "mis clientes" is always empty, so it starts on everyone, or on the delegated customers.
+  const defaultMode: Mode = !portfolio
+    ? "temporary"
+    : canChoose && !sellerLinked
+      ? "all"
+      : !ownPortfolio && hasDelegated
+        ? "delegated"
+        : "mine";
   const mode: Mode = !portfolio ? "temporary" : (modeChoice ?? defaultMode);
   const kind = mode === "temporary" ? "temporary" : "existing";
-  const scope: CustomerScope = mode === "all" && canChoose ? "all" : "mine";
+  const scope: CustomerScope = mode === "all" && canChoose ? "all" : mode === "delegated" && hasDelegated ? "delegated" : "mine";
 
   // «Cotización por sucursal»: only a SIESA customer (not a group) with more than one active branch.
   const [branch, setBranch] = useState("");
@@ -291,27 +313,35 @@ function NewQuotationForm({
           <ToggleChip
             active={mode === "mine"}
             onClick={() => chooseMode("mine")}
-            disabled={!portfolio || (canChoose && !sellerLinked)}
+            disabled={!portfolio || (!ownPortfolio && (canChoose || hasDelegated))}
             title={
               !portfolio
                 ? noPortfolio
-                : canChoose && !sellerLinked
+                : !ownPortfolio && canChoose
                   ? "No estás vinculado como vendedor: busca en «Todos los clientes»."
-                  : salesScope === "team"
-                    ? "Los clientes de los vendedores de tu equipo."
-                    : permissions.data?.seller
-                      ? `La cartera de ${permissions.data.seller.name} (${permissions.data.seller.code}).`
-                      : undefined
+                  : !ownPortfolio && hasDelegated
+                    ? "No estás vinculado como vendedor: busca en «Clientes delegados»."
+                    : salesScope === "team"
+                      ? "Los clientes de los vendedores de tu equipo."
+                      : permissions.data?.seller
+                        ? `La cartera de ${permissions.data.seller.name} (${permissions.data.seller.code}).`
+                        : undefined
             }
           >
             {salesScope === "team" ? "Clientes de mi equipo" : "Mis clientes"}
           </ToggleChip>
+          {hasDelegated && (
+            <ToggleChip active={mode === "delegated"} onClick={() => chooseMode("delegated")} title={delegatedSellersText(delegated)}>
+              Clientes delegados
+            </ToggleChip>
+          )}
           <span className="ml-auto">
             <ToggleChip active={mode === "temporary"} onClick={() => chooseMode("temporary")}>
               Cliente temporal (nuevo)
             </ToggleChip>
           </span>
         </div>
+        {mode === "delegated" && <p className="-mt-2 text-[13px] text-text-secondary">{delegatedSellersText(delegated)}</p>}
 
         {kind === "existing" ? (
           <>

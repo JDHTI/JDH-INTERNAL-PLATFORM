@@ -65,7 +65,7 @@ un área fija vive en `AREA_ROWS`: «Solicitudes de soporte» y Administración 
 - **Cotización y pedidos:** Cotizador y Validador de pedidos.
 - **Listas de precios:** Actualización de listas y Listas principales.
 - **Solicitudes y costos:** Excepciones de margen y Ajuste de criterios.
-- **Gestión comercial** (2026-11-26): Presupuesto comercial y Maestro de vendedores.
+- **Gestión comercial** (2026-11-26): Presupuesto comercial, Maestro de vendedores y Delegación de clientes (2026-12-21).
 - **Costos**, **Reportes**, **Monitoreo**, **Apoyos proveedores**, **Maestros generales**, **Administración** y **Documentación**.
 
 La categoría va en la plantilla, y el menú solo arma las secciones que tienen al menos un módulo visible. Por eso una sección aparece en un área en cuanto se le enciende uno de sus módulos; por ejemplo, Actualización de listas trae «Listas de precios».
@@ -104,6 +104,7 @@ las que creó (`docs/cotizador.md`).
 | Presupuesto comercial (encendido por defecto en BI y Comercial) | `presupuesto-comercial`; `read` consulta el mes, el historial, la plantilla y el Excel, `manage` diligencia y carga el presupuesto y sincroniza las ventas; cerrar y reabrir es de los líderes de BI y Comercial (`GET /commercial-budget/permissions`, `docs/presupuesto-comercial.md`) |
 | Maestro de vendedores (encendido por defecto en BI) | `maestro-vendedores`; `read` baja la plantilla y ve las cargas, `manage` sube el maestro al DWH (`GET /vendor-master/status`) |
 | Mapa comercial | `mapa-comercial`; `read` ve mapa, zonas y rutas, `manage` importa, corrige ubicaciones y edita zonas y rutas (`GET /territory/permissions`, `docs/mapa-comercial.md`) |
+| Gestión comercial · Delegación de clientes (encendido por defecto en BI y Comercial) | `delegacion-clientes`; `read` ve las personas clasificadas, sus vendedores asignados, las clasificaciones y la bitácora, `manage` clasifica, asigna y termina, y edita las clasificaciones (`GET /customer-delegations/permissions`, `docs/delegacion-clientes.md`) |
 | Maestros (`/{área}/maestros`) | `maestros`; en Productos solo da el catálogo (ver «Maestro de productos») |
 | Maestros · Productos: márgenes | `productos-margenes` (sin pantalla); columnas, filtros y sección de márgenes e impuesto al licor (`can_see_margins` de `GET /commercial/permissions`) |
 | Maestros · Productos: histórico, análisis y lotes de alzas | `productos-alzas`, `productos-analisis-alzas` y `productos-lotes-alzas` (sin pantalla); cada una abre su vista (`my_modules` del área) |
@@ -190,6 +191,24 @@ guardadas no dependen del alcance: cada quien ve las que creó, y quien valida, 
 | `team` | supervisor vinculado | Los clientes de su equipo, sin selector |
 | `mine` | vendedor vinculado | Su cartera, sin selector |
 | `none` | cualquier otro, incluso miembros de Comercial sin vínculo | «Nueva cotización» explica que TI debe vincularlo |
+
+**Delegación de clientes** (`docs/delegacion-clientes.md`). Un supernumerario, un reemplazo o una
+asesora del call center ve clientes de otros vendedores sin que nadie mueva códigos en TI ›
+Vendedores:
+- **Vendedores asignados:** `delegated_sellers` de `GET /quotations/permissions` abre el chip
+  «Clientes delegados» (`scope=delegated`) en «Nueva cotización» y en «Asignar cliente», con de
+  quién son y hasta cuándo. Valen en el cotizador y en Actualización de listas. `sales_scope`
+  conserva sus cuatro valores.
+- **Clasificación con nivel `all`:** el API responde `sales_scope = all` solo en el cotizador, y sale
+  el chip «Todos los clientes» de siempre. En Actualización de listas no cuenta.
+- **Lo hecho por delegación:** la cotización trae `delegated_from` y la cabecera dice «Por
+  delegación: cliente de {vendedor} ({código})». El titular y su coordinador la ven y la editan.
+  Cuando la delegación termina, el reemplazo la abre en solo lectura (`can_edit: false`) con el
+  aviso de `read_only_reason` («La delegación terminó: la cotización pasó a {titular}»).
+- **Listado:** «Creada por» y «Vendedor del cliente» salen cuando alguna fila es de otra persona,
+  también en «Mis cotizaciones» del titular, que tiene ahí lo que el reemplazo hizo por sus
+  clientes. «Vendedor del cliente» sale además cuando la persona tiene vendedores delegados.
+- **Presupuesto comercial:** no recibe la delegación.
 
 ## 4. Panel de administración (`/ti/administracion/areas`)
 
