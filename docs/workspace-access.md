@@ -102,6 +102,7 @@ las que creó (`docs/cotizador.md`).
 | Liquidación de apoyos (bloqueado a BI) | `liquidacion-apoyos`; `read` consulta y descarga, `manage` recalcula y cierra el mes; reabrir un mes cerrado es del líder de BI o de un administrador (`GET /support-settlements/permissions`) |
 | Excepciones de margen (antes Solicitudes de apoyo; apoyo interno: pedir y revisar) | `solicitudes-apoyos`; la clave y la ruta no cambian |
 | Presupuesto comercial (encendido por defecto en BI y Comercial) | `presupuesto-comercial`; `read` consulta el mes, el historial, la plantilla y el Excel, `manage` diligencia y carga el presupuesto y sincroniza las ventas; cerrar y reabrir es de los líderes de BI y Comercial (`GET /commercial-budget/permissions`, `docs/presupuesto-comercial.md`) |
+| Seguimiento de ventas (encendido por defecto en BI y Comercial) | `seguimiento-ventas`; solo lectura para todo miembro con rol, sin pedir `presupuesto-comercial`. Cada persona ve sus vendedores (`GET /sales-tracking/permissions`, `docs/seguimiento-ventas.md`) |
 | Maestro de vendedores (encendido por defecto en BI) | `maestro-vendedores`; `read` baja la plantilla y ve las cargas, `manage` sube el maestro al DWH (`GET /vendor-master/status`) |
 | Mapa comercial | `mapa-comercial`; `read` ve mapa, zonas y rutas, `manage` importa, corrige ubicaciones y edita zonas y rutas (`GET /territory/permissions`, `docs/mapa-comercial.md`) |
 | Maestros (`/{área}/maestros`) | `maestros`; en Productos solo da el catálogo (ver «Maestro de productos») |

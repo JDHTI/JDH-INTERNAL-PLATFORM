@@ -54,7 +54,7 @@ La sección «Gestión comercial» se agregó el 2026-11-26. Las reglas de cada 
      - «Cargar presupuesto» (`can_manage` y mes abierto): primero simula y después aplica, con una nota opcional.
    - **«Cerrar mes»:** solo un mes terminado y abierto.
    - **«Reabrir»:** un mes cerrado.
-   - Cerrar y reabrir son de `can_close` y piden confirmación.
+   - Cerrar y reabrir son de `can_close` y piden confirmación. Desde el API #237, cerrar también responde 422 si falta el detalle de ventas de alguno de los meses de sus cortes, y 409 si las ventas se estaban copiando. El aviso muestra el mensaje del API y se queda hasta cerrarlo.
 
 ## Maestro de vendedores
 
