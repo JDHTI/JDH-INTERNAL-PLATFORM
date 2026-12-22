@@ -1,3 +1,4 @@
+import type { SyncRunBase } from "@/shared/hooks/use-sync-run";
 import type { Decimal } from "@/shared/lib/format";
 
 export type CommercialMasterKey =
@@ -176,6 +177,16 @@ export interface CommercialPermissions {
   can_see_increase_analysis?: boolean;
   /** The SIESA loads (`productos-lotes-alzas`). */
   can_see_increase_loads?: boolean;
+}
+
+/** `/commercial/products/sync` (API #238): a copy of the products from the DWH, by hand or daily. */
+export interface ProductSyncRun extends SyncRunBase {
+  queued_at: string;
+  started_at: string | null;
+  /** Products copied; null until it ends. */
+  products: number | null;
+  /** The ones the DWH no longer has: kept, inactive. */
+  deactivated: number | null;
 }
 
 /** `GET /commercial/products/options`: the values the products master's dropdowns offer. */

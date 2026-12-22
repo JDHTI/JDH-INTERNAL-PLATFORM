@@ -49,7 +49,11 @@ export default async function MaestroPage({
         ) : view === "lotes" ? (
           <SiesaLoadsView />
         ) : (
-          <CommercialMasterTable key={master.key} masterKey={master.key} />
+          <CommercialMasterTable
+            key={master.key}
+            masterKey={master.key}
+            refreshHref={permissions.has("actualizacion-maestros") ? `/${area}/actualizacion-maestros` : undefined}
+          />
         )}
       </div>
     );

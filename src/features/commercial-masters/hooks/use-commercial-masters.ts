@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useSyncRun } from "@/shared/hooks/use-sync-run";
 import { ApiError, saveBlob } from "@/shared/lib/api-client";
 
 import {
@@ -17,6 +18,7 @@ import {
   getProduct,
   getCustomerFilterOptions,
   getProductFilterOptions,
+  getProductSync,
   getSiesaLoad,
   listCommercialMaster,
   listPriceIncreases,
@@ -24,6 +26,7 @@ import {
   markPriceIncreasesLoaded,
   setPriceIncreaseDate,
   setProductMargins,
+  startProductSync,
   updateProduct,
   uploadMargins,
   uploadPriceIncreases,
@@ -108,6 +111,27 @@ export function useProductFilterOptions(enabled: boolean) {
     enabled,
     staleTime: 10 * 60_000,
     retry: retryTransient,
+  });
+}
+
+/** Apart from the masters' keys: the end of a copy reads those again, and not the run itself. */
+const PRODUCT_SYNC_KEY = ["commercial-products-sync"];
+/** The masters with their filter options, and the suppliers wherever they are picked or named. */
+const PRODUCT_SYNC_REFRESHES = [commercialMasterKeys.all, ["base-picker"], ["commercial-suppliers"]];
+
+/** The latest copy of the products from the DWH, followed while it lasts. */
+export function useProductSync() {
+  return useSyncRun({ queryKey: PRODUCT_SYNC_KEY, queryFn: getProductSync, refreshes: PRODUCT_SYNC_REFRESHES });
+}
+
+/** Queues a copy; its answer seeds the latest run, so the polling starts at once. */
+export function useStartProductSync() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: startProductSync,
+    onSuccess: (run) => client.setQueryData(PRODUCT_SYNC_KEY, run),
+    // A 409 may be a copy someone else started: follow that one.
+    onError: () => client.invalidateQueries({ queryKey: PRODUCT_SYNC_KEY }),
   });
 }
 

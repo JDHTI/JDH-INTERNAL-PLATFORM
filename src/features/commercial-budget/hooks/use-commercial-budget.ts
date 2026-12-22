@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useSyncRun } from "@/shared/hooks/use-sync-run";
 import { ApiError } from "@/shared/lib/api-client";
 
 import {
@@ -26,7 +26,7 @@ import {
   uploadBudget,
   uploadVendorMaster,
 } from "../services/commercial-budget.service";
-import type { BudgetFilters, BudgetItem, Period, SyncRun } from "../types/commercial-budget.types";
+import type { BudgetFilters, BudgetItem, Period } from "../types/commercial-budget.types";
 
 export const budgetKeys = {
   all: ["commercial-budget"] as const,
@@ -119,31 +119,12 @@ export function usePeriodAction() {
   });
 }
 
-export const isSyncing = (status: SyncRun["status"] | undefined) => status === "queued" || status === "running";
+/** The months and their figures: a sync can bring any of them. */
+const SYNC_REFRESHES = [[...budgetKeys.all, "month"], budgetKeys.periods()];
 
-/**
- * The latest sync, read again every 5 seconds while it is queued or running. When one ends
- * (started here or by itself), the months and their figures are read again: the copy can
- * bring any of them.
- */
+/** The latest sync, followed while it lasts. */
 export function useBudgetSync() {
-  const client = useQueryClient();
-  const [wasSyncing, setWasSyncing] = useState(false);
-  const query = useQuery({
-    queryKey: budgetKeys.sync(),
-    queryFn: getBudgetSync,
-    retry: retryTransient,
-    refetchInterval: (current) => (isSyncing(current.state.data?.status) ? 5000 : false),
-  });
-  const now = isSyncing(query.data?.status);
-  if (now !== wasSyncing) {
-    setWasSyncing(now);
-    if (!now) {
-      void client.invalidateQueries({ queryKey: [...budgetKeys.all, "month"] });
-      void client.invalidateQueries({ queryKey: budgetKeys.periods() });
-    }
-  }
-  return query;
+  return useSyncRun({ queryKey: budgetKeys.sync(), queryFn: getBudgetSync, refreshes: SYNC_REFRESHES });
 }
 
 /** Queues a sync; its answer seeds the latest run, so the polling starts at once. */
