@@ -304,6 +304,34 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
   - Los ausentes siguen en su propia sección, al final.
 - **Nombres:** «Regional» pasa a «C.O.» y «Margen mínimo garantizado proveedor» a «Margen mínimo camarón». Un error con `field: "support_id"` se muestra como «ID apoyo».
 
+## Quién autoriza una Excepción JDH (API #245, 2026-12-22)
+
+- **Clase:** «Excepción margen JDH» pasa a «Excepción JDH».
+- **«Quién autoriza»:** campo opcional al crear y al editar una excepción (margen mínimo, margen mínimo por categoría y precio mínimo). Al crear sale solo en esos tipos, según `shows` de `form-schema`.
+  - Ofrece los directores de `GET /internal-support-requests/approvers`, sin preseleccionar a nadie, y envía el nombre en `authorized_by`. El perfil del proveedor tampoco lo llena.
+  - Si la lista no carga, el nombre se escribe a mano: el formulario se puede guardar igual.
+  - Al editar, un valor guardado que no está en la lista (correos y nombres antiguos) se muestra y se conserva.
+  - En los demás tipos la edición conserva «Autorizado por» como texto libre.
+
+## Otros filtros del maestro (API #245, 2026-12-22)
+
+«Otros filtros» reemplaza la caja «Marca o texto del apoyo» (`other-filters.tsx` y `lib/filter-conditions.ts`).
+
+- **Condiciones:** campo, operador y valor, sobre el catálogo de `GET /supplier-supports/search/fields`. Se dejan por fuera `id`, `source` y `unit_basis_source`.
+  - Un campo con `percent` se escribe en porcentaje y se envía como fracción.
+  - `regionals`, `business_units` y `channels` usan los valores de `/catalogs`; `authorized_by` sugiere los directores y acepta texto libre.
+  - «Creado» y «Actualizado» se filtran por día: la UI los convierte al inicio o al final del día de Bogotá.
+- **«Cumplir todas» o «Cumplir alguna»:** las condiciones de la persona van en su propio grupo dentro de `conditions`, y afuera `match` siempre es `all`. Así «Cumplir alguna» no afloja los filtros de la pantalla.
+- **Se guardan en el navegador**, aparte para el maestro general y el de actividades temporales. Una condición guardada que el catálogo ya no admite no se usa ni se muestra.
+- **Acciones masivas:** la lista, la descarga, anular, vencer, eliminar y adjuntar envían las mismas condiciones. Las que van por filtro se habilitan solo cuando la lista ya respondió a los filtros que se ven. `retireFiltersOf` no compila si le falta un filtro de la búsqueda.
+
+## Apoyos dobles (2026-12-22)
+
+- **Qué son:** el mismo cliente tiene la misma referencia apoyada en dos niveles (grupo, NIT o sucursal). Aplica el más específico. No es lo mismo que «Con conflictos», que son dos apoyos del mismo nivel que se cruzan.
+- **Chip en la fila:** «N apoyos para esta referencia», o «N clientes con apoyo propio» en la fila de un grupo. Abre la lista (`doubles`, hasta 20, con los que faltan), dice cuál aplica y enlaza al detalle de cada uno. El detalle trae la misma lista.
+- **Filtro «Apoyos dobles»:** envía `has_doubles: true` en la búsqueda, la descarga y las acciones masivas.
+- Solo informa: no bloquea ni pide confirmar.
+
 ## % Margen Garantizado: el valor es el margen garantizado óptimo (API #187, 2026-12-10)
 
 - **Valor apoyo:** en el % Margen Garantizado el «Valor apoyo» es el margen garantizado óptimo, en porcentaje (18 es 18 %). `form-schema` lo marca con `value_kind: "percent"`, `requires: ["supplier_value"]` y `value_label: "Margen garantizado óptimo"`. El campo se llama «Valor apoyo: margen garantizado óptimo (%)».

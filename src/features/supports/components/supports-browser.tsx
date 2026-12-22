@@ -49,6 +49,7 @@ import BasePicker, { CUSTOMER_PICKER, PRODUCT_PICKER, SUPPLIER_PICKER } from "@/
 import BranchSelect, { useCustomerMasterBranches } from "@/shared/components/pickers/branch-select";
 import BulkAttachDialog, { type ExistingDocument } from "./bulk-attach-dialog";
 import SupportEditDialog from "./support-edit-dialog";
+import { DoublesBadge } from "./support-doubles";
 import { SupportActions, SupportVoidDialog } from "./support-actions";
 import { AttachmentBadge, ExpiringMark, FlagBadges, ScopeBadges, StateBadge } from "./support-badges";
 import SupportDetail from "./support-detail";
@@ -140,6 +141,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const [needsReview, setNeedsReview] = useState(false);
   const [hasIssues, setHasIssues] = useState(false);
   const [hasConflicts, setHasConflicts] = useState(false);
+  const [hasDoubles, setHasDoubles] = useState(false);
   const [withoutAttachments, setWithoutAttachments] = useState(false);
   // Ticked rows, kept across pages and filters until attached or cleared.
   const [selected, setSelected] = useState<string[]>([]);
@@ -195,13 +197,14 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
       needs_review: needsReview || undefined,
       has_issues: hasIssues || undefined,
       has_conflicts: hasConflicts || undefined,
+      has_doubles: hasDoubles || undefined,
       has_attachments: withoutAttachments ? false : undefined,
       ...SCOPE_FILTERS.find((option) => option.value === scope)?.filter,
       sort,
       page,
       size: PAGE_SIZE,
     };
-  }, [otherFilters, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, withoutAttachments, sort, page, fields]);
+  }, [otherFilters, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, hasDoubles, withoutAttachments, sort, page, fields]);
 
   const search = useSupportSearch(body, filtersReady);
   // The KPIs and «Por vencer» belong to the general master, the tactical supports (decided 2026-11-20).
@@ -240,6 +243,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     needsReview ||
     hasIssues ||
     hasConflicts ||
+    hasDoubles ||
     withoutAttachments;
 
   // The collective upload reuses the list's filters; with none it would reach every support.
@@ -281,6 +285,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     setNeedsReview(false);
     setHasIssues(false);
     setHasConflicts(false);
+    setHasDoubles(false);
     setWithoutAttachments(false);
     setPage(1);
   };
@@ -487,6 +492,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
         <Check label="Por revisar" checked={needsReview} onChange={(value) => reset(() => setNeedsReview(value))} />
         <Check label="Con novedades" checked={hasIssues} onChange={(value) => reset(() => setHasIssues(value))} />
         <Check label="Con conflictos" checked={hasConflicts} onChange={(value) => reset(() => setHasConflicts(value))} />
+        <Check label="Apoyos dobles" checked={hasDoubles} onChange={(value) => reset(() => setHasDoubles(value))} />
         <Check label="Sin soporte" checked={withoutAttachments} onChange={(value) => reset(() => setWithoutAttachments(value))} />
         {canWrite && selected.length > 0 && (
           <span className="inline-flex items-center gap-1 rounded-sm bg-canvas-subtle py-0.5 pl-2 pr-0.5 tabular-nums">
@@ -559,11 +565,12 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
             {items.map((support) => (
               <li key={support.id} className={cn("flex items-start", support.state === "inactivo" && "opacity-60")}>
                 {canSelect && <RowCheck support={support} checked={selectionIds.includes(support.id)} onChange={() => toggleSelected(support.id)} />}
+                <div className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setOpenId(support.id)}
                   className={cn(
-                    "flex min-h-14 min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5 text-left",
+                    "flex min-h-14 w-full flex-col gap-1.5 px-3 py-2.5 text-left",
                     "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   )}
                 >
@@ -597,6 +604,13 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                     <ScopeBadges support={support} />
                   </span>
                 </button>
+                {/* Outside the row's button: it opens its own list. */}
+                {(support.double_count ?? 0) > 0 && (
+                  <div className="px-3 pb-2.5">
+                    <DoublesBadge support={support} onOpen={setOpenId} />
+                  </div>
+                )}
+                </div>
                 {canWrite && <span className="p-1.5">{actions(support)}</span>}
               </li>
             ))}
@@ -666,7 +680,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                     )}
                     {columns.map((column) => (
                       <td key={column.key} className={cn(td, column.align === "right" && "text-right", column.tight && "px-1.5", column.middle && "align-middle")}>
-                        {column.cell(support, { open: () => setOpenId(support.id), methodLabel, seesCost: !readOnly })}
+                        {column.cell(support, { open: () => setOpenId(support.id), openOther: setOpenId, methodLabel, seesCost: !readOnly })}
                       </td>
                     ))}
                     {canWrite && <td className={cn(td, "py-1.5 pl-0 text-right")}>{actions(support)}</td>}
@@ -697,6 +711,10 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
         onClose={() => {
           setOpenId(null);
           setComposeId(null);
+        }}
+        onOpenOther={(next) => {
+          setComposeId(null);
+          setOpenId(next);
         }}
         canWrite={canWrite}
         jdhContext={readOnly ? "commercial" : "manage"}
@@ -785,6 +803,7 @@ function retireFiltersOf(body: SupportSearchBody): Record<Exclude<keyof SupportS
     needs_review: body.needs_review,
     has_issues: body.has_issues,
     has_conflicts: body.has_conflicts,
+    has_doubles: body.has_doubles,
     has_attachments: body.has_attachments,
     customer_scopes: body.customer_scopes,
     product_scopes: body.product_scopes,

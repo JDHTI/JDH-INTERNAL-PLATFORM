@@ -216,6 +216,14 @@ export interface SupplierSupport {
   product_scope_label?: string;
   is_global?: boolean;
   global_warning?: string | null;
+  /*
+   * The supports its customer has for the same reference at another level (business group, NIT,
+   * branch): how many, and the first 20. It only informs, since the most specific one applies.
+   * Missing on older API builds. Null level: a support without a customer.
+   */
+  customer_level?: CustomerLevel | null;
+  double_count?: number;
+  doubles?: DoubleSupport[];
   /** Audit (API #226): who created and last changed it, by email and, for a platform user, by name. */
   created_by?: string;
   created_by_name?: string | null;
@@ -223,6 +231,25 @@ export interface SupplierSupport {
   updated_by?: string;
   updated_by_name?: string | null;
   updated_at?: string;
+}
+
+/** How specific a support is about its customer; the most specific one applies. */
+export type CustomerLevel = "sucursal" | "nit" | "grupo";
+
+/** Another support of the same reference for the same customer; a group's has no NIT or name. */
+export interface DoubleSupport {
+  id: string;
+  level: CustomerLevel;
+  customer_nit: string | null;
+  customer_name: string | null;
+  customer_branch_id: string | null;
+  customer_group: string | null;
+  kind: string;
+  calc_method: string;
+  supplier_value: Decimal | null;
+  value_unit: ValueUnit | null;
+  valid_from: string | null;
+  valid_to: string | null;
 }
 
 /** To whom a support is assigned, from the most specific to «global» (no customer and no regional, unit or channel). */
@@ -431,6 +458,8 @@ export interface SupportSearchBody {
   product_skus?: string[];
   has_issues?: boolean;
   has_conflicts?: boolean;
+  /** Only the ones whose customer has another support of the reference at another level. */
+  has_doubles?: boolean;
   has_attachments?: boolean;
   effective_only?: boolean;
   /*
