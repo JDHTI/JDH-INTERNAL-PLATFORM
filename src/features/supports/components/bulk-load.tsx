@@ -10,6 +10,7 @@ import { Badge, type BadgeTone } from "@/shared/components/ui/badge";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { Dropdown } from "@/shared/components/ui/dropdown";
+import { InfoPopover } from "@/shared/components/ui/info-popover";
 import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -306,6 +307,7 @@ export default function BulkLoad({ area }: { area: string }) {
               onChange={setWithSupports}
               label="Incluir los apoyos actuales"
               hint="Edítalos en Excel y vuelve a subir el archivo."
+              info={<TemplateHelp />}
             />
           </div>
 
@@ -492,6 +494,41 @@ export default function BulkLoad({ area }: { area: string }) {
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** What each download is for, and what its rows do when the file comes back. */
+function TemplateHelp() {
+  const list = "mt-1 list-disc space-y-1 pl-4 text-text-secondary";
+  return (
+    <InfoPopover label="Qué trae la plantilla con y sin los apoyos actuales" iconOnly>
+      <div className="space-y-3 text-[13px]">
+        <div>
+          <p className="font-semibold">Sin marcar: para cargar apoyos nuevos</p>
+          <p className="mt-1 text-text-secondary">
+            Descarga la plantilla vacía. Cada fila crea un apoyo. Si ya existe uno con el mismo cliente, referencia, alcance y
+            fecha inicio, lo actualiza; si solo se cruzan las fechas, sale como error.
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold">Marcada: solo para modificar</p>
+          <p className="mt-1 text-text-secondary">Descarga los apoyos vigentes y programados del proveedor. Cada fila trae su ID apoyo.</p>
+          <ul className={list}>
+            <li>Cambias el valor o la fecha fin: se actualiza el mismo apoyo.</li>
+            <li>Pasas la fecha inicio a más tarde: se crea uno nuevo y el anterior se vence el día antes.</li>
+            <li>No tocas la fila: queda igual.</li>
+            <li>Borras la fila: el apoyo no cambia, salvo que actives «Vencer los apoyos que ya no vienen».</li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-semibold">Si agregas una fila sin ID apoyo</p>
+          <ul className={list}>
+            <li>Cliente y referencia sin apoyo en esas fechas: se crea.</li>
+            <li>Repetida o con fechas que se cruzan con otra fila: sale como error y no se carga.</li>
+          </ul>
+        </div>
+      </div>
+    </InfoPopover>
   );
 }
 

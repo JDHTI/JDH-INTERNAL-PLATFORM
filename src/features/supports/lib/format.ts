@@ -114,7 +114,7 @@ export const CALC_METHOD_LABELS: Record<string, string> = {
 export const KIND_LABELS: Record<string, string> = {
   tactico_cliente: "Apoyo táctico",
   actividad_temporal: "Actividad descuento temporal",
-  excepcion_margen: "Excepción margen JDH",
+  excepcion_margen: "Excepción JDH",
   lista_especial: "Lista especial",
   rebate: "Rebate",
   recuperacion_cliente: "Recuperación de cliente",
@@ -156,6 +156,7 @@ const CHOICE_LABELS: Record<string, Record<string, string>> = {
     rebate_periodico: "Rebate periódico",
   },
   value_unit: { unidad: "Unidad", caja: "Caja", kg: "Kilo" },
+  status: { activo: "Activo", pendiente_revision: "Por revisar", anulado: "Anulado" },
 };
 
 /** `labels` are the API's own for that field, when it publishes them (calc_method_labels). */

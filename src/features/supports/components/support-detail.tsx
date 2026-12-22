@@ -39,6 +39,7 @@ import SupportAttachments from "./support-attachments";
 import JdhSupport from "./jdh-support";
 import DiscardDialog from "./discard-dialog";
 import { FlagBadges, NO_EFFECT_HELP, ScopeBadges, StateBadge } from "./support-badges";
+import { DoublesList } from "./support-doubles";
 
 /**
  * Detail of one support: its terms, derived figures, issues, tiers, conflicts
@@ -53,6 +54,7 @@ export default function SupportDetail({
   composing = false,
   onComposingChange = () => undefined,
   onLinkElsewhere = () => undefined,
+  onOpenOther,
 }: {
   id: string | null;
   onClose: () => void;
@@ -62,6 +64,8 @@ export default function SupportDetail({
   composing?: boolean;
   onComposingChange?: (composing: boolean) => void;
   onLinkElsewhere?: (attachment: SupportAttachment) => void;
+  /** Shows another support in this same dialog, from the list of doubles. */
+  onOpenOther?: (id: string) => void;
 }) {
   const detail = useSupport(id);
   const [jdhEditing, setJdhEditing] = useState(false);
@@ -89,7 +93,8 @@ export default function SupportDetail({
         </p>
       ) : (
         support && (
-          <Body support={support} conflicts={conflicts}>
+          // With something half-written the doubles are only listed: leaving would lose it.
+          <Body support={support} conflicts={conflicts} onOpenOther={composing || jdhEditing ? undefined : onOpenOther}>
             {jdhContext && <JdhSupport support={support} context={jdhContext} onEditingChange={setJdhEditing} />}
             <SupportAttachments
               supportId={support.id}
@@ -108,10 +113,12 @@ export default function SupportDetail({
 function Body({
   support,
   conflicts,
+  onOpenOther,
   children,
 }: {
   support: SupplierSupport;
   conflicts: ReturnType<typeof useSupportConflicts>;
+  onOpenOther?: (id: string) => void;
   /** The supporting documents, right under the badges: they back everything below. */
   children: React.ReactNode;
 }) {
@@ -312,6 +319,13 @@ function Body({
           <div className="overflow-x-auto rounded-lg border border-border">
             <TiersTable tiers={support.tiers} calcMethod={support.calc_method} />
           </div>
+        </section>
+      )}
+
+      {(support.double_count ?? 0) > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Apoyos dobles</h3>
+          <DoublesList support={support} onOpen={onOpenOther} />
         </section>
       )}
 

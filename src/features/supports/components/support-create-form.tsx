@@ -53,6 +53,9 @@ interface FormState {
 
 const EMPTY: FormState = { draft: {}, touched: [], fromProfile: [] };
 
+/** Who authorized the exception: said by the person every time, never filled from a profile. */
+const AUTHORIZER_FIELD = "authorized_by";
+
 /**
  * The only fields the form asks, in BI's order (the template's): everything
  * else the schema describes is left to the API's defaults or to editing.
@@ -70,6 +73,8 @@ const CREATE_FIELDS: { name: string; section: "Apoyo" | "Alcance"; label?: strin
   { name: "supported_margin_pct", section: "Apoyo" },
   { name: "valid_from", section: "Apoyo" },
   { name: "valid_to", section: "Apoyo" },
+  // Only the JDH exceptions show it (the schema gates it by type, API #245).
+  { name: AUTHORIZER_FIELD, section: "Apoyo", label: "Quién autoriza" },
   { name: "customer_nit", section: "Alcance", label: "NIT y cliente" },
   { name: "customer_branch_id", section: "Alcance", label: "Sucursal" },
   { name: "customer_group", section: "Alcance" },
@@ -95,6 +100,7 @@ const HELP: Record<string, string> = {
   value_unit: "La caja se lleva a unidad con el factor UM Emp. del maestro de productos.",
   supported_margin_pct: "Con él sale el precio apoyado mínimo: (costo − apoyo) / (1 − margen).",
   valid_to: "Vacía, sin fecha de fin.",
+  [AUTHORIZER_FIELD]: "Vacío, la gestionó BI.",
   customer_nit: "Vacío, todos los clientes.",
   customer_branch_id:
     "Vacía, vale para todo el NIT. Con una sucursal vale solo para ella, y en sus cotizaciones reemplaza al apoyo del NIT y al del grupo.",
@@ -247,7 +253,7 @@ function CreateForm({
       const draft = { ...current.draft };
       for (const name of current.fromProfile) if (!current.touched.includes(name)) delete draft[name];
       const defaults = draftFromDefaults(profile.data?.defaults ?? {}, schema.fields);
-      const fromProfile = Object.keys(defaults).filter((name) => !current.touched.includes(name));
+      const fromProfile = Object.keys(defaults).filter((name) => name !== AUTHORIZER_FIELD && !current.touched.includes(name));
       for (const name of fromProfile) draft[name] = defaults[name];
       return { ...current, draft, fromProfile };
     });
@@ -269,6 +275,8 @@ function CreateForm({
   const specs = CREATE_FIELDS.flatMap(({ name, section, label }) => {
     const spec = schema.fields.find((candidate) => candidate.name === name);
     if (!spec || !isFieldVisible(name, rule, gated)) return [];
+    // An API that does not gate it would show it with every type.
+    if (name === AUTHORIZER_FIELD && !gated.has(name)) return [];
     if (byCategory) {
       if (NOT_IN_CATEGORY.has(name)) return [];
       return [{ ...spec, group: section, label: label ?? spec.label, help: CATEGORY_HELP[name] ?? HELP[name] ?? "" }];
@@ -479,7 +487,7 @@ function CreateForm({
       )}
       {byCategory ? (
         <p className="text-[13px] text-text-secondary">
-          Excepción margen JDH para un cliente en todos los productos de una categoría. No lleva proveedor ni referencia: es el
+          Excepción JDH para un cliente en todos los productos de una categoría. No lleva proveedor ni referencia: es el
           margen mínimo de esas líneas en el cotizador y el validador.
         </p>
       ) : (

@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CalendarClock, CalendarX2, CloudOff, Download, FileX2, LoaderCircle, Paperclip, RefreshCw, Search, Trash2, UserX, X } from "lucide-react";
+import { CalendarClock, CalendarX2, CloudOff, Download, FileX2, LoaderCircle, Paperclip, RefreshCw, Trash2, UserX, X } from "lucide-react";
 
 import Pager from "@/shared/components/pager";
 import { InfoPopover } from "@/shared/components/ui/info-popover";
@@ -12,8 +12,7 @@ import { Alert, type AlertSeverity } from "@/shared/components/ui/alert";
 import { Badge } from "@/shared/components/ui/badge";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Dropdown } from "@/shared/components/ui/dropdown";
-import { Input } from "@/shared/components/ui/input";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useStoredPreference } from "@/shared/hooks/use-stored-preference";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -28,6 +27,7 @@ import {
   useSupportSearch,
   useSupportSummary,
 } from "../hooks/use-supports";
+import { NO_OTHER_FILTERS, parseOtherFilters, searchConditions, usableFilters, type OtherFilters } from "../lib/filter-conditions";
 import { PRICE_LABELS, STATE_LABELS, supportValueText } from "../lib/format";
 import { downloadFilteredSupports } from "../services/supports.service";
 import type {
@@ -40,6 +40,7 @@ import type {
 } from "../types/support.types";
 import { WITHOUT_CUSTOMER } from "../types/support.types";
 import BusinessGroupPicker from "./business-group-picker";
+import { OtherFiltersButton, OtherFiltersChips } from "./other-filters";
 import ReplacementAlerts from "./replacement-alerts";
 import RetireDialog from "./retire-dialog";
 import DeleteSupportsDialog from "./delete-supports-dialog";
@@ -48,6 +49,7 @@ import BasePicker, { CUSTOMER_PICKER, PRODUCT_PICKER, SUPPLIER_PICKER } from "@/
 import BranchSelect, { useCustomerMasterBranches } from "@/shared/components/pickers/branch-select";
 import BulkAttachDialog, { type ExistingDocument } from "./bulk-attach-dialog";
 import SupportEditDialog from "./support-edit-dialog";
+import { DoublesBadge } from "./support-doubles";
 import { SupportActions, SupportVoidDialog } from "./support-actions";
 import { AttachmentBadge, ExpiringMark, FlagBadges, ScopeBadges, StateBadge } from "./support-badges";
 import SupportDetail from "./support-detail";
@@ -99,13 +101,19 @@ export const TEMPORARY_KIND = "actividad_temporal";
  */
 export type SupportsView = "general" | "temporales";
 
+/** «Otros filtros» stay in this browser, apart for each view: they list different supports. */
+const OTHER_FILTERS_KEYS: Record<SupportsView, string> = {
+  general: "supports:other-filters",
+  temporales: "supports:other-filters:temporales",
+};
+
 /**
  * Master of supplier supports. Filtering, sorting and paging all happen in
  * the API (the table holds tens of thousands of rows); this view builds the
  * query and shows what comes back. Managers can also enable, edit and void
  * from the row menu; the API decides who may, and a 403 hides the column.
- * No column picker or advanced filter builder: nobody used them and they
- * crowded the bar (decided 2026-11-20).
+ * The filters over any field live in a dialog, «Otros filtros» (2026-12-22),
+ * so the bar keeps only the usual ones.
  */
 export default function SupportsBrowser({ view = "general" }: { view?: SupportsView }) {
   const fieldsQuery = useFilterFields();
@@ -122,13 +130,18 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const scopeId = useId();
   const [supplier, setSupplier] = useState<AutocompleteOption | null>(null);
   const [product, setProduct] = useState<AutocompleteOption | null>(null);
-  const [text, setText] = useState("");
+  const [storedFilters, setStoredFilters] = useStoredPreference<OtherFilters>(OTHER_FILTERS_KEYS[view], NO_OTHER_FILTERS, parseOtherFilters);
+  // Only what the API's catalog still admits: the list, the chips and the mass actions all read this.
+  const otherFilters = useMemo(() => usableFilters(storedFilters, fields), [storedFilters, fields]);
+  // The stored ones cannot be read before the catalog: the first search waits for it, or it would list more.
+  const filtersReady = storedFilters.conditions.length === 0 || !fieldsQuery.isPending;
   const [state, setState] = useState<string>(ALL);
   const [kind, setKind] = useState<string>(ALL);
   const [scope, setScope] = useState<string>(ALL);
   const [needsReview, setNeedsReview] = useState(false);
   const [hasIssues, setHasIssues] = useState(false);
   const [hasConflicts, setHasConflicts] = useState(false);
+  const [hasDoubles, setHasDoubles] = useState(false);
   const [withoutAttachments, setWithoutAttachments] = useState(false);
   // Ticked rows, kept across pages and filters until attached or cleared.
   const [selected, setSelected] = useState<string[]>([]);
@@ -155,7 +168,6 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const alerts = useReplacementAlerts(canWrite);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [notice, setNotice] = useState<{ severity: AlertSeverity; message: string } | null>(null);
-  const q = useDebouncedValue(text.trim());
   // Every page of what the list finds, in the bulk-load template; can take a while with thousands.
   const exportFiltered = useMutation({ mutationFn: downloadFilteredSupports });
 
@@ -173,8 +185,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     }
     return {
       match: "all",
-      conditions: quick,
-      q: q || undefined,
+      conditions: searchConditions(quick, otherFilters, fields),
       // NIT-sucursal before its branch is chosen reads as the NIT.
       customer_nits: customerScope !== "grupo" && customer && !(customerScope === "nit_sucursal" && branch) ? [customer.value] : undefined,
       customer_branches: customerScope === "nit_sucursal" && customer && branch ? [{ nit: customer.value, branch_id: branch }] : undefined,
@@ -186,18 +197,21 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
       needs_review: needsReview || undefined,
       has_issues: hasIssues || undefined,
       has_conflicts: hasConflicts || undefined,
+      has_doubles: hasDoubles || undefined,
       has_attachments: withoutAttachments ? false : undefined,
       ...SCOPE_FILTERS.find((option) => option.value === scope)?.filter,
       sort,
       page,
       size: PAGE_SIZE,
     };
-  }, [q, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, withoutAttachments, sort, page, fields]);
+  }, [otherFilters, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, hasDoubles, withoutAttachments, sort, page, fields]);
 
-  const search = useSupportSearch(body);
+  const search = useSupportSearch(body, filtersReady);
   // The KPIs and «Por vencer» belong to the general master, the tactical supports (decided 2026-11-20).
-  const summary = useSupportSummary(body, view === "general");
+  const summary = useSupportSummary(body, view === "general" && filtersReady);
   const result = search.data;
+  // What is on screen answers to the filters on screen: while they change, the rows are still the previous ones.
+  const listed = search.isSuccess && !search.isPlaceholderData;
   const items = useMemo(() => result?.items ?? [], [result]);
 
   // The dialogs follow the live row, so a refetch after a 409 hands them the new version.
@@ -218,7 +232,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   }, []);
 
   const filtered =
-    q !== "" ||
+    otherFilters.conditions.length > 0 ||
     (customerScope !== "grupo" && customer !== null) ||
     (customerScope === "grupo" && group !== null) ||
     supplier !== null ||
@@ -229,12 +243,13 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     needsReview ||
     hasIssues ||
     hasConflicts ||
+    hasDoubles ||
     withoutAttachments;
 
   // The collective upload reuses the list's filters; with none it would reach every support.
-  const attachFilters: SupportSearchFilters | null = filtered ? searchFiltersOf(body) : null;
+  const attachFilters: SupportSearchFilters | null = filtered && listed ? searchFiltersOf(body) : null;
   // A mass void or expiry by filter reaches exactly what the list shows.
-  const retireFilter = filtered ? { body: retireFiltersOf(body), total: result?.total ?? 0 } : null;
+  const retireFilter = filtered && listed ? { body: retireFiltersOf(body), total: result?.total ?? 0 } : null;
 
   const selectionIds = selected;
   const pageIds = items.map(item => item.id);
@@ -263,13 +278,14 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     setCustomerScope("nit");
     setSupplier(null);
     setProduct(null);
-    setText("");
+    setStoredFilters(NO_OTHER_FILTERS);
     setState(ALL);
     setKind(ALL);
     setScope(ALL);
     setNeedsReview(false);
     setHasIssues(false);
     setHasConflicts(false);
+    setHasDoubles(false);
     setWithoutAttachments(false);
     setPage(1);
   };
@@ -399,22 +415,8 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
         />
       </div>
 
-      {/* Text, state and class on the left; the table's own tools on the right, in the same row. */}
+      {/* State, class, scope and the other filters on the left; the table's own tools on the right, in the same row. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="relative lg:w-72">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={text}
-            onChange={(event) => reset(() => setText(event.target.value))}
-            placeholder="Marca o texto del apoyo"
-            aria-label="Buscar apoyos por marca o texto del apoyo"
-            className="pl-9"
-          />
-        </div>
         <Dropdown
           className="lg:w-44"
           value={state}
@@ -439,6 +441,12 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
           options={[{ value: ALL, label: "Todos los alcances" }, ...SCOPE_FILTERS.map(({ value, label }) => ({ value, label }))]}
           aria-label="Filtrar por alcance: a quién y a qué aplica"
         />
+        <OtherFiltersButton
+          filters={otherFilters}
+          fields={fields}
+          catalogs={catalogs}
+          onChange={(next) => reset(() => setStoredFilters(next))}
+        />
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
             <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setBulkAttach({ document: null })}>
@@ -449,7 +457,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
               variant="outline"
               size="sm"
               className="max-md:h-11"
-              disabled={exportFiltered.isPending}
+              disabled={exportFiltered.isPending || !listed}
               aria-busy={exportFiltered.isPending}
               onClick={() =>
                 exportFiltered.mutate(body, {
@@ -465,18 +473,26 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
               {exportFiltered.isPending ? "Descargando…" : filtered ? "Descargar lo filtrado" : "Descargar todo"}
             </Button>
             <InfoPopover label="Cómo corregir apoyos descargados" iconOnly>
-              Descarga los apoyos de la lista en la plantilla de carga. Corrige el archivo y súbelo por Carga masiva. Si
-              cambias la fecha de inicio, el apoyo corregido se cruza con el anterior: al subirlo elige anular o vencer el
-              anterior.
+              Descarga los apoyos de la lista en la plantilla de carga, cada uno con su ID. Corrige el archivo y súbelo por
+              Carga masiva. Si pasas la fecha inicio a más tarde, se crea un apoyo nuevo y el anterior se vence el día antes.
             </InfoPopover>
           </div>
         )}
       </div>
 
+      <OtherFiltersChips filters={otherFilters} fields={fields} onChange={(next) => reset(() => setStoredFilters(next))} />
+      {fieldsQuery.isError && storedFilters.conditions.length > 0 && (
+        <Alert severity="warning">
+          No se pudo leer la lista de campos: tus otros filtros guardados no se están aplicando.{" "}
+          <Button type="button" variant="outline" size="sm" onClick={() => void fieldsQuery.refetch()}>Reintentar</Button>
+        </Alert>
+      )}
+
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <Check label="Por revisar" checked={needsReview} onChange={(value) => reset(() => setNeedsReview(value))} />
         <Check label="Con novedades" checked={hasIssues} onChange={(value) => reset(() => setHasIssues(value))} />
         <Check label="Con conflictos" checked={hasConflicts} onChange={(value) => reset(() => setHasConflicts(value))} />
+        <Check label="Apoyos dobles" checked={hasDoubles} onChange={(value) => reset(() => setHasDoubles(value))} />
         <Check label="Sin soporte" checked={withoutAttachments} onChange={(value) => reset(() => setWithoutAttachments(value))} />
         {canWrite && selected.length > 0 && (
           <span className="inline-flex items-center gap-1 rounded-sm bg-canvas-subtle py-0.5 pl-2 pr-0.5 tabular-nums">
@@ -504,13 +520,13 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
           </Button>
         )}
         {canWrite && (selected.length > 0 || filtered) && (
-          <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setRetireOpen(true)}>
+          <Button variant="outline" size="sm" className="max-md:h-11" disabled={selected.length === 0 && !listed} onClick={() => setRetireOpen(true)}>
             <CalendarX2 aria-hidden="true" />
             Anular o vencer
           </Button>
         )}
         {canDelete && (selected.length > 0 || filtered) && (
-          <Button variant="danger" size="sm" className="max-md:h-11" onClick={() => setDeleteOpen(true)}>
+          <Button variant="danger" size="sm" className="max-md:h-11" disabled={selected.length === 0 && !listed} onClick={() => setDeleteOpen(true)}>
             <Trash2 aria-hidden="true" />
             Eliminar
           </Button>
@@ -536,7 +552,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
             title="Ningún apoyo coincide con los filtros"
             action={<Button variant="outline" onClick={clearFilters}>Limpiar filtros</Button>}
           >
-            Prueba con otro texto o quita alguna condición.
+            Cambia o quita alguno de los filtros.
           </StatePanel>
         ) : (
           <StatePanel icon={FileX2} title="Aún no hay apoyos registrados">
@@ -549,11 +565,12 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
             {items.map((support) => (
               <li key={support.id} className={cn("flex items-start", support.state === "inactivo" && "opacity-60")}>
                 {canSelect && <RowCheck support={support} checked={selectionIds.includes(support.id)} onChange={() => toggleSelected(support.id)} />}
+                <div className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setOpenId(support.id)}
                   className={cn(
-                    "flex min-h-14 min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5 text-left",
+                    "flex min-h-14 w-full flex-col gap-1.5 px-3 py-2.5 text-left",
                     "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   )}
                 >
@@ -587,6 +604,13 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                     <ScopeBadges support={support} />
                   </span>
                 </button>
+                {/* Outside the row's button: it opens its own list. */}
+                {(support.double_count ?? 0) > 0 && (
+                  <div className="px-3 pb-2.5">
+                    <DoublesBadge support={support} onOpen={setOpenId} />
+                  </div>
+                )}
+                </div>
                 {canWrite && <span className="p-1.5">{actions(support)}</span>}
               </li>
             ))}
@@ -656,7 +680,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                     )}
                     {columns.map((column) => (
                       <td key={column.key} className={cn(td, column.align === "right" && "text-right", column.tight && "px-1.5", column.middle && "align-middle")}>
-                        {column.cell(support, { open: () => setOpenId(support.id), methodLabel, seesCost: !readOnly })}
+                        {column.cell(support, { open: () => setOpenId(support.id), openOther: setOpenId, methodLabel, seesCost: !readOnly })}
                       </td>
                     ))}
                     {canWrite && <td className={cn(td, "py-1.5 pl-0 text-right")}>{actions(support)}</td>}
@@ -687,6 +711,10 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
         onClose={() => {
           setOpenId(null);
           setComposeId(null);
+        }}
+        onOpenOther={(next) => {
+          setComposeId(null);
+          setOpenId(next);
         }}
         canWrite={canWrite}
         jdhContext={readOnly ? "commercial" : "manage"}
@@ -757,8 +785,11 @@ function subject(support: SupplierSupport): string {
   return parts.length > 0 ? parts.join(" · ") : "Aplica a todos los clientes y productos";
 }
 
-/** The filters `POST /retire` reads; it would silently drop any other, and reach more than the list shows. */
-function retireFiltersOf(body: SupportSearchBody): SupportSearchFilters {
+/**
+ * The filters `POST /retire` reads; it would silently drop any other, and reach more than the list
+ * shows. The type asks for every filter of the search: a new one left out here does not compile.
+ */
+function retireFiltersOf(body: SupportSearchBody): Record<Exclude<keyof SupportSearchFilters, "effective_only">, unknown> & SupportSearchFilters {
   return {
     match: body.match,
     conditions: body.conditions,
@@ -772,6 +803,7 @@ function retireFiltersOf(body: SupportSearchBody): SupportSearchFilters {
     needs_review: body.needs_review,
     has_issues: body.has_issues,
     has_conflicts: body.has_conflicts,
+    has_doubles: body.has_doubles,
     has_attachments: body.has_attachments,
     customer_scopes: body.customer_scopes,
     product_scopes: body.product_scopes,

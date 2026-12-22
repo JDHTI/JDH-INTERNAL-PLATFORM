@@ -41,8 +41,9 @@ export function InfoPopover({
         {iconOnly ? <span className="sr-only">{label}</span> : label}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
-          <Popover.Popup className="w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface-raised p-3 text-sm text-text-primary shadow-modal outline-none">
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} collisionPadding={8} className="z-50">
+          {/* A long text scrolls inside instead of running off a short screen. */}
+          <Popover.Popup className="max-h-[var(--available-height)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg [scrollbar-width:thin] border border-border bg-surface-raised p-3 text-sm text-text-primary shadow-modal outline-none">
             {title && <Popover.Title className="mb-2 text-sm font-semibold">{title}</Popover.Title>}
             {children}
           </Popover.Popup>

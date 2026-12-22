@@ -29,9 +29,12 @@ import {
   ScopeBadges,
   StateBadge,
 } from "./support-badges";
+import { DoublesBadge } from "./support-doubles";
 
 export interface CellContext {
   open: () => void;
+  /** Opens another support's detail, from the list of doubles. */
+  openOther: (id: string) => void;
   methodLabel: (code: string | null | undefined) => string;
   /** BI sees the cost; Comercial gets it empty from the API, so its rows are left out. */
   seesCost: boolean;
@@ -323,7 +326,7 @@ function PricesCell({ support, seesCost }: { support: SupplierSupport; seesCost:
   );
 }
 
-function ValidityCell({ support }: { support: SupplierSupport }) {
+function ValidityCell({ support, openOther }: { support: SupplierSupport; openOther: (id: string) => void }) {
   return (
     <div className="space-y-1">
       <StateBadge value={support.state} />
@@ -334,6 +337,7 @@ function ValidityCell({ support }: { support: SupplierSupport }) {
       <span className="flex flex-wrap gap-1">
         <AttachmentBadge support={support} />
         <FlagBadges support={support} />
+        <DoublesBadge support={support} onOpen={openOther} />
       </span>
     </div>
   );
@@ -392,7 +396,7 @@ export const COLUMNS: Column[] = [
       ["valid_to", "Fecha de fin"],
     ],
     width: "11%",
-    cell: (s) => <ValidityCell support={s} />,
+    cell: (s, { openOther }) => <ValidityCell support={s} openOther={openOther} />,
   },
 ];
 
