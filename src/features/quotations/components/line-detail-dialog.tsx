@@ -306,6 +306,8 @@ function Detail({
 }) {
   const support = line.support;
   const added = line.origin === "agregado";
+  // An added reference may also bring the customer's last sale (API #241); without one its rows say nothing.
+  const hasLast = !added || toNumber(line.last_price) !== null;
   const options = line.support_options ?? [];
   const basis = line.margin_basis ? line.margin_basis_label || MARGIN_BASIS_LABELS[line.margin_basis] : null;
   const liquor = toNumber(line.value_tax_amount);
@@ -328,7 +330,9 @@ function Detail({
           <span className="text-text-secondary">
             {forList
               ? "No tiene precio vigente en la lista: el precio nuevo la agrega."
-              : "El cliente no la compró en la ventana: se cotiza sin último precio."}
+              : hasLast
+                ? "Se agregó a la cotización; el cliente ya la había comprado en la ventana."
+                : "El cliente no la compró en la ventana: se cotiza sin último precio."}
           </span>
         </p>
       )}
@@ -365,7 +369,7 @@ function Detail({
             </Row>
           </>
         )}
-        {!added && !forList && (
+        {hasLast && !forList && (
           <>
             <Row label="Último precio sin IVA">{formatMoney(line.last_price)}</Row>
             <Row label="Última venta">
@@ -417,7 +421,7 @@ function Detail({
               : "· por debajo no se puede confirmar"}
           </span>
         </Row>
-        {!added && <Row label="Actual sin apoyo">{formatMargin(line.current_margin_pct)}</Row>}
+        {hasLast && <Row label="Actual sin apoyo">{formatMargin(line.current_margin_pct)}</Row>}
         {line.new_price !== null && <Row label="Nuevo sin apoyo">{formatMargin(line.new_margin_pct)}</Row>}
       </Section>
 

@@ -192,14 +192,18 @@ export function createQuotation(
 }
 
 /**
- * API #229: the quotation also starts with every active product of one supplier or one category
- * that has stock in the customer's warehouses (never services), added to the history or alone.
- * One of the two; 422 with the reason when none is active, none has stock or they pass 3.000.
+ * API #229: the quotation also starts with every active product of some suppliers (several since
+ * API #241) or one category that has stock in the customer's warehouses (never services), added
+ * to the history or alone. One of the two; 422 with the reason when none is active, none has
+ * stock or they pass 3.000. A supplier with nothing in stock beside others that have is no error.
  */
-export type QuotationSeed = { kind: "supplier"; code: string } | { kind: "category"; name: string };
+export type QuotationSeed = { kind: "suppliers"; codes: string[] } | { kind: "category"; name: string };
+
+/** Suppliers a quotation may start with. */
+export const MAX_SEED_SUPPLIERS = 50;
 
 const seedBody = (seed: QuotationSeed | null) =>
-  seed === null ? {} : seed.kind === "supplier" ? { initial_supplier_code: seed.code } : { initial_category: seed.name };
+  seed === null ? {} : seed.kind === "suppliers" ? { initial_supplier_codes: seed.codes } : { initial_category: seed.name };
 
 /** The branches of a customer the person may quote. */
 export function listQuotationCustomerBranches(nit: string): Promise<QuotationCustomerBranch[]> {
