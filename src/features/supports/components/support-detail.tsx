@@ -211,7 +211,7 @@ function Body({
             <Row label="Marca">{support.product_brand ?? support.brand ?? "—"}</Row>
           </>
         )}
-        <Row label="Regional">{list(support.regionals)}</Row>
+        <Row label="C.O.">{list(support.regionals)}</Row>
         <Row label="SKU del proveedor" mono>{support.supplier_sku ?? "—"}</Row>
         <Row label="Unidades de negocio">{list(support.business_units)}</Row>
         <Row label="Canales">{list(support.channels)}</Row>

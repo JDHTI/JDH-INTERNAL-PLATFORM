@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import CheckField from "./check-field";
 
 /**
  * «Aplica en bodegas promocionales (grupo 23)». Off by default: an order from
@@ -17,25 +17,5 @@ export default function PromoCheck({
   label?: string;
   hint?: string;
 }) {
-  const id = useId();
-  return (
-    <div className="flex items-start gap-3">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        aria-describedby={`${id}-hint`}
-        className="mt-0.5 size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      />
-      <div className="space-y-0.5">
-        <label htmlFor={id} className="block cursor-pointer text-sm font-medium">
-          {label}
-        </label>
-        <p id={`${id}-hint`} className="text-[13px] text-text-secondary">
-          {hint}
-        </p>
-      </div>
-    </div>
-  );
+  return <CheckField checked={checked} onChange={onChange} label={label} hint={hint} />;
 }

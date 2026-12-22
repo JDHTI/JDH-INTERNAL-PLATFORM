@@ -207,7 +207,7 @@ export const SUPPORTED_MARGIN_HELP =
  * pricing), and the supplier's amount does not change.
  */
 export const GUARANTEED_EXCEPTION_HELP =
-  "Opcional, la decide JDH. Si la escribes, el precio apoyado mínimo sale con este margen y no con el margen mínimo del proveedor: (costo − apoyo) / (1 − margen). Lo que pone el proveedor no cambia.";
+  "Opcional, la decide JDH. Si la escribes, el precio apoyado mínimo sale con este margen y no con el margen mínimo camarón: (costo − apoyo) / (1 − margen). Lo que pone el proveedor no cambia.";
 
 /** What wrote a support's current version (`last_origin`). */
 export const ORIGIN_LABELS: Record<string, string> = {
