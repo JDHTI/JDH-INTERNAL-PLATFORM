@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calculator, Loader2 } from "lucide-react";
+import { Calculator, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 
 import BasePicker, { type BasePickerConfig } from "@/shared/components/pickers/base-picker";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
@@ -20,8 +21,8 @@ import { useCreateQuotation, useQuotationCustomerBranches, useQuotationPermissio
 import { choiceFrom } from "../lib/choice-error";
 import { delegatedSellersText } from "../lib/delegation";
 import { WINDOW_OPTIONS } from "../lib/format";
-import { QUOTATIONS_BASE, type QuotationSeed } from "../services/quotations.service";
-import type { CustomerScope, WindowMonths } from "../types/quotations.types";
+import { MAX_SEED_SUPPLIERS, QUOTATIONS_BASE, type QuotationSeed } from "../services/quotations.service";
+import type { CustomerScope, Quotation, WindowMonths } from "../types/quotations.types";
 import BillingCenterSelect from "./billing-center-select";
 import BranchList from "./branch-list";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
@@ -182,7 +183,9 @@ function NewQuotationForm({
   const [windowMonths, setWindowMonths] = useState<WindowMonths>(6);
   const [empty, setEmpty] = useState(false);
   const [seedKind, setSeedKind] = useState<SeedKind>("none");
-  const [seedValue, setSeedValue] = useState("");
+  // Each kind keeps its own choice while switching between them; only the one on screen is sent.
+  const [seedSuppliers, setSeedSuppliers] = useState<SeedSupplier[]>([]);
+  const [seedCategory, setSeedCategory] = useState("");
   const [temp, setTemp] = useState({ name: "", legalName: "", tradeName: "", nit: "" });
   const [center, setCenter] = useState("");
   const [errors, setErrors] = useState<Partial<Record<"name" | "legalName" | "center", string>>>({});
@@ -226,7 +229,14 @@ function NewQuotationForm({
   const noPortfolio = "Aún no tienes cartera asignada: pide a TI que te vincule con tu código de vendedor.";
 
   const done = {
-    onSuccess: (quotation: { id: string }) => router.push(`${basePath}/${quotation.id}`),
+    onSuccess: (quotation: Quotation) => {
+      if (seedKind === "supplier") {
+        const brought = new Set(quotation.lines.map((line) => line.supplier_code));
+        const nothing = seedSuppliers.filter((supplier) => !brought.has(supplier.code)).map((supplier) => supplier.name);
+        if (nothing.length > 0) toast.warning(`Sin productos con existencia: ${someNames(nothing)}`, { duration: 12_000 });
+      }
+      router.push(`${basePath}/${quotation.id}`);
+    },
     onError: (failure: Error) => {
       const choices = choiceFrom(failure, "elige_sucursal");
       if (choices) {
@@ -242,10 +252,14 @@ function NewQuotationForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    const seedMissing = seedKind !== "none" && seedValue === "";
-    const seedMissingText = seedKind === "supplier" ? "Elige el proveedor con el que empieza." : "Elige la categoría con la que empieza.";
+    const seedMissing = seedKind === "supplier" ? seedSuppliers.length === 0 : seedKind === "category" && seedCategory === "";
+    const seedMissingText = seedKind === "supplier" ? "Elige al menos un proveedor para empezar." : "Elige la categoría con la que empieza.";
     const seed: QuotationSeed | null =
-      seedKind === "supplier" ? { kind: "supplier", code: seedValue } : seedKind === "category" ? { kind: "category", name: seedValue } : null;
+      seedKind === "supplier"
+        ? { kind: "suppliers", codes: seedSuppliers.map((supplier) => supplier.code) }
+        : seedKind === "category"
+          ? { kind: "category", name: seedCategory }
+          : null;
     if (kind === "existing") {
       if (!customer) {
         setError(target === "group" ? "Elige el grupo empresarial que vas a cotizar." : "Elige el cliente que vas a cotizar.");
@@ -296,6 +310,24 @@ function NewQuotationForm({
   const setField = (key: keyof typeof temp, value: string) => {
     setTemp((current) => ({ ...current, [key]: value }));
     if (key === "name" || key === "legalName") setErrors((current) => ({ ...current, [key]: undefined }));
+  };
+
+  const startWith = {
+    kind: seedKind,
+    suppliers: seedSuppliers,
+    category: seedCategory,
+    onKindChange: (next: SeedKind) => {
+      setSeedKind(next);
+      setError(null);
+    },
+    onSuppliersChange: (next: SeedSupplier[]) => {
+      setSeedSuppliers(next);
+      setError(null);
+    },
+    onCategoryChange: (next: string) => {
+      setSeedCategory(next);
+      setError(null);
+    },
   };
 
   return (
@@ -467,21 +499,7 @@ function NewQuotationForm({
               </label>
             </div>
 
-            <StartWith
-              id={`${id}-seed`}
-              kind={seedKind}
-              value={seedValue}
-              withHistory={!empty}
-              onKindChange={(next) => {
-                setSeedKind(next);
-                setSeedValue("");
-                setError(null);
-              }}
-              onValueChange={(next) => {
-                setSeedValue(next);
-                setError(null);
-              }}
-            />
+            <StartWith id={`${id}-seed`} withHistory={!empty} {...startWith} />
           </>
         ) : (
           <>
@@ -533,22 +551,7 @@ function NewQuotationForm({
                 invalid={Boolean(errors.center)}
               />
             </Field>
-            <StartWith
-              id={`${id}-seed`}
-              kind={seedKind}
-              value={seedValue}
-              withHistory={false}
-              temporary
-              onKindChange={(next) => {
-                setSeedKind(next);
-                setSeedValue("");
-                setError(null);
-              }}
-              onValueChange={(next) => {
-                setSeedValue(next);
-                setError(null);
-              }}
-            />
+            <StartWith id={`${id}-seed`} withHistory={false} temporary {...startWith} />
           </>
         )}
       </fieldset>
@@ -563,7 +566,7 @@ function NewQuotationForm({
           {create.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Calculator aria-hidden="true" />}
           <span aria-live="polite">
             {create.isPending
-              ? "Armando cotización…"
+              ? "Creando…"
               : (kind === "existing" && !empty) || seedKind !== "none"
                 ? "Armar cotización"
                 : "Crear cotización"}
@@ -578,41 +581,65 @@ type SeedKind = "none" | "supplier" | "category";
 
 const SEED_KINDS: [SeedKind, string][] = [
   ["none", "Ninguno"],
-  ["supplier", "Proveedor"],
+  ["supplier", "Proveedores"],
   ["category", "Categoría"],
 ];
 
+interface SeedSupplier {
+  code: string;
+  /** Its name, or the code when the master has none. */
+  name: string;
+}
+
+/** Chips on screen before «Ver todos»: about three rows, so the form does not outgrow a small screen. */
+const CHIPS_SHOWN = 6;
+const NAMES_SHOWN = 6;
+
+/** «A, B y 3 más»: a notice names a few, not fifty. */
+function someNames(names: string[]): string {
+  if (names.length <= NAMES_SHOWN) return names.join(", ");
+  return `${names.slice(0, NAMES_SHOWN).join(", ")} y ${names.length - NAMES_SHOWN} más`;
+}
+
 /**
- * «Empezar con» (API #229): every active product of one supplier or one category with stock in
- * the customer's warehouses comes in, never services. Not a restriction: products are added or
- * removed afterwards as usual. The options are the products master's own.
+ * «Empezar con» (API #229): every active product of some suppliers (API #241) or one category
+ * with stock in the customer's warehouses comes in, never services. Not a restriction: products
+ * are added or removed afterwards as usual. The options are the products master's own. Suppliers
+ * are picked one after another in the same field, and each one leaves it as a chip.
  */
 function StartWith({
   id,
   kind,
-  value,
+  suppliers,
+  category,
   withHistory,
   temporary = false,
   onKindChange,
-  onValueChange,
+  onSuppliersChange,
+  onCategoryChange,
 }: {
   id: string;
   kind: SeedKind;
-  value: string;
+  suppliers: SeedSupplier[];
+  category: string;
   withHistory: boolean;
   /** A customer SIESA does not have: the stock is the chosen center's, and there is no history. */
   temporary?: boolean;
   onKindChange: (kind: SeedKind) => void;
-  onValueChange: (value: string) => void;
+  onSuppliersChange: (suppliers: SeedSupplier[]) => void;
+  onCategoryChange: (category: string) => void;
 }) {
   const options = useProductFilterOptions(kind !== "none");
-  const choices =
-    kind === "supplier"
-      ? (options.data?.suppliers ?? []).map((supplier) => ({
-          value: supplier.code,
-          label: supplier.name ? `${supplier.name} · ${supplier.code}` : supplier.code,
-        }))
-      : (options.data?.categories ?? []).map((category) => ({ value: category, label: category }));
+  const picked = new Set(suppliers.map((supplier) => supplier.code));
+  const full = suppliers.length >= MAX_SEED_SUPPLIERS;
+  const supplierChoices = (options.data?.suppliers ?? [])
+    .filter((supplier) => !picked.has(supplier.code))
+    .map((supplier) => ({ value: supplier.code, label: supplier.name ? `${supplier.name} · ${supplier.code}` : supplier.code }));
+  const addSupplier = (code: string) => {
+    const supplier = options.data?.suppliers.find((item) => item.code === code);
+    if (!supplier || picked.has(code) || full) return;
+    onSuppliersChange([...suppliers, { code, name: supplier.name ?? code }]);
+  };
 
   return (
     <div className="min-w-0 space-y-2">
@@ -642,15 +669,35 @@ function StartWith({
             <div className="h-9 animate-pulse rounded-md bg-canvas-subtle max-md:h-11" aria-busy="true" aria-label="Cargando opciones" />
           ) : options.isError ? (
             <p className="rounded-md bg-danger-surface px-3 py-2 text-sm text-danger">{errorMessage(options.error)}</p>
+          ) : kind === "supplier" ? (
+            <>
+              <SearchableDropdown
+                key="suppliers"
+                id={id}
+                // Always empty: a pick goes to the chips and leaves the field ready for the next one.
+                value=""
+                options={supplierChoices}
+                onValueChange={addSupplier}
+                placeholder={
+                  full ? `Máximo ${MAX_SEED_SUPPLIERS} proveedores` : suppliers.length > 0 ? "Agregar otro proveedor" : "Nombre o código del proveedor"
+                }
+                emptyMessage="Ningún proveedor coincide."
+                clearLabel="Borrar la búsqueda"
+                disabled={full}
+                describedBy={`${id}-hint`}
+              />
+              <SupplierChips suppliers={suppliers} onChange={onSuppliersChange} />
+            </>
           ) : (
             <SearchableDropdown
+              key="category"
               id={id}
-              value={value}
-              options={choices}
-              onValueChange={onValueChange}
-              placeholder={kind === "supplier" ? "Nombre o código del proveedor" : "Nombre de la categoría"}
-              emptyMessage={kind === "supplier" ? "Ningún proveedor coincide." : "Ninguna categoría coincide."}
-              clearLabel={kind === "supplier" ? "Quitar el proveedor" : "Quitar la categoría"}
+              value={category}
+              options={(options.data?.categories ?? []).map((item) => ({ value: item, label: item }))}
+              onValueChange={onCategoryChange}
+              placeholder="Nombre de la categoría"
+              emptyMessage="Ninguna categoría coincide."
+              clearLabel="Quitar la categoría"
               describedBy={`${id}-hint`}
             />
           )}
@@ -664,6 +711,52 @@ function StartWith({
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/** The chosen suppliers, the last one first so a pick is seen going in; the rest wait behind a count. */
+function SupplierChips({ suppliers, onChange }: { suppliers: SeedSupplier[]; onChange: (suppliers: SeedSupplier[]) => void }) {
+  const [all, setAll] = useState(false);
+  if (suppliers.length === 0) return null;
+  const newest = [...suppliers].reverse();
+  const shown = all ? newest : newest.slice(0, CHIPS_SHOWN);
+  const link =
+    "rounded-sm text-[13px] font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11";
+  return (
+    <div className="space-y-1.5">
+      <ul aria-label="Proveedores elegidos" className="flex flex-wrap gap-1.5">
+        {shown.map((supplier) => (
+          <li key={supplier.code} className="inline-flex max-w-full items-center rounded-md border border-border-control pl-2.5 text-[13px]">
+            <span className="max-w-56 truncate" title={`${supplier.name} · ${supplier.code}`}>
+              {supplier.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange(suppliers.filter((item) => item.code !== supplier.code))}
+              aria-label={`Quitar a ${supplier.name}`}
+              className="flex size-7 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:bg-canvas-subtle hover:text-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-md:size-11"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-text-secondary">
+        <span className="tabular-nums" aria-live="polite">
+          {suppliers.length} {suppliers.length === 1 ? "proveedor elegido" : "proveedores elegidos"}
+        </span>
+        {suppliers.length > CHIPS_SHOWN && (
+          <button type="button" className={cn(link, "text-text-primary")} aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? "Ver menos" : "Ver todos"}
+          </button>
+        )}
+        {suppliers.length > 1 && (
+          <button type="button" className={cn(link, "text-text-primary")} onClick={() => onChange([])}>
+            Quitar todos
+          </button>
+        )}
+      </div>
     </div>
   );
 }
