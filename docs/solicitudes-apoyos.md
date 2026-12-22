@@ -313,17 +313,16 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
   - Al editar, un valor guardado que no está en la lista (correos y nombres antiguos) se muestra y se conserva.
   - En los demás tipos la edición conserva «Autorizado por» como texto libre.
 
-## Otros filtros del maestro (API #245, 2026-12-22)
+## Otros filtros del maestro: regional, equipo y vendedor (2026-12-22)
 
-«Otros filtros» reemplaza la caja «Marca o texto del apoyo» (`other-filters.tsx` y `lib/filter-conditions.ts`).
+«Otros filtros» son tres controles siempre a la vista (`seller-filters.tsx` y `lib/seller-filter.ts`): «Regional del vendedor», «Equipo del vendedor» y «Vendedor». Reemplazan el constructor de condiciones que salió ese mismo día, porque recargaba la pantalla. La caja «Marca o texto del apoyo» no volvió.
 
-- **Condiciones:** campo, operador y valor, sobre el catálogo de `GET /supplier-supports/search/fields`. Se dejan por fuera `id`, `source` y `unit_basis_source`.
-  - Un campo con `percent` se escribe en porcentaje y se envía como fracción.
-  - `regionals`, `business_units` y `channels` usan los valores de `/catalogs`; `authorized_by` sugiere los directores y acepta texto libre.
-  - «Creado» y «Actualizado» se filtran por día: la UI los convierte al inicio o al final del día de Bogotá.
-- **«Cumplir todas» o «Cumplir alguna»:** las condiciones de la persona van en su propio grupo dentro de `conditions`, y afuera `match` siempre es `all`. Así «Cumplir alguna» no afloja los filtros de la pantalla.
-- **Se guardan en el navegador**, aparte para el maestro general y el de actividades temporales. Una condición guardada que el catálogo ya no admite no se usa ni se muestra.
-- **Acciones masivas:** la lista, la descarga, anular, vencer, eliminar y adjuntar envían las mismas condiciones. Las que van por filtro se habilitan solo cuando la lista ya respondió a los filtros que se ven. `retireFiltersOf` no compila si le falta un filtro de la búsqueda.
+- **Lista:** `GET /supplier-supports/salespeople` se pide una vez y se guarda en caché. Se encadena en el navegador: la regional reduce equipos y vendedores, y el equipo reduce vendedores. Lo elegido que ya no pertenece se limpia.
+- **Qué se envía:** siempre `seller_codes`. Con vendedor, su código; si no, los de todos los que cumplen regional y equipo. Sin nada elegido no va. Una lista vacía no trae ningún apoyo.
+- **Si la lista falla (503):**
+  - con algo elegido no se busca ni se deja ejecutar ninguna acción masiva, y sale el error con «Reintentar»;
+  - sin nada elegido el maestro funciona normal.
+- **Acciones masivas:** la lista, los KPI, la descarga, anular, vencer, eliminar y adjuntar envían los mismos filtros. Las que van por filtro se habilitan solo cuando la lista ya respondió a los filtros que se ven. `retireFiltersOf` no compila si le falta un filtro de la búsqueda.
 
 ## Apoyos dobles (2026-12-22)
 

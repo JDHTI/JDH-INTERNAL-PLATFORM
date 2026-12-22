@@ -2,13 +2,13 @@
 
 import { useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 
 import { Autocomplete, type AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage, type Query } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { getPickerPage, nextPickerPage } from "./base-picker.service";
+import PickedChip from "./picked-chip";
 
 type Row = Record<string, unknown>;
 
@@ -125,23 +125,14 @@ export default function BasePicker({
         {config.label}
       </label>
       {selected ? (
-        <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-border-control bg-canvas-subtle pl-2.5 pr-1 text-sm">
-          <span className="min-w-0 truncate">
-            <span className="font-medium">{selected.label}</span>
-            {selected.hint && <span className="text-text-secondary"> · {selected.hint}</span>}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setInput("");
-              onClear();
-            }}
-            aria-label={`Quitar ${config.label.toLowerCase()}: ${selected.label}`}
-            className="flex size-7 shrink-0 items-center justify-center rounded-sm text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
+        <PickedChip
+          label={config.label}
+          selected={selected}
+          onClear={() => {
+            setInput("");
+            onClear();
+          }}
+        />
       ) : (
         <><Autocomplete
           id={id}

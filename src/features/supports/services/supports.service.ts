@@ -26,6 +26,7 @@ import type {
   SupportPatch,
   SupportProfile,
   SupportProfileBody,
+  SupportSalesperson,
   SupportSearchBody,
   SupportSummary,
 } from "../types/support.types";
@@ -49,6 +50,11 @@ export async function getSupportPermissions(): Promise<SupportPermissions> {
 
 export async function getSupportCatalogs(): Promise<SupportCatalogs> {
   return apiFetch<SupportCatalogs>("/supplier-supports/catalogs");
+}
+
+/** The salespeople with active customers, by name; only their own for who does not see every support. 503 without the DWH. */
+export async function listSupportSalespeople(): Promise<SupportSalesperson[]> {
+  return apiFetch<SupportSalesperson[]>("/supplier-supports/salespeople");
 }
 
 export async function getSupport(id: string): Promise<SupplierSupport> {
