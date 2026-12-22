@@ -111,6 +111,29 @@ export interface ExceptionSaved {
   recompute: Recompute;
 }
 
+/** One condition for many references of a supplier; each one is its own exception (API #248). */
+export interface SkuExceptionsInput {
+  supplier_code: string;
+  /** Up to 1.000 different ones. */
+  skus: string[];
+  channel: MarginChannel | null;
+  margin: string;
+  /** Null keeps the note an updated exception had. */
+  note: string | null;
+}
+
+/** What happens, or happened once applied, to each reference. The rejected ones do not stop the rest. */
+export interface SkuExceptionsReport {
+  applied: boolean;
+  created: number;
+  updated: number;
+  unchanged: number;
+  items: { sku: string; action: "crear" | "actualizar" | "sin_cambio"; previous_margin: string | null }[];
+  rejected: { sku: string; reason: string }[];
+  /** Only when something was saved. */
+  recompute: Recompute | null;
+}
+
 export interface SupplierImportReport {
   applied: boolean;
   rows_read: number;

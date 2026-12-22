@@ -5,12 +5,13 @@ import { AlertTriangle, CheckCircle2, Loader2, PackagePlus, X } from "lucide-rea
 
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
-import { Textarea } from "@/shared/components/ui/field";
+import ReferencesField from "@/shared/components/references-field";
 import { errorMessage } from "@/shared/lib/api-client";
+import { parseReferenceText } from "@/shared/lib/references";
 import { cn } from "@/shared/lib/utils";
 
 import { useStockCheck } from "../hooks/use-quotations";
-import { MAX_REFERENCES_PER_IMPORT, formatCount, parseReferenceText } from "../lib/format";
+import { MAX_REFERENCES_PER_IMPORT, formatCount } from "../lib/format";
 import type { ImportResult, Quotation, StockCheck, StockCheckItem } from "../types/quotations.types";
 import ProductMultiSearch, { type ProductPick } from "./product-multi-search";
 
@@ -222,29 +223,14 @@ export default function AddProductsDialog({
             )}
           </div>
 
-          <div className="min-w-0 space-y-1.5">
-            <label htmlFor={pasteId} className="block text-[13px] font-medium">Pegar referencias</label>
-            <Textarea
-              id={pasteId}
-              value={draft.text}
-              onChange={(event) => onDraftChange({ ...draft, text: event.target.value })}
-              placeholder="Pega una columna de Excel o separa por comas"
-              aria-describedby={`${pasteId}-count`}
-              className="min-h-32 font-mono"
-              spellCheck={false}
-            />
-            <p id={`${pasteId}-count`} className="text-[13px] text-text-secondary" aria-live="polite">
-              {pasted.skus.length === 0
-                ? "Una por línea, o separadas por coma, punto y coma, tabulador o espacio."
-                : `${pasted.skus.length === 1 ? "Se detectó 1 referencia" : `Se detectaron ${formatCount(pasted.skus.length)} referencias`}${
-                    pasted.repeated === 1
-                      ? " (1 repetida se cuenta una vez)"
-                      : pasted.repeated > 1
-                        ? ` (${formatCount(pasted.repeated)} repetidas se cuentan una vez)`
-                        : ""
-                  }.`}
-            </p>
-          </div>
+          <ReferencesField
+            id={pasteId}
+            label="Pegar referencias"
+            value={draft.text}
+            onChange={(text) => onDraftChange({ ...draft, text })}
+            emptyHint="Una por línea, o separadas por coma, punto y coma, tabulador o espacio."
+            className="min-h-32"
+          />
         </div>
 
         <p className="text-sm" aria-live="polite">

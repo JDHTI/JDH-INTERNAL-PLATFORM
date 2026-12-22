@@ -7,6 +7,8 @@ import type {
   MarginRulesPermissions,
   MarginScope,
   Recompute,
+  SkuExceptionsInput,
+  SkuExceptionsReport,
   SupplierImportReport,
   SupplierInput,
   SupplierSaved,
@@ -55,6 +57,15 @@ export function importSuppliers(file: File, apply: boolean): Promise<SupplierImp
 /** 409 when an active one is the same; 422 when no product matches it. */
 export function createException(input: ExceptionInput): Promise<ExceptionSaved> {
   return apiFetch<ExceptionSaved>(`${BASE}/exceptions`, { method: "POST", body: input });
+}
+
+/** Creates or updates the exception of each reference, all in one go. Simulates unless `apply`. */
+export function saveSkuExceptions(input: SkuExceptionsInput, apply: boolean): Promise<SkuExceptionsReport> {
+  return apiFetch<SkuExceptionsReport>(`${BASE}/exceptions/skus`, {
+    method: "POST",
+    query: { apply: apply ? "true" : "false" },
+    body: input,
+  });
 }
 
 export function updateException(id: string, input: ExceptionInput): Promise<ExceptionSaved> {
