@@ -292,6 +292,18 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
   - `runBulkLoad` agrega `job_id` al reporte para poder pedirlo.
   - La tabla de la pantalla se corta en 500 errores; el archivo los trae todos.
 
+## Carga masiva: descargar con los apoyos actuales (API #243, 2026-12-22)
+
+- **Descarga:** un solo botón, «Descargar plantilla», y la casilla «Incluir los apoyos actuales». Marcada, `GET /supplier-supports/bulk/template` va con `include_supports=true` y trae los apoyos vigentes y programados del proveedor, cada uno con su «ID apoyo», para editarlos y volver a subir el archivo.
+  - Sin proveedor no descarga: muestra «Elige el proveedor para descargar la plantilla.».
+  - Salieron «Plantilla por grupo» (la plantilla general ya acepta filas con Grupo Empresarial y sin NIT) y «Descargar con datos» (la que traía «Validación»). La carga sigue leyendo la columna «Validación» de un archivo que la traiga.
+- **Menos texto:** las reglas de cada columna y de cómo se actualiza el maestro ya no están en la pantalla. Están en la hoja Instrucciones del Excel y en Reglas de negocio. Cada opción tiene una sola frase, con su consecuencia.
+- **Reporte:** cuatro cifras, «Se crean», «Se actualizan», «Se vencen» y «Quedan igual».
+  - Una renovación (fila con ID e inicio posterior) cuenta en «Se crean» y su apoyo anterior en «Se vencen».
+  - «Se vencen» suma `to_retire` (renovaciones y Validación No) y `to_expire` (los que el archivo no trae, con «Vencer los apoyos que ya no vienen»), y dice cuántos son de cada uno.
+  - Los ausentes siguen en su propia sección, al final.
+- **Nombres:** «Regional» pasa a «C.O.» y «Margen mínimo garantizado proveedor» a «Margen mínimo camarón». Un error con `field: "support_id"` se muestra como «ID apoyo».
+
 ## % Margen Garantizado: el valor es el margen garantizado óptimo (API #187, 2026-12-10)
 
 - **Valor apoyo:** en el % Margen Garantizado el «Valor apoyo» es el margen garantizado óptimo, en porcentaje (18 es 18 %). `form-schema` lo marca con `value_kind: "percent"`, `requires: ["supplier_value"]` y `value_label: "Margen garantizado óptimo"`. El campo se llama «Valor apoyo: margen garantizado óptimo (%)».

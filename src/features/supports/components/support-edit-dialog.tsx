@@ -406,7 +406,7 @@ function EditForm({
               />
             </Field>
             <Field
-              label="Margen mínimo garantizado proveedor (%)"
+              label="Margen mínimo camarón (%)"
               htmlFor={`${id}-supplier-min`}
               hint={supplierMinimumHint(generalMinimum)}
               error={supplierMinError}

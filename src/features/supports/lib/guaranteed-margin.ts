@@ -25,7 +25,7 @@ export function guaranteedValueError(value: unknown, min: unknown, general: Deci
   if (value < 0 || value >= 1) return "Va de 0 a 99,99 %.";
   const floor = toNumber(general);
   if (typeof min !== "number" && floor !== null && value <= floor) {
-    return `Sin margen mínimo propio debe ser mayor que el Mínimo apoyado por proveedor (${formatPct(floor)}), o escribe el mínimo del proveedor.`;
+    return `Sin margen mínimo propio debe ser mayor que el Mínimo apoyado por proveedor (${formatPct(floor)}), o escribe el margen mínimo camarón.`;
   }
   return null;
 }

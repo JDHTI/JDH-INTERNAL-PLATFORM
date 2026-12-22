@@ -96,14 +96,6 @@ export async function listReplacementAlerts(): Promise<ReplacementAlert[]> {
   return apiFetch<ReplacementAlert[]>("/supplier-supports/alerts");
 }
 
-/** The supplier's supports in force or programmed, with a «Validación» column to upload back. */
-export async function downloadBulkExport(supplierCode: string): Promise<void> {
-  return apiDownload("/supplier-supports/bulk/export", {
-    query: { supplier_code: supplierCode },
-    fallbackName: `apoyos-${supplierCode}.xlsx`,
-  });
-}
-
 /**
  * Every support the search finds, in the full bulk-load template (no «Validación» column), to fix
  * and upload back (API #228). Same body as the list; page, size and sort are ignored. 400 past
@@ -191,18 +183,15 @@ export async function deleteProfile(supplierCode: string): Promise<void> {
 }
 
 /**
- * The short general template by default, in BI's order with dropdowns; `full`
- * brings every field and `groups` is the business-group upload's. With a
- * supplier, it follows its profile: its headers, without the fixed columns.
+ * The short template, in BI's order with dropdowns. Empty, it follows the supplier's profile: its
+ * headers, without the fixed columns. With `includeSupports` it comes filled with the supplier's
+ * supports in force or programmed, each with its «ID apoyo», to edit and upload back (API #243;
+ * 403 without `can_manage`).
  */
-export async function downloadBulkTemplate(
-  supplierCode: string | null,
-  { full = false, groups = false }: { full?: boolean; groups?: boolean } = {}
-): Promise<void> {
-  const name = ["carga-apoyos", supplierCode, groups ? "grupos" : null, full ? "completa" : null].filter(Boolean).join("-");
+export async function downloadBulkTemplate(supplierCode: string, includeSupports: boolean): Promise<void> {
   return apiDownload("/supplier-supports/bulk/template", {
-    query: { supplier_code: supplierCode, full, groups },
-    fallbackName: `${name}.xlsx`,
+    query: { supplier_code: supplierCode, include_supports: includeSupports || undefined },
+    fallbackName: includeSupports ? `apoyos-${supplierCode}.xlsx` : `carga-apoyos-${supplierCode}.xlsx`,
   });
 }
 

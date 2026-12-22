@@ -12,7 +12,6 @@ import { Dialog, DialogFooter } from "@/shared/components/ui/dialog";
 import { Dropdown } from "@/shared/components/ui/dropdown";
 import { Switch } from "@/shared/components/ui/switch";
 import { errorMessage } from "@/shared/lib/api-client";
-import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
@@ -23,26 +22,30 @@ import {
   useFormSchema,
   useKindLabel,
   useProfile,
-  useSupportCatalogs,
 } from "../hooks/use-supports";
-import { formatDay, formatPct, formatPublishFrom, formatSupplierValue } from "../lib/format";
-import { downloadBulkErrors, downloadBulkExport, downloadBulkTemplate } from "../services/supports.service";
+import { formatDay, formatPublishFrom, formatSupplierValue } from "../lib/format";
+import { downloadBulkErrors, downloadBulkTemplate } from "../services/supports.service";
 
 import type { BulkLoadInput, BulkReport, BulkRowAction, ColumnMap, FormFieldSpec } from "../types/support.types";
 import BasePicker, { SUPPLIER_PICKER } from "@/shared/components/pickers/base-picker";
+import CheckField from "./check-field";
 import GlobalConfirmDialog from "./global-confirm-dialog";
 import PromoCheck from "./promo-check";
 
-/** The files offered: the template, by group, or the supplier's supports to validate. */
-type Download = "corta" | "grupos" | "datos";
-
 const NOT_USED = "";
-// Template columns the form schema does not list (in_form=False), so their row errors still read in Spanish.
-const TEMPLATE_ONLY_LABELS: Record<string, string> = { authorized_price: "Precio mínimo autorizado JDH" };
+// Template columns the form schema does not list, so their errors and «Columnas leídas» still read in Spanish.
+const TEMPLATE_ONLY_LABELS: Record<string, string> = {
+  authorized_price: "Precio mínimo autorizado JDH",
+  support_id: "ID apoyo",
+  validation: "Validación",
+};
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("es-CO")} ${n === 1 ? one : many}`;
 
-/** Everything the load writes: created, updated, expired as missing, and retired (crossed or Validación No). */
-const changesOf = (report: BulkReport) => report.to_create + report.to_update + report.to_expire + (report.to_retire ?? 0);
+/** Stored supports the load closes: renewed or with Validación No (`to_retire`), and the missing ones (`to_expire`). */
+const closedBy = (report: BulkReport) => (report.to_retire ?? 0) + report.to_expire;
+
+/** Everything the load writes: created, updated and closed. */
+const changesOf = (report: BulkReport) => report.to_create + report.to_update + closedBy(report);
 
 /** Header -> field chosen on screen, turned into the API's field -> headers. */
 function invert(extra: Record<string, string>): ColumnMap {
@@ -66,8 +69,6 @@ export default function BulkLoad({ area }: { area: string }) {
   const id = useId();
   useBreadcrumbLabel(`/${area}/apoyos/carga`, "Carga masiva");
   const schema = useFormSchema().data;
-  // The general «Mínimo apoyado por proveedor», for the template's hint (API #187).
-  const generalMinimum = toNumber(useSupportCatalogs().data?.supplier_minimum ?? null);
   const bulk = useBulkLoad();
   const keepMapping = useAddColumnsToProfile();
 
@@ -83,10 +84,8 @@ export default function BulkLoad({ area }: { area: string }) {
   const [reportKey, setReportKey] = useState<string | null>(null);
   const [applied, setApplied] = useState<BulkReport | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const [template, setTemplate] = useState<{ pending: Download | null; error: string | null }>({
-    pending: null,
-    error: null,
-  });
+  const [withSupports, setWithSupports] = useState(false);
+  const [template, setTemplate] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   const [mappingSaved, setMappingSaved] = useState(false);
   const [expireMissing, setExpireMissing] = useState(false);
   // On by default (Daniel, 2026-12-09): the right rows load and the wrong ones come back to fix.
@@ -177,16 +176,18 @@ export default function BulkLoad({ area }: { area: string }) {
     setGlobalError(null);
   };
 
-  // Every file is the supplier's: no template, of any kind, is handed out without one.
-  const download = async (kind: Download) => {
-    if (!supplier) return;
-    setTemplate({ pending: kind, error: null });
+  // Every file is the supplier's: no template, empty or filled, is handed out without one.
+  const download = async () => {
+    if (!supplier) {
+      setTemplate({ pending: false, error: "Elige el proveedor para descargar la plantilla." });
+      return;
+    }
+    setTemplate({ pending: true, error: null });
     try {
-      if (kind === "datos") await downloadBulkExport(supplier.value);
-      else await downloadBulkTemplate(supplier.value, { full: false, groups: kind === "grupos" });
-      setTemplate({ pending: null, error: null });
+      await downloadBulkTemplate(supplier.value, withSupports);
+      setTemplate({ pending: false, error: null });
     } catch (failure) {
-      setTemplate({ pending: null, error: errorMessage(failure) });
+      setTemplate({ pending: false, error: errorMessage(failure) });
     }
   };
 
@@ -267,62 +268,45 @@ export default function BulkLoad({ area }: { area: string }) {
             <BasePicker
               config={{ ...SUPPLIER_PICKER, label: "Proveedor" }}
               selected={supplier}
-              onSelect={setSupplier}
+              onSelect={(option) => {
+                setSupplier(option);
+                setTemplate((current) => ({ ...current, error: null }));
+              }}
               onClear={() => setSupplier(null)}
             />
             <p className="text-[13px] text-text-secondary" aria-live="polite">
               {!supplier
-                ? "Elígelo para descargar las plantillas, y si el archivo no trae la columna Cod. Proveedor. Si tiene perfil, el archivo se lee con él."
+                ? "Elígelo para descargar la plantilla, o si el archivo no trae su código."
                 : profile.isFetching
                   ? "Buscando el perfil del proveedor."
                   : profile.data
-                    ? "Tiene perfil: el archivo se lee con sus valores por defecto y sus columnas."
+                    ? "Tiene perfil: el archivo se lee con él."
                     : "No tiene perfil: el archivo se lee con los encabezados de la plantilla."}
             </p>
           </div>
-          <div className="space-y-1.5">
-            <span id={`${id}-templates`} className="block text-[13px] font-medium">Plantilla</span>
-            <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${id}-templates`} aria-describedby={`${id}-templates-hint`}>
-              <Button variant="outline" onClick={() => download("corta")} disabled={!supplier || template.pending !== null} className="max-sm:h-11">
-                <DownloadIcon aria-hidden="true" />
-                {template.pending === "corta" ? "Descargando" : "Plantilla"}
-              </Button>
-              <Button variant="outline" onClick={() => download("grupos")} disabled={!supplier || template.pending !== null} className="max-sm:h-11">
-                {template.pending === "grupos" ? "Descargando" : "Plantilla por grupo"}
-              </Button>
-              <Button variant="outline" onClick={() => download("datos")} disabled={!supplier || template.pending !== null} className="max-sm:h-11">
-                {template.pending === "datos" ? "Descargando" : "Descargar con datos"}
-              </Button>
-            </div>
-            {template.error ? (
-              <p role="alert" className="text-[13px] text-danger">{template.error}</p>
-            ) : (
-              <div id={`${id}-templates-hint`} className="space-y-1 text-[13px] text-text-secondary">
-                <p>
-                  {supplier
-                    ? `La plantilla sigue el perfil del proveedor, con listas para clase, tipo y unidad, y fechas dd/mm/aaaa. Por grupo cambia el cliente por el grupo empresarial. Con datos trae los apoyos vigentes y programados de ${supplier.label} con las columnas Observaciones y Validación: marca Sí o No (el motivo de un No va en Observaciones) y vuelve a subir el archivo aquí.`
-                    : "Elige el proveedor para descargar cualquier plantilla."}
-                </p>
-                {/* Margin columns are read in points; a cell formatted as % as it shows (API #170). */}
-                <p>
-                  Los márgenes se escriben en puntos: 15 es 15 %, 0,5 es 0,5 % y -5 es -5 %. En la plantilla esas columnas ya
-                  tienen formato %: revisa que el porcentaje que ves sea el margen.
-                </p>
-                {/* API #187: the guaranteed margin is the value; its own column is gone and the supplier minimum is optional. */}
-                <p>
-                  En el % Margen Garantizado, el Valor apoyo es el margen garantizado óptimo (18 es 18 %); ya no hay columna
-                  «Margen garantizado». El Margen mínimo garantizado proveedor es opcional: vacío toma el Mínimo apoyado por
-                  proveedor del Ajuste de criterios
-                  {generalMinimum !== null ? ` (${formatPct(generalMinimum)})` : ""}. Puede ser 0 o negativo y debe quedar por
-                  debajo del margen garantizado óptimo.
-                </p>
-                {/* API #221: the minimum price has its own template column; a file with it in Valor apoyo still loads. */}
-                <p>
-                  En el Precio mínimo autorizado, el precio va en la columna «Precio mínimo autorizado JDH»: en pesos, sin IVA,
-                  por la Unidad valor (Unidad o Caja), con SKU JDH. Un archivo que lo trae en Valor apoyo se sigue leyendo.
-                </p>
-              </div>
+          {/* What each column takes is in the file's own Instrucciones sheet, not here. */}
+          <div className="space-y-2" role="group" aria-labelledby={`${id}-template`}>
+            <span id={`${id}-template`} className="block text-[13px] font-medium">Plantilla</span>
+            <Button
+              variant="outline"
+              onClick={() => void download()}
+              disabled={template.pending}
+              aria-describedby={template.error ? `${id}-template-error` : undefined}
+              className="max-sm:h-11"
+            >
+              <DownloadIcon aria-hidden="true" />
+              {template.pending ? "Descargando" : "Descargar plantilla"}
+            </Button>
+            <span role="status" className="sr-only">{template.pending ? "Descargando la plantilla" : ""}</span>
+            {template.error && (
+              <p id={`${id}-template-error`} role="alert" className="text-[13px] text-danger">{template.error}</p>
             )}
+            <CheckField
+              checked={withSupports}
+              onChange={setWithSupports}
+              label="Incluir los apoyos actuales"
+              hint="Edítalos en Excel y vuelve a subir el archivo."
+            />
           </div>
 
           {/* The native picker's button speaks the browser's language; this one speaks Spanish. */}
@@ -351,24 +335,15 @@ export default function BulkLoad({ area }: { area: string }) {
           </div>
         </div>
 
-        <PromoCheck
-          checked={promoValue}
-          onChange={setPromo}
-          label="Incluir bodegas promocionales (grupo 23)"
-          hint="Marcado, los apoyos del archivo también aplican en pedidos desde las bodegas promocionales. Sin marcar, esos pedidos van al costo de la bodega, sin el apoyo: para clientes o proveedores que no admiten doble apoyo (promoción y apoyo a la vez)."
-        />
-
         <div className="space-y-4 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">Cómo actualiza el maestro</h3>
-          <p className="text-[13px] text-text-secondary">
-            Cada fila se busca por su llave (proveedor, NIT, SKU JDH y fecha de inicio): crea el apoyo si no existe y
-            lo actualiza si ya existe, cambiando solo las columnas que trae el archivo. Una columna que no venga
-            conserva lo guardado. El SKU Proveedor se toma del maestro de productos; solo sirve para encontrar el SKU
-            JDH cuando la fila no lo trae. Una fila con Grupo Empresarial y sin NIT crea un apoyo por cada cliente
-            activo del grupo. Si el archivo trae la columna Validación, Sí carga la fila, No vence ayer el apoyo
-            guardado con la observación de la fila, y vacío deja la fila sin tocar. Una fila que se cruza con un apoyo
-            guardado de otra fecha de inicio sale como error.
-          </p>
+          <h3 className="text-sm font-semibold">Opciones de la carga</h3>
+
+          <PromoCheck
+            checked={promoValue}
+            onChange={setPromo}
+            label="Incluir bodegas promocionales (grupo 23)"
+            hint="Sin marcar, un pedido desde esas bodegas va al costo de la bodega, sin el apoyo."
+          />
 
           <div className="flex items-start gap-3">
             <Switch
@@ -384,8 +359,8 @@ export default function BulkLoad({ area }: { area: string }) {
               </span>
               <p id={`${id}-skip-help`} className="max-w-prose text-[13px] text-text-secondary">
                 {skipInvalid
-                  ? "Las filas con error quedan por fuera, con su motivo, y el resto se carga. Después puedes descargar solo las filas con error para corregirlas y subirlas de nuevo."
-                  : "Apagado, la carga es todo o nada: con una sola fila con error no se guarda ninguna."}
+                  ? "Las filas con error quedan por fuera y el resto se carga."
+                  : "Con una sola fila con error no se guarda ninguna."}
               </p>
             </div>
           </div>
@@ -407,9 +382,7 @@ export default function BulkLoad({ area }: { area: string }) {
                 Vencer los apoyos que ya no vienen
               </span>
               <p id={`${id}-expire-help`} className="max-w-prose text-[13px] text-text-secondary">
-                Los apoyos vigentes del mismo proveedor y clase que el archivo no trae se cierran el día anterior a la
-                carga. Nada se borra. Los que aún no empiezan solo se reportan.
-                {skipInvalid && " Si alguna fila queda por fuera por error, no se vence ninguno: esa fila parecería ausente."}
+                Cierra con fecha de ayer los apoyos vigentes del mismo proveedor y clase que no estén en el archivo.
               </p>
             </div>
           </div>
@@ -565,7 +538,6 @@ function Report({
   const kindLabel = useKindLabel();
   const changes = changesOf(report);
   const excluded = report.excluded_rows ?? 0;
-  const v2 = report.to_retire !== undefined;
   const mapped = Object.entries(report.mapped_columns);
   const chosen = Object.values(extra).filter(Boolean).length;
   const fieldOptions = [{ value: NOT_USED, label: "No usar" }, ...fields.map((spec) => ({ value: spec.name, label: spec.label }))];
@@ -659,24 +631,11 @@ function Report({
       )}
 
       {(report.valid > 0 || (report.to_retire ?? 0) > 0) && (
-        <dl
-          className={cn(
-            "grid divide-y divide-border rounded-lg border border-border sm:divide-x sm:divide-y-0",
-            v2 ? "sm:grid-cols-6" : "sm:grid-cols-5"
-          )}
-        >
-          <Figure label="Nuevos" value={report.to_create} />
-          <Figure label="Se actualizan" value={report.to_update} detail="Misma llave, con cambios" />
-          <Figure label="Sin cambio" value={report.unchanged} />
-          <Figure label="Ausentes" value={report.missing} detail="Guardados que el archivo no trae" />
-          <Figure
-            label="Se vencen"
-            value={report.to_expire}
-            detail={expireMissing ? "Ausentes ya empezados" : report.missing > 0 ? "Vencer está apagado" : undefined}
-          />
-          {v2 && (
-            <Figure label="Se retiran" value={report.to_retire ?? 0} detail="Cruzados o con Validación No" />
-          )}
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+          <Figure label="Se crean" value={report.to_create} detail="Nuevos y renovados" />
+          <Figure label="Se actualizan" value={report.to_update} />
+          <Figure label="Se vencen" value={closedBy(report)} detail={closedDetail(report)} />
+          <Figure label="Quedan igual" value={report.unchanged} />
         </dl>
       )}
 
@@ -881,18 +840,24 @@ function ActionBadge({ action }: { action: BulkRowAction }) {
   return <Badge tone={shown.tone}>{shown.label}</Badge>;
 }
 
+/** Why the load closes supports: the previous one of a renewal or a Validación No, and the missing ones. */
+function closedDetail(report: BulkReport): string | undefined {
+  const parts = [
+    (report.to_retire ?? 0) > 0 && `${(report.to_retire ?? 0).toLocaleString("es-CO")} por renovación o Validación No`,
+    report.to_expire > 0 && `${report.to_expire.toLocaleString("es-CO")} que el archivo no trae`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" y ") : undefined;
+}
+
 /** "3 apoyos nuevos, 5 actualizados y 2 vencidos." Projected in the simulation, done once applied. */
 function appliedSummary(report: BulkReport, projected = false): string {
   const created = projected ? report.to_create : report.created.length;
   const updated = projected ? report.to_update : report.updated.length;
-  const expired = projected ? report.to_expire : report.expired.length;
-  const retired = projected ? (report.to_retire ?? 0) : (report.retired?.length ?? 0);
+  const closed = projected ? closedBy(report) : report.expired.length + (report.retired?.length ?? 0);
   const parts = [
-    created > 0 && count(created, "apoyo nuevo", "apoyos nuevos"),
-    updated > 0 &&
-      `${count(updated, projected ? "apoyo se actualiza" : "apoyo actualizado", projected ? "apoyos se actualizan" : "actualizados")} (misma llave, con cambios)`,
-    expired > 0 && count(expired, projected ? "ausente se vence" : "ausente vencido", projected ? "ausentes se vencen" : "ausentes vencidos"),
-    retired > 0 && count(retired, projected ? "guardado se retira" : "guardado retirado", projected ? "guardados se retiran" : "guardados retirados"),
+    created > 0 && count(created, projected ? "apoyo se crea" : "apoyo creado", projected ? "apoyos se crean" : "apoyos creados"),
+    updated > 0 && count(updated, projected ? "se actualiza" : "actualizado", projected ? "se actualizan" : "actualizados"),
+    closed > 0 && count(closed, projected ? "se vence" : "vencido", projected ? "se vencen" : "vencidos"),
   ].filter((part): part is string => Boolean(part));
   if (parts.length === 0) return projected ? "No hay cambios para guardar." : "No cambió ningún apoyo.";
   const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
@@ -901,7 +866,7 @@ function appliedSummary(report: BulkReport, projected = false): string {
 
 function Figure({ label, value, detail }: { label: string; value: number; detail?: string }) {
   return (
-    <div className="flex flex-col gap-0.5 px-3 py-2">
+    <div className="flex flex-col gap-0.5 bg-surface px-3 py-2">
       <dt className="text-[13px] text-text-secondary">{label}</dt>
       <dd className="text-lg font-semibold tabular-nums">{value.toLocaleString("es-CO")}</dd>
       {detail && <dd className="text-xs text-text-secondary">{detail}</dd>}
@@ -915,7 +880,7 @@ function Missing({ report, expireMissing }: { report: BulkReport; expireMissing:
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">
-        Ausentes{report.missing > rows.length ? ` (primeros ${rows.length} de ${report.missing.toLocaleString("es-CO")})` : ""}
+        Ausentes ({report.missing > rows.length ? `primeros ${rows.length} de ` : ""}{report.missing.toLocaleString("es-CO")})
       </h3>
       <p className="max-w-prose text-[13px] text-text-secondary">
         Apoyos vigentes o programados del mismo proveedor y clase que este archivo no trae.
