@@ -111,6 +111,16 @@ El mismo motor actualiza una lista vigente de SIESA: módulo `actualizacion-list
 - **Por cargar** (`staging-view.tsx`, `/<área>/<módulo>/por-cargar`): los ítems validados sin cargar,
   por lista. Quien valida elige la fecha de activación, descarga el Excel o el plano de la lista y
   marca la carga. Abajo, las últimas cargas.
+- **Varias listas en un archivo** (`list-updates-to-load.tsx`, API #251, solo `kind="lista"`): con dos
+  o más validadas por cargar, quien valida ve una casilla por fila y una barra con «Excel general»,
+  «Plano general» y «Marcar cargadas (N)». Mezcla actualizaciones y cotizaciones, y todas empiezan
+  marcadas. Los botones de cada fila siguen igual.
+  - **Fecha:** no se elige; cada lista sale con la suya (hoy, si ya pasó).
+  - **Marcar:** el diálogo nombra las listas y envía los ids y versiones que había al abrirlo. Avisa
+    si alguna no iba en el archivo general descargado en esa visita.
+  - **409:** no se marca ninguna; se recargan las dos secciones y se pide descargar de nuevo.
+  - **Lista nueva en la selección:** avisa que el Excel no la crea en SIESA y que se use el plano.
+  - **Límite:** cada sección muestra las primeras 100 y lo dice cuando hay más.
 - **Listas principales:** las listas 1, 001 a 005, 009, 1M, 10T, 10U, 11N, 10N, 1DR y 35P no se
   abren aquí. Van por el módulo **Listas principales** (`/bi/listas-principales`, `kind="principal"`),
   bloqueado a BI. Su vista principal es **un solo tablero con las 14 listas juntas**

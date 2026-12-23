@@ -31,6 +31,7 @@ import {
   listBillingCenters,
   listQuotationCustomerBranches,
   listQuotations,
+  markAllUploaded,
   markUploaded,
   refreshQuotation,
   removeLine,
@@ -259,6 +260,24 @@ export function useMarkUploaded(id: string) {
   return useMutation({
     mutationFn: (version: number) => markUploaded(id, version),
     onSuccess: store,
+  });
+}
+
+/**
+ * The updates of one combined file, all or none. A 409 marks none: what waits is read again, so
+ * the file is downloaded again from what is really there.
+ */
+export function useMarkAllUploaded() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (items: { id: string; version: number }[]) => markAllUploaded(items),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: quotationKeys.lists() });
+      void client.invalidateQueries({ queryKey: [...quotationKeys.all, "detail"] });
+    },
+    onError: (failure) => {
+      if (failure instanceof ApiError && failure.status === 409) void client.invalidateQueries({ queryKey: quotationKeys.lists() });
+    },
   });
 }
 
