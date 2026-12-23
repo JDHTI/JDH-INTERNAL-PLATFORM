@@ -19,6 +19,7 @@ import type {
   QuotationPermissions,
   QuotationManualSection,
   QuotationRuleSection,
+  QuotationSummary,
   QuotationWithImport,
   ReviewStatus,
   StagedList,
@@ -434,6 +435,23 @@ export function validateQuotation(id: string, version: number, options: Validate
 /** The validator confirms the files are loaded in SIESA: `cargada`. */
 export function markUploaded(id: string, version: number): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/uploaded`, { method: "POST", body: { version } });
+}
+
+/**
+ * Several updates waiting to be loaded (`pendiente_carga`), list updates and quotations alike, in
+ * one workbook or import file (API #251); 1 to 200. Each keeps its own activation date. Only who
+ * validates; 409 when one does not wait any more.
+ */
+export function downloadToLoadFile(ids: string[], format: "xlsx" | "txt"): Promise<void> {
+  return apiDownload(`${BASE}/to-load/file.${format}`, {
+    query: { id: ids },
+    fallbackName: format === "xlsx" ? "ACTUALIZACION LISTAS.xlsx" : "precios-listas.txt",
+  });
+}
+
+/** The updates of the one file are in SIESA: all or none, 409 when one changed or was already loaded. */
+export function markAllUploaded(items: { id: string; version: number }[]): Promise<QuotationSummary[]> {
+  return apiFetch<QuotationSummary[]>(`${BASE}/to-load/uploaded`, { method: "POST", body: { items } });
 }
 
 export function deleteQuotation(id: string): Promise<void> {
