@@ -50,7 +50,7 @@ export function ExpiringMark({ support }: { support: SupplierSupport }) {
   );
 }
 
-/** How many documents back the support; nothing when it has none (the "Sin soporte" filter finds those). */
+/** How many documents back the support; nothing when it has none. */
 export function AttachmentBadge({ support }: { support: SupplierSupport }) {
   const total = support.attachment_count ?? 0;
   if (total === 0) return null;

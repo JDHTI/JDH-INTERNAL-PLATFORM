@@ -313,9 +313,15 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
   - Al editar, un valor guardado que no está en la lista (correos y nombres antiguos) se muestra y se conserva.
   - En los demás tipos la edición conserva «Autorizado por» como texto libre.
 
-## Otros filtros del maestro: regional, equipo y vendedor (2026-12-22)
+## Filtros del maestro (2026-12-23)
 
-«Otros filtros» son tres controles siempre a la vista (`seller-filters.tsx` y `lib/seller-filter.ts`): «Regional del vendedor», «Equipo del vendedor» y «Vendedor». Reemplazan el constructor de condiciones que salió ese mismo día, porque recargaba la pantalla. La caja «Marca o texto del apoyo» no volvió.
+Todos los filtros van en una sola rejilla, cada uno con su etiqueta (`filter-select.tsx` para los desplegables): cinco columnas en escritorio, dos en tableta y una en teléfono. Debajo va una sola fila de acciones: a la izquierda lo que depende de los filtros o la selección, a la derecha las herramientas de la tabla.
+
+Se quitaron el rótulo «Otros filtros» y las casillas «Por revisar», «Con novedades», «Con conflictos», «Apoyos dobles» y «Sin soporte». El API sigue aceptando esos filtros y las marcas de cada fila no cambian.
+
+### Regional, equipo y vendedor (2026-12-22)
+
+Son tres controles de esa rejilla (`seller-filters.tsx` y `lib/seller-filter.ts`): «Regional del vendedor», «Equipo del vendedor» y «Vendedor». Reemplazan el constructor de condiciones que salió ese mismo día, porque recargaba la pantalla. La caja «Marca o texto del apoyo» no volvió.
 
 - **Lista:** `GET /supplier-supports/salespeople` se pide una vez y se guarda en caché. Se encadena en el navegador: la regional reduce equipos y vendedores, y el equipo reduce vendedores. Lo elegido que ya no pertenece se limpia.
 - **Qué se envía:** siempre `seller_codes`. Con vendedor, su código; si no, los de todos los que cumplen regional y equipo. Sin nada elegido no va. Una lista vacía no trae ningún apoyo.
@@ -326,9 +332,8 @@ Pedido de Daniel: que la carga suba lo que está bien, deje por fuera lo malo, d
 
 ## Apoyos dobles (2026-12-22)
 
-- **Qué son:** el mismo cliente tiene la misma referencia apoyada en dos niveles (grupo, NIT o sucursal). Aplica el más específico. No es lo mismo que «Con conflictos», que son dos apoyos del mismo nivel que se cruzan.
+- **Qué son:** el mismo cliente tiene la misma referencia apoyada en dos niveles (grupo, NIT o sucursal). Aplica el más específico. No es lo mismo que la marca «Conflicto», que son dos apoyos del mismo nivel que se cruzan.
 - **Chip en la fila:** «N apoyos para esta referencia», o «N clientes con apoyo propio» en la fila de un grupo. Abre la lista (`doubles`, hasta 20, con los que faltan), dice cuál aplica y enlaza al detalle de cada uno. El detalle trae la misma lista.
-- **Filtro «Apoyos dobles»:** envía `has_doubles: true` en la búsqueda, la descarga y las acciones masivas.
 - Solo informa: no bloquea ni pide confirmar.
 
 ## % Margen Garantizado: el valor es el margen garantizado óptimo (API #187, 2026-12-10)
