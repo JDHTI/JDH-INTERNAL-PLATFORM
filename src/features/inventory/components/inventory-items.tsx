@@ -81,7 +81,7 @@ export default function InventoryItems({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Referencias · {title}</h2>
-          <p className="text-xs text-text-secondary">Con los mismos filtros de arriba. Días en base {filters.basis === "habiles" ? "hábil" : "calendario"}.</p>
+          <p className="text-xs text-text-secondary">Con los mismos filtros de arriba. Días de inventario en días calendario.</p>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose}>
           <X aria-hidden="true" /> Cerrar

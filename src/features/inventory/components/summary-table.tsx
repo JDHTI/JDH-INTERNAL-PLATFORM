@@ -38,8 +38,7 @@ export default function SummaryTable({
   const [bySegment, setBySegment] = useState(false);
   const by = summary.by;
   const look = BREAKDOWNS.find((item) => item.key === by) ?? BREAKDOWNS[0];
-  const daysLabel = filters.basis === "habiles" ? "hábiles" : "calendario";
-  const shared = { by, filters, bySegment, segmentLabels, onOpen };
+  const shared = { by, bySegment, segmentLabels, onOpen };
 
   return (
     <div className="space-y-2">
@@ -67,8 +66,7 @@ export default function SummaryTable({
               <th scope="col" className={cn(th, "text-right")} title={`Venta a costo de los últimos ${formatCount(summary.window.calendar_days)} días`}>
                 Venta a costo
               </th>
-              {/* The basis (calendar or working days) is the filter's: the header only says it in its tooltip. */}
-              <th scope="col" className={cn(th, "text-right")} title={`Días de inventario: inventario ÷ venta a costo diaria, en días ${daysLabel}`}>
+              <th scope="col" className={cn(th, "text-right")} title="Días de inventario: inventario ÷ venta a costo diaria, en días calendario">
                 Días de inventario
               </th>
               <th scope="col" className={cn(th, "text-right")} title="Referencias agotadas con venta en la ventana">
@@ -116,7 +114,6 @@ function Row({
   total,
   name,
   by,
-  filters,
   bySegment,
   segmentLabels,
   onOpen,
@@ -125,14 +122,12 @@ function Row({
   total: boolean;
   name: string;
   by: Breakdown;
-  filters: InventoryFilters;
   bySegment: boolean;
   segmentLabels: Record<Segment, string>;
   onOpen: (row: GroupRow, total: boolean, status: ItemStatus | "", title: string) => void;
 }) {
   // A row without a value («Sin categoría») has no filter to open it with.
   const openable = total || row.key !== null;
-  const days = filters.basis === "habiles" ? row.working_days : row.days;
   const where = by === "bodega" && !total ? [row.co ? `C.O. ${row.co}` : null, row.segment ? segmentLabels[row.segment] : null].filter(Boolean).join(" · ") : null;
   const figure = (status: ItemStatus, words: string, value: number) =>
     openable ? (
@@ -164,7 +159,7 @@ function Row({
       {bySegment && SEGMENT_ORDER.map((segment) => <td key={segment} className={cn(td, "text-text-secondary")}>{formatMillions(row.stock_by_segment[segment] ?? "0")}</td>)}
       <td className={td}>{formatMillions(row.stock)}</td>
       <td className={td}>{formatMillions(row.cost)}</td>
-      <td className={td}>{formatDays(days)}</td>
+      <td className={td}>{formatDays(row.days)}</td>
       <td className={td}>{figure("agotada", "agotadas con venta", row.out_of_stock)}</td>
       <td className={td}>
         {figure("sobreinventario", "con sobreinventario", row.overstock)}

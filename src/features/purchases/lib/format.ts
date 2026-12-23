@@ -71,9 +71,11 @@ export const RECEIVED_BREAKDOWNS: { key: ReceivedBy; label: string }[] = [
   { key: "subcategoria", label: "Subcategoría" },
   { key: "linea", label: "Línea" },
   { key: "fabricante", label: "Fabricante" },
+  { key: "origen", label: "Origen" },
+  { key: "motivo", label: "Motivo" },
 ];
 
-/** The filter a row of each breakdown stands for. A month is a range, not a filter. */
+/** The filter a row of each breakdown stands for. A month is a period, not a filter. */
 export const ROW_FILTER: Partial<Record<PendingBy | ReceivedBy, keyof PurchaseFilters>> = {
   proveedor: "supplier",
   nit: "nit",
@@ -84,6 +86,8 @@ export const ROW_FILTER: Partial<Record<PendingBy | ReceivedBy, keyof PurchaseFi
   subcategoria: "subcategory",
   linea: "line",
   fabricante: "manufacturer",
+  origen: "origin",
+  motivo: "reason",
 };
 
 /** «8 · TEAM FOODS», «001 · ANTIOQUIA», or the value; the API names the rows without one. */

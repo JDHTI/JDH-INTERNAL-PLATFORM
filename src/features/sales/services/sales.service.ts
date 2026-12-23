@@ -1,14 +1,14 @@
 import { apiDownload, apiFetch } from "@/shared/lib/api-client";
 
-import type { BreakdownParams, Grain, SalesBreakdown, SalesFilters, SalesSummary } from "../types/sales.types";
+import type { BreakdownParams, SalesBreakdown, SalesFilters, SalesSummary } from "../types/sales.types";
 
 const BASE = "/sales";
 
 /** Empty values are dropped by the client; `segments` and `warehouses` go once per value. */
 function filterQuery(filters: SalesFilters) {
   return {
-    since: filters.since,
-    until: filters.until,
+    year: filters.year,
+    month: filters.month,
     co: filters.co,
     segments: filters.segments,
     warehouses: filters.warehouses,
@@ -23,8 +23,9 @@ function filterQuery(filters: SalesFilters) {
   };
 }
 
-export function getSalesSummary(filters: SalesFilters, grain: Grain): Promise<SalesSummary> {
-  return apiFetch<SalesSummary>(`${BASE}/summary`, { query: { ...filterQuery(filters), grain } });
+/** The cards and the series; the API picks the series' grain from the period. */
+export function getSalesSummary(filters: SalesFilters): Promise<SalesSummary> {
+  return apiFetch<SalesSummary>(`${BASE}/summary`, { query: filterQuery(filters) });
 }
 
 export function getSalesBreakdown(filters: SalesFilters, params: BreakdownParams): Promise<SalesBreakdown> {

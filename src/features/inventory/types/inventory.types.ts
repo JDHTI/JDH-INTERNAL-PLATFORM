@@ -5,7 +5,6 @@ export type { SortOrder };
 
 /** SIESA warehouse groups: main (BP), one-off requests (BSP), promotions and the rest. */
 export type Segment = "bp" | "bsp" | "promocional" | "otras";
-export type Basis = "calendario" | "habiles";
 export type ItemStatus = "agotada" | "sobreinventario" | "sin_venta" | "normal";
 export type ItemSort = "value" | "cost" | "days" | "qty" | "co" | "warehouse" | "sku" | "description";
 /** What each row of the table is. */
@@ -31,16 +30,14 @@ export interface InventoryFilters {
    * With neither, the API counts all but the promotional ones.
    */
   warehouses: string[];
-  window_days: number;
   overstock_days: number;
-  basis: Basis;
 }
 
+/** The sales read: always the last 30 calendar days, set by the API. */
 export interface InventoryWindow {
   since: string;
   until: string;
   calendar_days: number;
-  working_days: number;
 }
 
 export interface SegmentOption {
@@ -67,7 +64,6 @@ export interface GroupRow {
   cost: Decimal;
   /** Days of inventory in calendar days; null without sales. */
   days: Decimal | null;
-  working_days: Decimal | null;
   references_with_stock: number;
   /** References sold in the window without stock. */
   out_of_stock: number;
@@ -105,7 +101,7 @@ export interface InventoryItem {
   stock_by_segment: Partial<Record<Segment, Decimal>>;
   cost: Decimal;
   qty_sold: Decimal;
-  /** In the basis asked for. */
+  /** Calendar days. */
   days: Decimal | null;
   status: ItemStatus;
   last_sale: string | null;

@@ -18,10 +18,23 @@ export interface PurchaseFilters {
   warehouse: string;
   /** One purchase order, exactly («ODC-64102»); only a table row sets it. */
   document: string;
+  /**
+   * A whole year or one month of it. Pending orders: the day the order was
+   * placed, and a null year is every order. Purchases received: the days read.
+   */
+  year: number | null;
+  month: number | null;
+  /** Purchases received of one origin; only a row of «Origen» sets it. */
+  origin: Origin | "";
+  /** Purchases received of one SIESA reason, exactly; only a row of «Motivo» sets it. */
+  reason: string;
 }
 
+/** Where a purchase received comes from. The import's costs and the surcharges stay out of the net. */
+export type Origin = "nacional" | "importacion" | "gastos_importacion" | "sobrecostos";
+
 export type PendingBy = "proveedor" | "nit" | "co" | "bodega" | "categoria" | "subcategoria" | "linea" | "fabricante" | "orden";
-export type ReceivedBy = "mes" | "proveedor" | "nit" | "co" | "bodega" | "categoria" | "subcategoria" | "linea" | "fabricante";
+export type ReceivedBy = "mes" | "proveedor" | "nit" | "co" | "bodega" | "categoria" | "subcategoria" | "linea" | "fabricante" | "origen" | "motivo";
 export type AgeBucket = "0-15" | "16-30" | "31-60" | "61+";
 export type PendingSort = "value" | "days" | "order_date" | "document" | "co" | "supplier" | "sku";
 
@@ -104,14 +117,22 @@ export interface PendingPage {
 
 /** A row of the purchases received, or their total (`key` null). Values before VAT. */
 export interface EntryGroup {
-  /** Month «2026-11», supplier code, NIT, C.O., warehouse… */
+  /** Month «2026-11», supplier code, NIT, C.O., warehouse, origin, SIESA reason (null: «Sin motivo»)… */
   key: string | null;
   name: string | null;
+  /** National entries (EA) plus the imported goods. */
   entries: Decimal;
   /** Returns to suppliers, positive. */
   returns: Decimal;
+  /** Entries minus returns: the total of «compras». */
   net: Decimal;
-  /** Entry documents (EA). */
+  /** The imported goods, already inside `entries` and `net`. */
+  imports: Decimal;
+  /** Freight, port, customs and taxes of the imports, outside the net. */
+  import_costs: Decimal;
+  /** Purchase cost adjustments (SBC), outside the net. */
+  surcharges: Decimal;
+  /** Entry documents (EA and EAI of goods). */
   documents: number;
   orders: number;
   references: number;
@@ -127,10 +148,4 @@ export interface ReceivedSummary {
   by: ReceivedBy;
   rows: EntryGroup[];
   total: EntryGroup;
-}
-
-/** Days as «2026-01-31» (one day: since = until); empty is the API's default, January 1 to today. */
-export interface DayRange {
-  since: string;
-  until: string;
 }

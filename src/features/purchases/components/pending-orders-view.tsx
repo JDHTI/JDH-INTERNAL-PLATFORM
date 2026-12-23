@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { CloudOff, Download, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import PeriodFilter from "@/shared/components/period-filter";
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
+import { periodName } from "@/shared/lib/period";
 import { toNumber } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
@@ -17,7 +19,7 @@ import { useDownloadPending, usePendingSummary } from "../hooks/use-purchases";
 import { BUCKET_LABEL, OLD_BUCKETS, PENDING_BREAKDOWNS, ROW_FILTER, formatCount, formatDay, formatLeadDays, formatMillions, formatShare, formatWhen, rowName } from "../lib/format";
 import type { AgeBucket, PendingBy, PendingGroup, PurchaseFilters } from "../types/purchases.types";
 import PendingLines from "./pending-lines";
-import PurchaseFilterPanel, { CenterFilter, EMPTY_FILTERS, type FilterNames } from "./purchase-filters";
+import PurchaseFilterPanel, { CenterFilter, EMPTY_FILTERS, SecondField, type FilterNames } from "./purchase-filters";
 
 const th = "px-3 py-2 align-bottom";
 const td = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
@@ -76,19 +78,23 @@ export default function PendingOrdersView() {
         names={names}
         onReset={filtered ? reset : null}
         second={
-          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-5">
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
             <CenterFilter value={filters.co} onChange={(co) => change({ co })} />
-            <div className="relative md:col-span-2">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-              <Input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Proveedor, NIT, orden o referencia"
-                aria-label="Buscar por proveedor, NIT, razón social, orden, referencia o descripción"
-                className="pl-9"
-              />
-            </div>
+            {/* «Todos los años» sends no period: the pending lines of old orders too. */}
+            <PeriodFilter label="Fecha de la orden" allYears value={{ year: filters.year, month: filters.month }} onChange={(period) => change(period)} />
+            <SecondField label="Buscar" className="sm:w-auto sm:min-w-72 sm:flex-1">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Proveedor, NIT, orden o referencia"
+                  aria-label="Buscar por proveedor, NIT, razón social, orden, referencia o descripción"
+                  className="pl-9"
+                />
+              </div>
+            </SecondField>
           </div>
         }
       />
@@ -110,7 +116,9 @@ export default function PendingOrdersView() {
         </StatePanel>
       ) : (
         <div className={cn("space-y-4", query.isFetching && "opacity-60")}>
-          <p className="text-xs text-text-secondary">Foto del {formatWhen(summary.read_at)} · valores antes de IVA</p>
+          <p className="text-xs text-text-secondary">
+            Foto del {formatWhen(summary.read_at)} · órdenes de {periodName(filters)} · valores antes de IVA
+          </p>
 
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {summary.buckets.map((bucket) => {
