@@ -252,7 +252,7 @@ export default function BulkLoad({ area }: { area: string }) {
         {applied.with_conflicts > 0 && (
           <p className="mt-1">
             {count(applied.with_conflicts, "apoyo se solapa", "apoyos se solapan")} con otros de la misma regla y
-            periodo. Se guardaron igual: revísalos en el maestro con el filtro Con conflictos.
+            periodo. Se guardaron igual: en el maestro llevan la marca Conflicto.
           </p>
         )}
       </StatePanel>

@@ -651,8 +651,8 @@ function Created({
       )}
       {conflicts && (
         <p className="mt-1">
-          {many ? "Algunos tienen conflictos" : "Tiene conflictos"} con otros apoyos. Se guardó igual: revísalo en el
-          maestro con el filtro Con conflictos.
+          {many ? "Algunos tienen conflictos" : "Tiene conflictos"} con otros apoyos. Se guardó igual: en el
+          maestro lleva la marca Conflicto.
         </p>
       )}
     </StatePanel>

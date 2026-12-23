@@ -29,6 +29,8 @@ type DropdownProps = Omit<
   searchPlaceholder?: string;
   /** What the panel says when the search matches nothing. */
   emptyMessage?: string;
+  /** Lets the panel grow past a narrow trigger, so its longest option reads whole. Always on with `searchable`. */
+  growPanel?: boolean;
 };
 
 function firstEnabledIndex(options: DropdownOption[]) {
@@ -58,6 +60,7 @@ export function Dropdown({
   searchable = false,
   searchPlaceholder = "Buscar",
   emptyMessage = "Nada coincide con la búsqueda.",
+  growPanel = searchable,
   disabled,
   id,
   ...buttonProps
@@ -232,7 +235,7 @@ export function Dropdown({
           className={cn(
             "absolute top-full z-50 mt-1 rounded-md border border-border-control bg-surface shadow-lg",
             // A searchable list holds long names (suppliers): it may grow past the trigger.
-            searchable ? "left-0 w-max min-w-full max-w-[min(24rem,calc(100vw-2rem))]" : "inset-x-0"
+            growPanel ? "left-0 w-max min-w-full max-w-[min(24rem,calc(100vw-2rem))]" : "inset-x-0"
           )}
         >
           {searchable && (

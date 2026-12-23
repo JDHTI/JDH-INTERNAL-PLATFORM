@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CalendarClock, CalendarX2, CloudOff, Download, FileX2, LoaderCircle, Paperclip, RefreshCw, Trash2, UserX, X } from "lucide-react";
 
@@ -11,7 +11,6 @@ import { Button } from "@/shared/components/ui/button";
 import { Alert, type AlertSeverity } from "@/shared/components/ui/alert";
 import { Badge } from "@/shared/components/ui/badge";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
-import { Dropdown } from "@/shared/components/ui/dropdown";
 import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -40,6 +39,7 @@ import type {
 } from "../types/support.types";
 import { WITHOUT_CUSTOMER } from "../types/support.types";
 import BusinessGroupPicker from "./business-group-picker";
+import FilterSelect from "./filter-select";
 import ReplacementAlerts from "./replacement-alerts";
 import RetireDialog from "./retire-dialog";
 import SellerFilters from "./seller-filters";
@@ -109,8 +109,9 @@ const OLD_FILTER_KEYS = ["supports:other-filters", "supports:other-filters:tempo
  * the API (the table holds tens of thousands of rows); this view builds the
  * query and shows what comes back. Managers can also enable, edit and void
  * from the row menu; the API decides who may, and a 403 hides the column.
- * No column picker or condition builder: they crowded the bar (decided
- * 2026-11-20 and again 2026-12-22). «Otros filtros» are three plain controls.
+ * No column picker, condition builder or row of ticks: they crowded the bar
+ * (decided 2026-11-20, 2026-12-22 and 2026-12-23). Every filter is one labelled
+ * control in the same grid.
  */
 export default function SupportsBrowser({ view = "general" }: { view?: SupportsView }) {
   const fieldsQuery = useFilterFields();
@@ -124,7 +125,6 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const [group, setGroup] = useState<string | null>(null);
   const [branch, setBranch] = useState("");
   const branches = useCustomerMasterBranches(customerScope === "nit_sucursal" ? (customer?.value ?? null) : null);
-  const scopeId = useId();
   const [supplier, setSupplier] = useState<AutocompleteOption | null>(null);
   const [product, setProduct] = useState<AutocompleteOption | null>(null);
   const [seller, setSeller] = useState<SellerFilter>(NO_SELLER_FILTER);
@@ -142,11 +142,6 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
   const [state, setState] = useState<string>(ALL);
   const [kind, setKind] = useState<string>(ALL);
   const [scope, setScope] = useState<string>(ALL);
-  const [needsReview, setNeedsReview] = useState(false);
-  const [hasIssues, setHasIssues] = useState(false);
-  const [hasConflicts, setHasConflicts] = useState(false);
-  const [hasDoubles, setHasDoubles] = useState(false);
-  const [withoutAttachments, setWithoutAttachments] = useState(false);
   // Ticked rows, kept across pages and filters until attached or cleared.
   const [selected, setSelected] = useState<string[]>([]);
   // The version each ticked row had when ticked: a mass void or expiry sends it, so a row changed meanwhile is a 409.
@@ -199,17 +194,12 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
       product_skus: product ? [product.value] : undefined,
       // No state hides voided supports; "anulado" is the only way to list them.
       state: state === ALL ? undefined : (state as SupportStateFilter),
-      needs_review: needsReview || undefined,
-      has_issues: hasIssues || undefined,
-      has_conflicts: hasConflicts || undefined,
-      has_doubles: hasDoubles || undefined,
-      has_attachments: withoutAttachments ? false : undefined,
       ...SCOPE_FILTERS.find((option) => option.value === scope)?.filter,
       sort,
       page,
       size: PAGE_SIZE,
     };
-  }, [seller, salespeople.data, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, needsReview, hasIssues, hasConflicts, hasDoubles, withoutAttachments, sort, page, fields]);
+  }, [seller, salespeople.data, customer, customerScope, group, branch, supplier, product, state, kind, scope, view, sort, page, fields]);
 
   const search = useSupportSearch(body, sellersReady);
   // The KPIs and «Por vencer» belong to the general master, the tactical supports (decided 2026-11-20).
@@ -245,12 +235,7 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     product !== null ||
     state !== ALL ||
     kind !== ALL ||
-    scope !== ALL ||
-    needsReview ||
-    hasIssues ||
-    hasConflicts ||
-    hasDoubles ||
-    withoutAttachments;
+    scope !== ALL;
 
   // The collective upload reuses the list's filters; with none it would reach every support.
   const attachFilters: SupportSearchFilters | null = filtered && listed ? searchFiltersOf(body) : null;
@@ -288,11 +273,6 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
     setState(ALL);
     setKind(ALL);
     setScope(ALL);
-    setNeedsReview(false);
-    setHasIssues(false);
-    setHasConflicts(false);
-    setHasDoubles(false);
-    setWithoutAttachments(false);
     setPage(1);
   };
 
@@ -350,34 +330,32 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
       {view === "general" && !summary.isError && (
         <SupportKpis summary={sellersReady ? summary.data : undefined}active={state as SupportStateFilter | ""} onSelect={(next) => reset(() => setState(next))} />
       )}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[12rem_1fr_1fr_1fr]">
+      {/* Two rows of five: ten fields in the general master; nine in the temporary activities, where the customer takes two. */}
+      <div role="group" aria-label="Filtros" className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {/* What the customer filter covers; a business group's support is one row, «Todo el grupo». */}
-        <div className="min-w-0 space-y-1.5">
-          <label htmlFor={scopeId} className="block text-[13px] font-medium">Filtrar cliente por</label>
-          <Dropdown
-            id={scopeId}
-            value={customerScope}
-            onValueChange={(next) =>
-              reset(() => {
-                const scope = next as CustomerScope;
-                // A customer and a group are different pickers: switching between them starts empty.
-                if (scope === "grupo") setCustomer(null);
-                else setGroup(null);
-                setBranch("");
-                setCustomerScope(scope);
-              })
-            }
-            options={CUSTOMER_SCOPE_OPTIONS}
-          />
-        </div>
-        {customerScope === "grupo" ? (
-          <BusinessGroupPicker
-            selected={group}
-            onSelect={(next) => reset(() => setGroup(next))}
-            onClear={() => reset(() => setGroup(null))}
-          />
-        ) : (
-          <div className="min-w-0 space-y-2">
+        <FilterSelect
+          label="Filtrar cliente por"
+          value={customerScope}
+          onValueChange={(next) =>
+            reset(() => {
+              const scope = next as CustomerScope;
+              // A customer and a group are different pickers: switching between them starts empty.
+              if (scope === "grupo") setCustomer(null);
+              else setGroup(null);
+              setBranch("");
+              setCustomerScope(scope);
+            })
+          }
+          options={CUSTOMER_SCOPE_OPTIONS}
+        />
+        <div className={cn("min-w-0 space-y-2", view === "temporales" && "xl:col-span-2")}>
+          {customerScope === "grupo" ? (
+            <BusinessGroupPicker
+              selected={group}
+              onSelect={(next) => reset(() => setGroup(next))}
+              onClear={() => reset(() => setGroup(null))}
+            />
+          ) : (
             <BasePicker
               config={CUSTOMER_PICKER}
               selected={customer}
@@ -394,19 +372,19 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
                 })
               }
             />
-            {customerScope === "nit_sucursal" && customer && (
-              <BranchSelect
-                branches={branches.data ?? []}
-                value={branch}
-                onValueChange={(next) => reset(() => setBranch(next))}
-                allLabel="Elige la sucursal"
-                isLoading={branches.isPending}
-                isError={branches.isError}
-                aria-label={`Sucursal de ${customer.label}`}
-              />
-            )}
-          </div>
-        )}
+          )}
+          {customerScope === "nit_sucursal" && customer && (
+            <BranchSelect
+              branches={branches.data ?? []}
+              value={branch}
+              onValueChange={(next) => reset(() => setBranch(next))}
+              allLabel="Elige la sucursal"
+              isLoading={branches.isPending}
+              isError={branches.isError}
+              aria-label={`Sucursal de ${customer.label}`}
+            />
+          )}
+        </div>
         <BasePicker
           config={SUPPLIER_PICKER}
           selected={supplier}
@@ -419,119 +397,96 @@ export default function SupportsBrowser({ view = "general" }: { view?: SupportsV
           onSelect={(option) => reset(() => setProduct(option))}
           onClear={() => reset(() => setProduct(null))}
         />
-      </div>
-
-      <SellerFilters value={seller} onChange={(next) => reset(() => setSeller(next))} people={salespeople} />
-
-      {/* State, class and scope on the left; the table's own tools on the right, in the same row. */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <Dropdown
-          className="lg:w-44"
-          value={state}
-          onValueChange={(value) => reset(() => setState(value))}
-          options={stateOptions}
-          aria-label="Filtrar por estado"
-        />
+        <FilterSelect label="Estado" value={state} onValueChange={(value) => reset(() => setState(value))} options={stateOptions} />
         {/* The temporary activities are a single class: their view has nothing to choose here. */}
         {view === "general" && (
-          <Dropdown
-            className="lg:w-56"
-            value={kind}
-            onValueChange={(value) => reset(() => setKind(value))}
-            options={kindOptions}
-            aria-label="Filtrar por clase de apoyo"
-          />
+          <FilterSelect label="Clase de apoyo" value={kind} onValueChange={(value) => reset(() => setKind(value))} options={kindOptions} />
         )}
-        <Dropdown
-          className="lg:w-56"
+        <FilterSelect
+          label="Alcance"
           value={scope}
           onValueChange={(value) => reset(() => setScope(value))}
           options={[{ value: ALL, label: "Todos los alcances" }, ...SCOPE_FILTERS.map(({ value, label }) => ({ value, label }))]}
-          aria-label="Filtrar por alcance: a quién y a qué aplica"
         />
-        {canWrite && (
-          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-            <Button variant="outline" size="sm" className="max-md:h-11" disabled={!sellersReady} onClick={() => setBulkAttach({ document: null })}>
-              <Paperclip aria-hidden="true" />
-              Adjuntar soporte
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="max-md:h-11"
-              disabled={exportFiltered.isPending || !listed}
-              aria-busy={exportFiltered.isPending}
-              onClick={() =>
-                exportFiltered.mutate(body, {
-                  onError: (error) => setNotice({ severity: "danger", message: errorMessage(error) }),
-                })
-              }
-            >
-              {exportFiltered.isPending ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Download aria-hidden="true" />
-              )}
-              {exportFiltered.isPending ? "Descargando…" : filtered ? "Descargar lo filtrado" : "Descargar todo"}
-            </Button>
-            <InfoPopover label="Cómo corregir apoyos descargados" iconOnly>
-              Descarga los apoyos de la lista en la plantilla de carga, cada uno con su ID. Corrige el archivo y súbelo por
-              Carga masiva. Si pasas la fecha inicio a más tarde, se crea un apoyo nuevo y el anterior se vence el día antes.
-            </InfoPopover>
-          </div>
-        )}
+        <SellerFilters value={seller} onChange={(next) => reset(() => setSeller(next))} people={salespeople} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <Check label="Por revisar" checked={needsReview} onChange={(value) => reset(() => setNeedsReview(value))} />
-        <Check label="Con novedades" checked={hasIssues} onChange={(value) => reset(() => setHasIssues(value))} />
-        <Check label="Con conflictos" checked={hasConflicts} onChange={(value) => reset(() => setHasConflicts(value))} />
-        <Check label="Apoyos dobles" checked={hasDoubles} onChange={(value) => reset(() => setHasDoubles(value))} />
-        <Check label="Sin soporte" checked={withoutAttachments} onChange={(value) => reset(() => setWithoutAttachments(value))} />
-        {canWrite && selected.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-canvas-subtle py-0.5 pl-2 pr-0.5 tabular-nums">
-            {selected.length === 1 ? "1 seleccionado" : `${selected.length} seleccionados`}
-            <button
-              type="button"
-              onClick={() => {
-                setSelected([]);
-                setSelectedVersions({});
-              }}
-              aria-label="Quitar la selección"
-              className="flex size-6 items-center justify-center rounded-sm text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          </span>
-        )}
-        {/* Actions that depend on what is listed or ticked stay with the quick filters. */}
-        <span className="flex flex-wrap items-center gap-2 md:ml-auto">
-        {canWrite && (alerts.data?.length ?? 0) > 0 && (
-          <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setAlertsOpen(true)}>
-            <CalendarClock aria-hidden="true" />
-            Programados
-            <Badge tone="warning" className="tabular-nums">{alerts.data?.length}</Badge>
-          </Button>
-        )}
-        {canWrite && (selected.length > 0 || filtered) && (
-          <Button variant="outline" size="sm" className="max-md:h-11" disabled={!sellersReady || (selected.length === 0 && !listed)} onClick={() => setRetireOpen(true)}>
-            <CalendarX2 aria-hidden="true" />
-            Anular o vencer
-          </Button>
-        )}
-        {canDelete && (selected.length > 0 || filtered) && (
-          <Button variant="danger" size="sm" className="max-md:h-11" disabled={!sellersReady || (selected.length === 0 && !listed)} onClick={() => setDeleteOpen(true)}>
-            <Trash2 aria-hidden="true" />
-            Eliminar
-          </Button>
-        )}
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Limpiar filtros
-          </Button>
-        )}
-        </span>
-      </div>
+      {/* What depends on the filters or the ticked rows comes and goes on the left, so the table's own tools on the right stay put. */}
+      {(canWrite || filtered) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {canWrite && selected.length > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-canvas-subtle py-0.5 pl-2 pr-0.5 tabular-nums">
+              {selected.length === 1 ? "1 seleccionado" : `${selected.length} seleccionados`}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected([]);
+                  setSelectedVersions({});
+                }}
+                aria-label="Quitar la selección"
+                className="flex size-6 items-center justify-center rounded-sm text-text-secondary hover:bg-surface hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {canWrite && (selected.length > 0 || filtered) && (
+            <Button variant="outline" size="sm" className="max-md:h-11" disabled={!sellersReady || (selected.length === 0 && !listed)} onClick={() => setRetireOpen(true)}>
+              <CalendarX2 aria-hidden="true" />
+              Anular o vencer
+            </Button>
+          )}
+          {canDelete && (selected.length > 0 || filtered) && (
+            <Button variant="danger" size="sm" className="max-md:h-11" disabled={!sellersReady || (selected.length === 0 && !listed)} onClick={() => setDeleteOpen(true)}>
+              <Trash2 aria-hidden="true" />
+              Eliminar
+            </Button>
+          )}
+          {filtered && (
+            <Button variant="ghost" size="sm" className="max-md:h-11" onClick={clearFilters}>
+              Limpiar filtros
+            </Button>
+          )}
+          {canWrite && (
+            <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+              {(alerts.data?.length ?? 0) > 0 && (
+                <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setAlertsOpen(true)}>
+                  <CalendarClock aria-hidden="true" />
+                  Programados
+                  <Badge tone="warning" className="tabular-nums">{alerts.data?.length}</Badge>
+                </Button>
+              )}
+              <Button variant="outline" size="sm" className="max-md:h-11" disabled={!sellersReady} onClick={() => setBulkAttach({ document: null })}>
+                <Paperclip aria-hidden="true" />
+                Adjuntar soporte
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                disabled={exportFiltered.isPending || !listed}
+                aria-busy={exportFiltered.isPending}
+                onClick={() =>
+                  exportFiltered.mutate(body, {
+                    onError: (error) => setNotice({ severity: "danger", message: errorMessage(error) }),
+                  })
+                }
+              >
+                {exportFiltered.isPending ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download aria-hidden="true" />
+                )}
+                {exportFiltered.isPending ? "Descargando…" : filtered ? "Descargar lo filtrado" : "Descargar todo"}
+              </Button>
+              <InfoPopover label="Cómo corregir apoyos descargados" iconOnly>
+                Descarga los apoyos de la lista en la plantilla de carga, cada uno con su ID. Corrige el archivo y súbelo por
+                Carga masiva. Si pasas la fecha inicio a más tarde, se crea un apoyo nuevo y el anterior se vence el día antes.
+              </InfoPopover>
+            </div>
+          )}
+        </div>
+      )}
 
       {notice && <Alert severity={notice.severity} onDismiss={() => setNotice(null)}>{notice.message}</Alert>}
 
@@ -840,28 +795,6 @@ function RowCheck({ support, checked, disabled, onChange }: { support: SupplierS
         aria-label={`Seleccionar el apoyo de ${support.supplier_name ?? "proveedor"}${support.product_sku ? `, SKU ${support.product_sku}` : ""}`}
         className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
-    </label>
-  );
-}
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <label className="inline-flex min-h-8 items-center gap-2 max-md:min-h-11">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      />
-      {label}
     </label>
   );
 }
