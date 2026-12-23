@@ -15,10 +15,11 @@ import {
   getScopeOptions,
   importSuppliers,
   recomputeMargins,
+  saveSkuExceptions,
   saveSupplier,
   updateException,
 } from "../services/margin-rules.service";
-import type { ExceptionInput, MarginScope, SupplierInput } from "../types/margin-rules.types";
+import type { ExceptionInput, MarginScope, SkuExceptionsInput, SupplierInput } from "../types/margin-rules.types";
 
 export const marginRulesKeys = {
   all: ["margin-rules"] as const,
@@ -94,6 +95,15 @@ export function useSaveException() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string | null; input: ExceptionInput }) => (id ? updateException(id, input) : createException(input)),
     onSettled: invalidate,
+  });
+}
+
+/** The exceptions of many references: only applying them changes anything. */
+export function useSaveSkuExceptions() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ input, apply }: { input: SkuExceptionsInput; apply: boolean }) => saveSkuExceptions(input, apply),
+    onSettled: (_report, _error, { apply }) => (apply ? invalidate() : undefined),
   });
 }
 

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { parseReferenceText } from "../lib/format";
+import { parseReferenceText } from "@/shared/lib/references";
+
 import type { ImportResult, LineImport, Quotation } from "../types/quotations.types";
 import { useAddLines } from "./use-quotations";
 
