@@ -9,10 +9,11 @@ export type SalesBy = "co" | "bodega" | "categoria" | "subcategoria" | "linea" |
 export type SalesSort = "sales" | "cost" | "margin" | "margin_pct" | "qty" | "key";
 export type Discounts = "excluir" | "incluir";
 
-/** Empty strings are «every value»; empty dates are January 1 to today. */
+/** Empty strings are «every value»; an empty C.O. is «Nacional». */
 export interface SalesFilters {
-  since: string;
-  until: string;
+  /** A whole year, or one month of it (the current one ends today). */
+  year: number;
+  month: number | null;
   co: string;
   /** Whole warehouse segments; with neither these nor `warehouses`, every warehouse. */
   segments: Segment[];
@@ -45,8 +46,9 @@ export interface SalesPeriod extends SalesTotals {
 }
 
 export interface SalesSummary {
-  /** The filters as applied: the dates come filled with the defaults. */
+  /** The days the year or month read. */
   filters: { since: string; until: string };
+  /** Chosen by the API: by day for one month, by month for a year. */
   grain: Grain;
   totals: SalesTotals;
   periods: SalesPeriod[];

@@ -10,6 +10,7 @@ import OptionFilter from "@/shared/components/option-filter";
 import BasePicker, { SUPPLIER_PICKER, type BasePickerConfig } from "@/shared/components/pickers/base-picker";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/lib/utils";
 
 import type { PurchaseFilters } from "../types/purchases.types";
 
@@ -23,13 +24,19 @@ export const EMPTY_FILTERS: PurchaseFilters = {
   nit: "",
   warehouse: "",
   document: "",
+  year: new Date().getFullYear(),
+  month: null,
+  origin: "",
+  reason: "",
 };
 
 /** The filters only a table row sets, shown as chips because no field holds them. */
-const ROW_ONLY: { key: "nit" | "warehouse" | "document"; label: string }[] = [
+const ROW_ONLY: { key: "nit" | "warehouse" | "document" | "origin" | "reason"; label: string }[] = [
   { key: "nit", label: "NIT" },
   { key: "warehouse", label: "Bodega" },
   { key: "document", label: "Orden" },
+  { key: "origin", label: "Origen" },
+  { key: "reason", label: "Motivo" },
 ];
 
 /** Names for values a table row set, which no field lists (a NIT, a supplier the picker never searched). */
@@ -54,8 +61,8 @@ function groupValues(groups: ProductGroup[], filters: PurchaseFilters, field: Gr
  * The product filters of the purchase views, in the area's order: Subcategoría,
  * Línea, Fabricante, Categoría and Proveedor, with the values of
  * `GET /inventory/options`. The three groups narrow each other both ways. The
- * second row (C.O., search, months) is the view's own. A NIT, a warehouse or
- * an order, set only from a table row, shows as a chip.
+ * second row (C.O., period, search) is the view's own. A NIT, a warehouse, an
+ * order, an origin or a reason, set only from a table row, shows as a chip.
  */
 export default function PurchaseFilterPanel({
   label,
@@ -137,7 +144,8 @@ export default function PurchaseFilterPanel({
               {ROW_ONLY.filter((item) => filters[item.key]).map((item) => {
                 const value = filters[item.key];
                 const named = names[item.key];
-                const text = `${item.label}: ${value}${named && named !== value ? ` · ${named}` : ""}`;
+                // An origin's code («gastos_importacion») says nothing next to its name.
+                const text = item.key === "origin" ? `${item.label}: ${named ?? value}` : `${item.label}: ${value}${named && named !== value ? ` · ${named}` : ""}`;
                 return (
                   <li key={item.key}>
                     <button
@@ -175,17 +183,31 @@ export default function PurchaseFilterPanel({
   );
 }
 
-/** The C.O. dropdown of the second row: «Nacional» or one of the active centers. */
+/** The C.O. dropdown of the second row, its label on top: «Nacional» (every center, the default) or one of the active centers. */
 export function CenterFilter({ value, onChange }: { value: string; onChange: (co: string) => void }) {
   const options = useInventoryOptions();
   return (
-    <OptionFilter
-      label="Centro de operación"
-      allLabel="Nacional"
-      value={value}
-      options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
-      loading={options.isPending}
-      onChange={onChange}
-    />
+    <SecondField label="Centro de operación" className="sm:w-56">
+      <OptionFilter
+        label="Centro de operación"
+        allLabel="Nacional"
+        value={value}
+        options={(options.data?.centers ?? []).map((center) => ({ value: center.code, label: `${center.code} · ${center.name}` }))}
+        loading={options.isPending}
+        onChange={onChange}
+      />
+    </SecondField>
+  );
+}
+
+/** A field of the second row: the label on top and the control under it, so the row lines up with the period's two lists. */
+export function SecondField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("w-full space-y-1", className)}>
+      <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
+        {label}
+      </span>
+      {children}
+    </div>
   );
 }

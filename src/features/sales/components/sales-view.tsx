@@ -10,13 +10,11 @@ import { SEGMENT_ORDER } from "@/features/inventory/lib/format";
 import type { Segment } from "@/features/inventory/types/inventory.types";
 import FilterPanel from "@/shared/components/filter-panel";
 import OptionFilter from "@/shared/components/option-filter";
+import PeriodFilter from "@/shared/components/period-filter";
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
-import { DateRangePicker } from "@/shared/components/ui/date-range-picker";
 import { Switch } from "@/shared/components/ui/switch";
-import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
-import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 
 import { useSalesSummary } from "../hooks/use-sales";
@@ -25,8 +23,8 @@ import type { Grain, SalesFilters } from "../types/sales.types";
 import SalesBreakdownTable, { type FilterNames } from "./sales-breakdown";
 
 const DEFAULTS: SalesFilters = {
-  since: "",
-  until: "",
+  year: new Date().getFullYear(),
+  month: null,
   co: "",
   // Every warehouse, as the API counts with none chosen; the picker always keeps one.
   segments: SEGMENT_ORDER,
@@ -42,24 +40,19 @@ const DEFAULTS: SalesFilters = {
 };
 
 const SEGMENT_FALLBACK: Record<Segment, string> = { bp: "BP", bsp: "BSP", promocional: "Promocionales", otras: "Otras" };
-const GRAINS: { key: Grain; label: string }[] = [
-  { key: "dia", label: "Día" },
-  { key: "mes", label: "Mes" },
-  { key: "anio", label: "Año" },
-];
 const PERIOD_COLUMN: Record<Grain, string> = { dia: "Día", mes: "Mes", anio: "Año" };
 
 /**
- * Ventas y márgenes: the sale, its cost and the gross margin before VAT, by
- * day, month or year, and by C.O., warehouse, product group, channel or
- * reference. A row of the breakdown narrows the whole screen to it.
+ * Ventas y márgenes: the sale, its cost and the gross margin before VAT of a
+ * year (by month) or one month (by day), and by C.O., warehouse, product
+ * group, channel or reference. A row of the breakdown narrows the whole
+ * screen to it.
  */
 export default function SalesView() {
   const [filters, setFilters] = useState<SalesFilters>(DEFAULTS);
   const [names, setNames] = useState<FilterNames>({});
-  const [grain, setGrain] = useState<Grain>("mes");
   const options = useInventoryOptions();
-  const query = useSalesSummary(filters, grain);
+  const query = useSalesSummary(filters);
   const summary = query.data;
 
   const change = (patch: Partial<SalesFilters>) => setFilters((current) => ({ ...current, ...patch }));
@@ -78,14 +71,7 @@ export default function SalesView() {
     return labels;
   }, [options.data]);
 
-  // The range shown: the one picked, or the API's default it answered with (January 1 to today).
-  const today = toIso(new Date());
-  const shownRange = filters.since
-    ? { from: filters.since, to: filters.until }
-    : summary
-      ? { from: summary.filters.since, to: summary.filters.until }
-      : {};
-
+  const grain = summary?.grain ?? "mes";
   const margin = summary?.totals.margin_pct ?? null;
 
   return (
@@ -111,19 +97,11 @@ export default function SalesView() {
                   onChange={(co) => change({ co })}
                 />
               </div>
-              <div className="w-full space-y-1 sm:w-72">
-                <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
-                  Fecha
-                </span>
-                {/* Clearing the range goes back to the API's default, January 1 to today. */}
-                <DateRangePicker
-                  label="Fecha de la venta"
-                  value={shownRange}
-                  max={today}
-                  placeholder="Del 1 de enero a hoy"
-                  onChange={(next) => change({ since: next.from ?? "", until: next.to ?? "" })}
-                />
-              </div>
+              <PeriodFilter
+                label="Fecha de la venta"
+                value={{ year: filters.year, month: filters.month }}
+                onChange={(next) => change({ year: next.year ?? DEFAULTS.year, month: next.month })}
+              />
               <div className="space-y-1">
                 <span className="block text-xs font-medium text-text-secondary" aria-hidden="true">
                   Descuentos comerciales
@@ -196,7 +174,7 @@ export default function SalesView() {
             <p role="status" className="flex items-start gap-2 rounded-lg border border-border bg-surface p-3 text-sm">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
               <span>
-                Meses sin copiar todavía: {summary.missing_months.map(formatMonthName).join(", ")}. Las cifras del rango no los incluyen.
+                Meses sin copiar todavía: {summary.missing_months.map(formatMonthName).join(", ")}. Las cifras del período no los incluyen.
               </span>
             </p>
           )}
@@ -214,15 +192,8 @@ export default function SalesView() {
           </dl>
 
           <section aria-label="Ventas por período" className="space-y-3 rounded-lg border border-border bg-surface p-4">
-            <header className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Por período</h2>
-              <div role="group" aria-label="Período" className="flex gap-2">
-                {GRAINS.map((item) => (
-                  <ToggleChip key={item.key} active={grain === item.key} onClick={() => setGrain(item.key)}>
-                    {item.label}
-                  </ToggleChip>
-                ))}
-              </div>
+            <header>
+              <h2 className="text-sm font-semibold">{grain === "dia" ? "Por día" : "Por mes"}</h2>
             </header>
             <div className="max-h-[28rem] overflow-auto">
               <table className="w-full min-w-[36rem] text-left text-sm">

@@ -10,7 +10,6 @@ import StatePanel from "@/shared/components/state-panel";
 import type { AutocompleteOption } from "@/shared/components/ui/autocomplete";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { Segmented } from "@/shared/components/ui/segmented";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -33,13 +32,9 @@ const DEFAULTS: InventoryFilters = {
   channel: "",
   segments: DEFAULT_SEGMENTS,
   warehouses: [],
-  window_days: 90,
   overstock_days: 60,
-  basis: "calendario",
 };
 
-const WINDOW_SUGGESTIONS = [30, 60, 90, 180];
-const MAX_WINDOW = 365;
 const SEGMENT_FALLBACK: Record<Segment, string> = { bp: "BP", bsp: "BSP", promocional: "Promocionales", otras: "Otras" };
 const SUPPLIER_FILTER: BasePickerConfig = { ...SUPPLIER_PICKER, placeholder: "Proveedor: nombre o código" };
 
@@ -95,8 +90,8 @@ function detailOf(filters: InventoryFilters, by: Breakdown, row: GroupRow, total
 }
 
 /**
- * Inventarios: the stock today against the cost of its sales in a window of
- * days, by C.O., warehouse or product group. The table opens the references
+ * Inventarios: the stock today against the cost of its sales in the last 30
+ * calendar days, by C.O., warehouse or product group. The table opens the references
  * behind any of its rows and figures.
  */
 export default function InventoryView() {
@@ -106,7 +101,7 @@ export default function InventoryView() {
   // The row opened, kept as the row and its breakdown so the detail follows later filter changes.
   const [detail, setDetail] = useState<{ by: Breakdown; row: GroupRow; total: boolean; status: ItemStatus | ""; title: string } | null>(null);
   const options = useInventoryOptions();
-  // The two day fields ask while typing: the request waits for the number to settle.
+  // The overstock field asks while typing: the request waits for the number to settle.
   const applied = useDebouncedValue(filters, 350);
   const query = useInventorySummary(applied, by);
   const summary = query.data;
@@ -214,25 +209,7 @@ export default function InventoryView() {
                 onChange={(co) => change({ co })}
               />
             </Field>
-            <DaysField
-              label="Ventana de venta"
-              value={filters.window_days}
-              max={MAX_WINDOW}
-              suggestions={WINDOW_SUGGESTIONS}
-              onChange={(window_days) => change({ window_days })}
-            />
             <DaysField label="Sobreinventario desde" value={filters.overstock_days} max={9999} onChange={(overstock_days) => change({ overstock_days })} />
-            <Field label="Días">
-              <Segmented
-                label="Días"
-                value={filters.basis}
-                options={[
-                  { value: "calendario", label: "Calendario" },
-                  { value: "habiles", label: "Hábiles", title: "Lunes a sábado, sin festivos de Colombia" },
-                ]}
-                onChange={(basis) => change({ basis })}
-              />
-            </Field>
             <div className="w-full">
               <WarehousePicker
                 value={{ segments: filters.segments, warehouses: filters.warehouses }}
@@ -246,7 +223,7 @@ export default function InventoryView() {
         }
         end={
           !isDefault(filters) && (
-            <Button variant="ghost" size="sm" onClick={reset} title="Vuelve a los valores por defecto: Nacional, 90 días, sobreinventario desde 60 y sin promocionales">
+            <Button variant="ghost" size="sm" onClick={reset} title="Vuelve a los valores por defecto: Nacional, sobreinventario desde 60 días y sin promocionales">
               Limpiar filtros
             </Button>
           )
@@ -301,8 +278,7 @@ export default function InventoryView() {
             }
           />
           <p className="text-xs text-text-secondary">
-            Ventana: {formatDay(summary.window.since)} – {formatDay(summary.window.until)} ({summary.window.calendar_days} días calendario,{" "}
-            {summary.window.working_days} hábiles)
+            Venta de los últimos {summary.window.calendar_days} días (del {formatDay(summary.window.since)} al {formatDay(summary.window.until)})
             {summary.stock_taken_at && <> · foto de inventario {formatTaken(summary.stock_taken_at)}</>}
           </p>
         </section>
@@ -329,18 +305,16 @@ function DaysField({
   label,
   value,
   max,
-  suggestions = [],
   onChange,
 }: {
   label: string;
   value: number;
   max: number;
-  suggestions?: number[];
   onChange: (next: number) => void;
 }) {
   const [text, setText] = useState(String(value));
   const [last, setLast] = useState(value);
-  // A value set from outside (a suggestion, «Limpiar filtros») replaces what was typed.
+  // A value set from outside («Limpiar filtros») replaces what was typed.
   if (value !== last) {
     setLast(value);
     setText(String(value));
@@ -350,39 +324,29 @@ function DaysField({
 
   return (
     <Field label={label}>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={max}
-            value={text}
-            aria-label={`${label}, en días`}
-            aria-invalid={invalid || undefined}
-            className="w-24 pr-10 tabular-nums"
-            onChange={(event) => {
-              const next = event.target.value;
-              setText(next);
-              const number = Number(next);
-              if (next !== "" && Number.isInteger(number) && number >= 1 && number <= max) {
-                setLast(number);
-                onChange(number);
-              }
-            }}
-          />
-          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-secondary" aria-hidden="true">
-            días
-          </span>
-        </div>
-        {suggestions.length > 0 && (
-          <Segmented
-            label={`${label}: atajos`}
-            value={suggestions.includes(value) ? String(value) : ""}
-            options={suggestions.map((days) => ({ value: String(days), label: String(days) }))}
-            onChange={(days) => onChange(Number(days))}
-          />
-        )}
+      <div className="relative">
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={max}
+          value={text}
+          aria-label={`${label}, en días`}
+          aria-invalid={invalid || undefined}
+          className="w-24 pr-10 tabular-nums"
+          onChange={(event) => {
+            const next = event.target.value;
+            setText(next);
+            const number = Number(next);
+            if (next !== "" && Number.isInteger(number) && number >= 1 && number <= max) {
+              setLast(number);
+              onChange(number);
+            }
+          }}
+        />
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-secondary" aria-hidden="true">
+          días
+        </span>
       </div>
       {invalid && <p className="text-xs text-danger">Entre 1 y {max}.</p>}
     </Field>

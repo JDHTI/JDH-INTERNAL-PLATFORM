@@ -31,6 +31,8 @@ type DropdownProps = Omit<
   emptyMessage?: string;
   /** Lets the panel grow past a narrow trigger, so its longest option reads whole. Always on with `searchable`. */
   growPanel?: boolean;
+  /** Classes for the trigger itself (`className` goes to the wrapper), such as the phone height of a filter row. */
+  triggerClassName?: string;
 };
 
 function firstEnabledIndex(options: DropdownOption[]) {
@@ -61,6 +63,7 @@ export function Dropdown({
   searchPlaceholder = "Buscar",
   emptyMessage = "Nada coincide con la búsqueda.",
   growPanel = searchable,
+  triggerClassName,
   disabled,
   id,
   ...buttonProps
@@ -205,7 +208,8 @@ export function Dropdown({
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           size === "sm" ? "h-8 px-2 text-xs" : "h-9 px-2.5 text-sm",
           // Room for the clear button, which sits at the right edge, after the chevron.
-          clearable && value && "pr-9"
+          clearable && value && "pr-9",
+          triggerClassName
         )}
       >
         <span className={cn("min-w-0 truncate", !selectedOption && "text-text-secondary")}>

@@ -4,58 +4,60 @@ import { useState } from "react";
 import { CloudOff, Download, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import PeriodFilter from "@/shared/components/period-filter";
 import StatePanel from "@/shared/components/state-panel";
 import { Button } from "@/shared/components/ui/button";
-import { DateRangePicker } from "@/shared/components/ui/date-range-picker";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
 import { toNumber } from "@/shared/lib/format";
-import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 
 import { useDownloadReceived, useReceivedSummary } from "../hooks/use-purchases";
 import { RECEIVED_BREAKDOWNS, ROW_FILTER, formatAverageDays, formatCount, formatDay, formatMillions, formatMonth, rowName } from "../lib/format";
-import type { EntryGroup, DayRange, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
+import type { EntryGroup, PurchaseFilters, ReceivedBy } from "../types/purchases.types";
 import PurchaseFilterPanel, { CenterFilter, EMPTY_FILTERS, type FilterNames } from "./purchase-filters";
 
 const th = "px-3 py-2 align-bottom";
 const td = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
-const EMPTY_RANGE: DayRange = { since: "", until: "" };
+// The two columns outside the net, set apart from the ones that add up to it.
+const apart = "border-l border-border";
+
+/** A row's name: an origin by its Spanish name, a reason as SIESA writes it, a month as «Nov 26». */
+function entryName(row: EntryGroup, by: ReceivedBy): string {
+  if (by === "mes" && row.key) return formatMonth(row.key);
+  if (by === "origen") return row.name ?? row.key ?? "Sin origen";
+  if (by === "motivo") return row.key ?? row.name ?? "Sin motivo";
+  return rowName(row.key, row.name);
+}
 
 /**
- * Compras ingresadas: the warehouse entries (EA) less the returns to
- * suppliers (DE), before VAT, for a range of months. A row's name narrows the
- * view to it and turns the table: a month opens its suppliers, anything else
- * its months.
+ * Compras ingresadas: the warehouse entries (EA) and the imported goods less
+ * the returns to suppliers (DE), before VAT, for a year or one month. The
+ * import's costs and the surcharges show apart, outside the net. A row's name
+ * narrows the view to it and turns the table: a month opens its suppliers,
+ * anything else its months.
  */
 export default function ReceivedPurchasesView() {
   const [filters, setFilters] = useState<PurchaseFilters>(EMPTY_FILTERS);
   const [names, setNames] = useState<FilterNames>({});
-  const [range, setRange] = useState<DayRange>(EMPTY_RANGE);
   const [by, setBy] = useState<ReceivedBy>("mes");
-  const query = useReceivedSummary(filters, range, by);
+  const query = useReceivedSummary(filters, by);
   const summary = query.data;
   const download = useDownloadReceived();
 
   const change = (patch: Partial<PurchaseFilters>) => setFilters((current) => ({ ...current, ...patch }));
-  const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS) || range.since !== "" || range.until !== "";
+  const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
   const reset = () => {
     setFilters(EMPTY_FILTERS);
     setNames({});
-    setRange(EMPTY_RANGE);
   };
-
-  // The range shown: the one picked, or the API's default it answered with (January 1 to today).
-  const today = toIso(new Date());
-  const shownRange = range.since ? { from: range.since, to: range.until } : summary ? { from: summary.since, to: summary.until } : {};
 
   const drill = (row: EntryGroup) => {
     if (row.key === null) return;
     if (by === "mes") {
-      // A month's row becomes its days; the API cuts a future end at today.
+      // A month's row becomes that month, by supplier.
       const [year, month] = row.key.split("-").map(Number);
-      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      setRange({ since: `${row.key}-01`, until: `${row.key}-${String(last).padStart(2, "0")}` });
+      change({ year, month });
       setBy("proveedor");
       return;
     }
@@ -78,15 +80,12 @@ export default function ReceivedPurchasesView() {
         names={names}
         onReset={filtered ? reset : null}
         second={
-          <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-5">
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
             <CenterFilter value={filters.co} onChange={(co) => change({ co })} />
-            {/* One shared range picker: today, a single day or any range. Clearing it goes back to January 1 – today. */}
-            <DateRangePicker
+            <PeriodFilter
               label="Fecha de la entrada"
-              value={shownRange}
-              max={today}
-              placeholder="Del 1 de enero a hoy"
-              onChange={(next) => setRange({ since: next.from ?? "", until: next.to ?? "" })}
+              value={{ year: filters.year, month: filters.month }}
+              onChange={(period) => change({ year: period.year ?? EMPTY_FILTERS.year, month: period.month })}
             />
           </div>
         }
@@ -115,13 +114,17 @@ export default function ReceivedPurchasesView() {
             </p>
           )}
           <p className="text-xs text-text-secondary">
-            Entradas de almacén de SIESA (EA) menos devoluciones a proveedor (DE), antes de IVA
+            Entradas de almacén de SIESA (EA) y mercancía importada, menos devoluciones a proveedor (DE), antes de IVA · del {formatDay(summary.since)} al{" "}
+            {formatDay(summary.until)}
             {summary.data_until && <> · datos hasta el {formatDay(summary.data_until)}</>}
           </p>
 
-          <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             <Card label="Compras netas" value={formatMillions(summary.total.net)}>
               Entradas {formatMillions(summary.total.entries)} · devoluciones {formatMillions(summary.total.returns)}
+            </Card>
+            <Card label="Importación" value={formatMillions(summary.total.imports)}>
+              Mercancía importada, ya incluida en las compras netas
             </Card>
             <Card label="Documentos de entrada" value={formatCount(summary.total.documents)}>
               {formatCount(summary.total.orders)} {summary.total.orders === 1 ? "orden" : "órdenes"} de compra
@@ -153,23 +156,36 @@ export default function ReceivedPurchasesView() {
                 variant="outline"
                 size="sm"
                 disabled={download.isPending}
-                onClick={() => download.mutate({ filters, range, by }, { onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }) })}
+                onClick={() => download.mutate({ filters, by }, { onError: (failure) => toast.error(errorMessage(failure), { duration: Infinity }) })}
               >
                 {download.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />} Descargar Excel (CSV)
               </Button>
             </header>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[56rem] text-left text-sm">
-                <caption className="sr-only">Compras netas por {look.label.toLowerCase()}</caption>
+              <table className="w-full min-w-[76rem] text-left text-sm">
+                <caption className="sr-only">
+                  Compras netas por {look.label.toLowerCase()}, con los gastos de importación y los sobrecostos aparte: no suman al neto
+                </caption>
                 <thead className="bg-canvas-subtle text-[11px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
                   <tr>
                     <th scope="col" className={th}>{look.label}</th>
-                    <th scope="col" className={cn(th, "text-right")}>Entradas</th>
+                    <th scope="col" className={cn(th, "text-right")} title="Entradas de almacén (EA) y mercancía importada">
+                      Entradas
+                    </th>
+                    <th scope="col" className={cn(th, "text-right")} title="Mercancía importada, ya incluida en las entradas y en el neto">
+                      Importación
+                    </th>
                     <th scope="col" className={cn(th, "text-right")}>Devoluciones</th>
                     <th scope="col" className={cn(th, "text-right")}>Neto</th>
                     <th scope="col" className={cn(th, "text-right")}>Documentos</th>
-                    <th scope="col" className={cn(th, "w-[28%]")}>
+                    <th scope="col" className={cn(th, apart, "text-right")} title="Fletes, puerto, aduana e impuestos de las importaciones. No suman al neto.">
+                      Gastos de importación
+                    </th>
+                    <th scope="col" className={cn(th, "text-right")} title="Ajustes de valor de compras (SBC). No suman al neto.">
+                      Sobrecostos
+                    </th>
+                    <th scope="col" className={cn(th, "w-[20%]")}>
                       <span className="sr-only">Neto en barra</span>
                     </th>
                   </tr>
@@ -177,13 +193,13 @@ export default function ReceivedPurchasesView() {
                 <tbody className="divide-y divide-border">
                   {summary.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-text-secondary">
-                        Ninguna entrada con estos filtros y estos meses.
+                      <td colSpan={9} className="px-3 py-6 text-center text-text-secondary">
+                        Ninguna entrada con estos filtros en este período.
                       </td>
                     </tr>
                   ) : (
                     summary.rows.map((row, index) => {
-                      const name = by === "mes" && row.key ? formatMonth(row.key) : rowName(row.key, row.name);
+                      const name = entryName(row, by);
                       const net = toNumber(row.net) ?? 0;
                       return (
                         <tr key={`${row.key ?? "none"}-${index}`}>
@@ -202,9 +218,12 @@ export default function ReceivedPurchasesView() {
                             )}
                           </th>
                           <td className={td}>{formatMillions(row.entries)}</td>
+                          <td className={td}>{formatMillions(row.imports)}</td>
                           <td className={td}>{formatMillions(row.returns)}</td>
                           <td className={cn(td, "font-semibold")}>{formatMillions(row.net)}</td>
                           <td className={td}>{formatCount(row.documents)}</td>
+                          <td className={cn(td, apart)}>{formatMillions(row.import_costs)}</td>
+                          <td className={td}>{formatMillions(row.surcharges)}</td>
                           <td className="px-3 py-2 align-middle">
                             <span className="block h-2 rounded-r-sm bg-canvas-subtle" aria-hidden="true">
                               <span className="block h-full rounded-r-sm bg-text-secondary" style={{ width: `${maxNet > 0 ? (Math.max(0, net) / maxNet) * 100 : 0}%` }} />
@@ -221,14 +240,20 @@ export default function ReceivedPurchasesView() {
                       Total
                     </th>
                     <td className={td}>{formatMillions(summary.total.entries)}</td>
+                    <td className={td}>{formatMillions(summary.total.imports)}</td>
                     <td className={td}>{formatMillions(summary.total.returns)}</td>
                     <td className={td}>{formatMillions(summary.total.net)}</td>
                     <td className={td}>{formatCount(summary.total.documents)}</td>
+                    <td className={cn(td, apart)}>{formatMillions(summary.total.import_costs)}</td>
+                    <td className={td}>{formatMillions(summary.total.surcharges)}</td>
                     <td />
                   </tr>
                 </tfoot>
               </table>
             </div>
+            <p className="text-xs text-text-secondary">
+              Gastos de importación (fletes, puerto, aduana e impuestos) y sobrecostos (ajustes de valor, SBC): no suman al neto.
+            </p>
           </section>
         </div>
       )}

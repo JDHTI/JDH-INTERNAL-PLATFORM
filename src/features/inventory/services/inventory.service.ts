@@ -20,9 +20,7 @@ function filterQuery(filters: InventoryFilters) {
     channel: filters.channel,
     segments: filters.segments,
     warehouses: filters.warehouses,
-    window_days: filters.window_days,
     overstock_days: filters.overstock_days,
-    basis: filters.basis,
   };
 }
 

@@ -1,10 +1,11 @@
 import { apiDownload, apiFetch } from "@/shared/lib/api-client";
+import { periodQuery } from "@/shared/lib/period";
 
-import type { DayRange, PendingBy, PendingLineParams, PendingPage, PendingSummary, PurchaseFilters, ReceivedBy, ReceivedSummary } from "../types/purchases.types";
+import type { PendingBy, PendingLineParams, PendingPage, PendingSummary, PurchaseFilters, ReceivedBy, ReceivedSummary } from "../types/purchases.types";
 
 const BASE = "/purchases";
 
-/** Empty values are dropped by the client. */
+/** Empty values are dropped by the client; a null year sends no period at all. */
 function filterQuery(filters: PurchaseFilters) {
   return {
     co: filters.co,
@@ -16,7 +17,13 @@ function filterQuery(filters: PurchaseFilters) {
     nit: filters.nit,
     warehouse: filters.warehouse,
     document: filters.document,
+    ...periodQuery(filters),
   };
+}
+
+/** The origin and the reason narrow the purchases received only. */
+function receivedQuery(filters: PurchaseFilters) {
+  return { ...filterQuery(filters), origin: filters.origin, reason: filters.reason };
 }
 
 export function getPendingSummary(filters: PurchaseFilters, q: string, by: PendingBy): Promise<PendingSummary> {
@@ -34,14 +41,11 @@ export function downloadPending(filters: PurchaseFilters, q: string): Promise<vo
   return apiDownload(`${BASE}/pending/export`, { query: { ...filterQuery(filters), q }, fallbackName: "odc-pendientes.csv" });
 }
 
-export function getReceivedSummary(filters: PurchaseFilters, range: DayRange, by: ReceivedBy): Promise<ReceivedSummary> {
-  return apiFetch<ReceivedSummary>(`${BASE}/received/summary`, { query: { ...filterQuery(filters), since: range.since, until: range.until, by } });
+export function getReceivedSummary(filters: PurchaseFilters, by: ReceivedBy): Promise<ReceivedSummary> {
+  return apiFetch<ReceivedSummary>(`${BASE}/received/summary`, { query: { ...receivedQuery(filters), by } });
 }
 
 /** The breakdown on screen, with its total last. */
-export function downloadReceived(filters: PurchaseFilters, range: DayRange, by: ReceivedBy): Promise<void> {
-  return apiDownload(`${BASE}/received/export`, {
-    query: { ...filterQuery(filters), since: range.since, until: range.until, by },
-    fallbackName: "compras-ingresadas.csv",
-  });
+export function downloadReceived(filters: PurchaseFilters, by: ReceivedBy): Promise<void> {
+  return apiDownload(`${BASE}/received/export`, { query: { ...receivedQuery(filters), by }, fallbackName: "compras-ingresadas.csv" });
 }
