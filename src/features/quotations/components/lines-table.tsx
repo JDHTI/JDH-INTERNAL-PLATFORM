@@ -123,7 +123,7 @@ export const LOCAL_HELP = "Producto creado solo para cotizar: no existe en SIESA
 const removable = (line: QuotationLine) => (line.origin !== "historico" && line.origin !== "lista") || !line.is_active;
 
 /*
- * One view, no sideways scroll: each column is a block of two or three short
+ * One view, sideways scroll only as a last resort: each column is a block of two or three short
  * lines (what the product is; its last sale; the prices that bound the new
  * one; the new one and its margin; the price with VAT) instead of a column per
  * number. Widths are fixed so the product block takes what is left.
@@ -182,9 +182,10 @@ function ColumnDivider({
  * The references and what decides each new price. "Precio nuevo" is the only
  * editable cell; the mark beside each margin (color, icon and words) says
  * where it stands against the rule. It is a table once its container (not the
- * window: the sidebar may be open or collapsed) leaves the product block about
- * 11rem for its name (70rem); below that, cards. With quantities it never turns
- * into cards: it scrolls sideways under 77rem, the product pinned.
+ * window: the sidebar may be open or collapsed) reaches 70rem; below that,
+ * cards. The product block always keeps 11rem for its name: the other columns
+ * tighten to their content, and if that is not enough the table scrolls
+ * sideways, the product pinned. With quantities it never turns into cards.
  */
 export function LinesTable(props: LinesProps) {
   const { lines, selection, sort, onSort, withQuantities } = props;
@@ -195,7 +196,8 @@ export function LinesTable(props: LinesProps) {
     () => ["pack", "last", "bounds", "price", "support", "vat", "consumption", "final", ...(withQuantities ? (["qty"] as const) : []), "variation"],
     [withQuantities]
   );
-  const { widths, min, tableRef, startDrag, onDrag, endDrag, onKey, reset } = useColumnWidths(columns, selection ? 40 : 0);
+  const rows = lines.map((line) => `${line.sku}:${line.new_price}:${line.quantity}`).join();
+  const { widths, tableMin, overflows, min, tableRef, startDrag, onDrag, endDrag, onKey, reset } = useColumnWidths(columns, selection ? CHECK_WIDTH : 0, rows);
   const sortProps = { sort, onSort };
   /** The divider on the left edge of the column at `index` in `columns`; boundary 0 sits after the product. */
   const divider = (index: number, name: string) => (
@@ -213,17 +215,18 @@ export function LinesTable(props: LinesProps) {
   );
   const at = (key: ColumnKey) => columns.indexOf(key);
   const baseHeader = `${props.basePriceLabel ?? "Último precio"} sin IVA`;
-  // With quantities it is always a table: narrower than it needs, it scrolls sideways with the
-  // checkbox and the product pinned on the left.
-  const scrolls = withQuantities;
+  // Narrower than its columns need at their tightest, it scrolls sideways with the checkbox and the
+  // product pinned on the left.
+  const scrolls = overflows;
   const pinned = (offset: number) => (scrolls ? { className: "sticky z-[1]", style: { left: offset } } : { className: "", style: undefined });
   const pinCheck = pinned(0);
   const pinProduct = pinned(selection ? CHECK_WIDTH : 0);
   const hints = props.marginHints ?? true;
 
   return (
-    <div className={cn("rounded-lg border border-border bg-surface", scrolls ? "overflow-x-auto" : "hidden @min-[70rem]:block")}>
-      <table ref={tableRef} className={cn("w-full table-fixed text-left text-sm", scrolls && "min-w-[77rem]")}>
+    <div className={cn("rounded-lg border border-border bg-surface", scrolls && "overflow-x-auto", !withQuantities && "hidden @min-[70rem]:block")}>
+      {/* The minimum is the sum of the person's own widths plus the product's, so it is state too. */}
+      <table ref={tableRef} className="w-full table-fixed text-left text-sm" style={{ minWidth: tableMin }}>
         <caption className="sr-only">Referencias de la cotización</caption>
         <colgroup>
           {selection && <col style={{ width: CHECK_WIDTH }} />}
@@ -572,7 +575,8 @@ function Product({ line, onOpenDetail, onRemove, removing, canRemove, editable, 
   return (
     <div className="flex min-w-0 items-start gap-1">
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+        {/* The badge drops under the name instead of taking its room. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <button
             type="button"
             onClick={() => onOpenDetail(line)}
