@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** The table's fixed columns, left to right; the product column takes what they leave. */
 export type ColumnKey = "pack" | "last" | "bounds" | "price" | "support" | "vat" | "consumption" | "final" | "qty" | "variation";
@@ -69,9 +69,15 @@ function measureContent(table: HTMLTableElement, columns: ColumnKey[]): Partial<
   const header = table.tHead?.rows[0];
   if (!header || header.cells.length !== cols.length) return {};
   const first = cols.length - columns.length;
-  const saved = { layout: table.style.tableLayout, width: table.style.width, cols: cols.map((col) => col.style.width) };
+  const saved = {
+    layout: table.style.tableLayout,
+    width: table.style.width,
+    minWidth: table.style.minWidth,
+    cols: cols.map((col) => col.style.width),
+  };
   table.style.tableLayout = "auto";
   table.style.width = "0";
+  table.style.minWidth = "0";
   for (const col of cols) col.style.width = "0";
   const fit: Partial<Record<ColumnKey, number>> = {};
   columns.forEach((key, index) => {
@@ -79,6 +85,7 @@ function measureContent(table: HTMLTableElement, columns: ColumnKey[]): Partial<
   });
   table.style.tableLayout = saved.layout;
   table.style.width = saved.width;
+  table.style.minWidth = saved.minWidth;
   cols.forEach((col, index) => {
     col.style.width = saved.cols[index];
   });
@@ -93,24 +100,90 @@ function save(widths: Record<ColumnKey, number>) {
   }
 }
 
+/** Where a column stops: its content, for figures and fields. A width already under it only stops shrinking. */
+function floorOf(key: ColumnKey, width: number, content: Partial<Record<ColumnKey, number>>) {
+  return Math.max(COLUMN_MIN[key], Math.min(CONTENT_BOUND.has(key) ? (content[key] ?? 0) : 0, width));
+}
+
+const total = (columns: ColumnKey[], widths: Record<ColumnKey, number>) => columns.reduce((sum, key) => sum + widths[key], 0);
+
+const same = (columns: ColumnKey[], a: Record<ColumnKey, number>, b: Record<ColumnKey, number>) => columns.every((key) => a[key] === b[key]);
+
+/**
+ * The chosen widths as they can be shown: no column of figures under its content (one narrowed
+ * while it only had dashes would spill once it gets a price), and what does not fit in `space`
+ * taken out of the columns in proportion to what each has over its floor.
+ */
+function fitTo(
+  space: number,
+  columns: ColumnKey[],
+  chosen: Record<ColumnKey, number>,
+  content: Partial<Record<ColumnKey, number>>
+): Record<ColumnKey, number> {
+  const next = { ...chosen };
+  for (const key of columns) if (CONTENT_BOUND.has(key)) next[key] = Math.max(chosen[key], content[key] ?? 0);
+  const spare = (key: ColumnKey) => next[key] - floorOf(key, next[key], content);
+  const available = columns.reduce((sum, key) => sum + spare(key), 0);
+  const excess = total(columns, next) - space;
+  if (excess <= 0 || available <= 0) return next;
+  const share = Math.min(1, excess / available);
+  for (const key of columns) next[key] = Math.floor(next[key] - spare(key) * share);
+  return next;
+}
+
 /**
  * Column widths the person adjusts by moving the dividers, remembered in this
  * browser (a per-person convenience, not shared state).
+ *
+ * The same widths have to serve a large monitor and a small laptop, so what is
+ * shown is fitted to the table's room: when the product column would drop under
+ * PRODUCT_MIN, the others give up what they have over their content. The saved
+ * widths stay as they were. If even that is not enough, `overflows` says the
+ * table must scroll sideways; `tableMin` keeps the product column readable then.
  *
  * Moving the divider between two fixed columns trades width between them; once
  * the right one is as narrow as it gets, widening the left one takes from the
  * product column, never below PRODUCT_MIN. The divider after the product
  * column trades with the first fixed column. A column of figures or fields
  * never gets narrower than its content (prices, margins, the input), measured
- * when a divider starts to move.
+ * when a divider starts to move. Moving one keeps the widths on screen.
+ *
+ * `rows` identifies what the table lists: other rows or prices can need wider columns.
  */
-export function useColumnWidths(columns: ColumnKey[], fixedExtra: number) {
+export function useColumnWidths(columns: ColumnKey[], fixedExtra: number, rows: string) {
   // The table only renders in the browser, once the quotation has loaded (the server sends the
   // skeleton), so the saved widths can be read on the first render without a hydration mismatch.
-  const [widths, setWidths] = useState<Record<ColumnKey, number>>(() => (typeof window === "undefined" ? COLUMN_DEFAULTS : load()));
+  const [chosen, setChosen] = useState<Record<ColumnKey, number>>(() => (typeof window === "undefined" ? COLUMN_DEFAULTS : load()));
+  /** The table's room and what its content needs; null until measured, or while it shows as cards. */
+  const [room, setRoom] = useState<{ width: number; content: Partial<Record<ColumnKey, number>> } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
-  const drag = useRef<{ boundary: number; x: number; start: Record<ColumnKey, number> } | null>(null);
+  const drag = useRef<{ boundary: number; x: number; start: Record<ColumnKey, number>; moved: boolean } | null>(null);
   const fit = useRef<Partial<Record<ColumnKey, number>>>({});
+
+  // Before paint, so the table never shows with the product column squeezed.
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const box = table?.parentElement;
+    if (!table || !box) return;
+    let measured = -1;
+    const update = () => {
+      const width = box.clientWidth;
+      if (width === measured) return;
+      measured = width;
+      setRoom(width === 0 ? null : { width, content: measureContent(table, columns) });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [columns, rows]);
+
+  const widths = useMemo(
+    () => (room ? fitTo(room.width - fixedExtra - PRODUCT_MIN, columns, chosen, room.content) : chosen),
+    [columns, fixedExtra, chosen, room]
+  );
+  const tableMin = total(columns, widths) + fixedExtra + PRODUCT_MIN;
+  const overflows = room !== null && tableMin > room.width;
 
   const measure = () => {
     if (tableRef.current) fit.current = measureContent(tableRef.current, columns);
@@ -119,15 +192,10 @@ export function useColumnWidths(columns: ColumnKey[], fixedExtra: number) {
   /** `boundary` 0 is the divider after the product column; n is between columns n-1 and n. */
   const move = useCallback(
     (boundary: number, dx: number, from: Record<ColumnKey, number>) => {
-      // Where a column stops: its content, for figures and fields. A saved width already under
-      // it is not pushed open, it just cannot shrink further.
-      const floor = (key: ColumnKey) => {
-        const content = CONTENT_BOUND.has(key) ? (fit.current[key] ?? 0) : 0;
-        return Math.max(COLUMN_MIN[key], Math.min(content, from[key]));
-      };
+      const floor = (key: ColumnKey) => floorOf(key, from[key], fit.current);
       const room = (key: ColumnKey) => Math.max(0, from[key] - floor(key));
       const table = tableRef.current?.clientWidth ?? 0;
-      const used = columns.reduce((sum, key) => sum + from[key], 0) + fixedExtra;
+      const used = total(columns, from) + fixedExtra;
       // What the product column can give before reaching its own minimum.
       const slack = Math.max(0, table - used - PRODUCT_MIN);
       const next = { ...from };
@@ -160,23 +228,25 @@ export function useColumnWidths(columns: ColumnKey[], fixedExtra: number) {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     measure();
-    drag.current = { boundary, x: event.clientX, start: widths };
+    drag.current = { boundary, x: event.clientX, start: widths, moved: false };
   };
 
   const onDrag = (event: React.PointerEvent<HTMLElement>) => {
     const current = drag.current;
     if (!current) return;
-    setWidths(move(current.boundary, event.clientX - current.x, current.start));
+    const next = move(current.boundary, event.clientX - current.x, current.start);
+    // A click, or a column with nothing to give, must not replace the chosen widths with the fitted ones.
+    if (!current.moved && same(columns, next, current.start)) return;
+    current.moved = true;
+    setChosen(next);
   };
 
   const endDrag = (event: React.PointerEvent<HTMLElement>) => {
-    if (!drag.current) return;
+    const current = drag.current;
+    if (!current) return;
     drag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    setWidths((current) => {
-      save(current);
-      return current;
-    });
+    if (current.moved) save(chosen);
   };
 
   /** Arrow keys move the divider 8px (32px with Shift); Enter puts every column back. */
@@ -189,14 +259,15 @@ export function useColumnWidths(columns: ColumnKey[], fixedExtra: number) {
     else if (event.key === "Enter") next = COLUMN_DEFAULTS;
     if (!next) return;
     event.preventDefault();
-    setWidths(next);
+    if (event.key !== "Enter" && same(columns, next, widths)) return;
+    setChosen(next);
     save(next);
   };
 
   const reset = () => {
-    setWidths(COLUMN_DEFAULTS);
+    setChosen(COLUMN_DEFAULTS);
     save(COLUMN_DEFAULTS);
   };
 
-  return { widths, tableRef, startDrag, onDrag, endDrag, onKey, reset, min: COLUMN_MIN };
+  return { widths, tableMin, overflows, tableRef, startDrag, onDrag, endDrag, onKey, reset, min: COLUMN_MIN };
 }

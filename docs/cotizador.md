@@ -370,8 +370,14 @@ Los badges siguen a la vista; solo se quita lo que sale al pasar el cursor. BI l
 - **Contra un API sin el #168:** `cost_transition` no llega y la marca no se muestra.
 
 El precio con IVA es `precio × (1 + IVA) + impuesto al consumo`,
-con el `vat_pct` de la venta. Tabla cuando su contenedor deja unos 11rem al producto (70rem, 77rem
-con cantidades; container query, así el sidebar abierto o cerrado decide); por debajo, tarjetas.
+con el `vat_pct` de la venta. Tabla desde 70rem de contenedor (container query, así el sidebar
+abierto o cerrado decide); por debajo, tarjetas. Con cantidades siempre es tabla.
+
+El producto nunca queda en menos de 176 px (11rem). Si no caben, las demás columnas se achican en
+proporción hasta su contenido; si aun así no alcanza, la tabla se desplaza hacia los lados con la
+casilla y el producto fijos. Una columna de cifras guardada más angosta que su contenido (se achicó
+cuando solo tenía guiones) se muestra del ancho del contenido. Ese ajuste es solo de lo que se ve: los anchos guardados no cambian y
+vuelven en una pantalla más ancha, salvo que la persona mueva un divisor.
 
 Entre columnas hay un divisor visible desde «Último». El del encabezado se mueve: se arrastra, o
 con foco se usan las flechas (Mayús para pasos de 32 px); Enter o doble clic restablecen los
