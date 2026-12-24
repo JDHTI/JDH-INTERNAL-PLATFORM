@@ -30,6 +30,7 @@ import type {
   ItemAnswer,
   ScaleOption,
   SectionAnswers,
+  TableAnswers,
   Tone,
 } from "../types/sig-formats.types";
 
@@ -176,6 +177,38 @@ export function tallyAnswers(definition: FormatDefinition, sections: Record<stri
 /** Percentage of ok over ok plus bad, or null when nothing applies yet. */
 export function tallyScore({ ok, bad }: Tally): number | null {
   return ok + bad === 0 ? null : (ok * 100) / (ok + bad);
+}
+
+/** Whether the format is answered on a scale. A weighing (P.34) is not: it has no compliance to show. */
+export function hasScale(definition: FormatDefinition): boolean {
+  return definition.sections.some((section) =>
+    section.kind === "checklist"
+      ? section.items.some((item) => item.type !== "number")
+      : section.kind === "table" && section.columns.some((column) => column.type === "choice")
+  );
+}
+
+/** The column the weighings of P.34 keep their kilograms in. */
+const WEIGHT_KEY = "peso_kg";
+
+/** The kilograms of a weighing's rows so far. */
+export function totalWeight(definition: FormatDefinition, sections: Record<string, SectionAnswers>): number {
+  let total = 0;
+  for (const section of definition.sections) {
+    if (section.kind !== "table" || !section.columns.some((column) => column.key === WEIGHT_KEY)) continue;
+    for (const row of (sections[section.key] ?? []) as TableAnswers) {
+      const weight = Number(String(row[WEIGHT_KEY] ?? 0).replace(",", "."));
+      if (Number.isFinite(weight)) total += weight;
+    }
+  }
+  return total;
+}
+
+const kilograms = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+/** «1.234,5 kg». */
+export function formatKg(value: Decimal | null | undefined): string {
+  return `${kilograms.format(toNumber(value) ?? 0)} kg`;
 }
 
 /** The value as a person reads it: a scale's label, a date, a month. */

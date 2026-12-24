@@ -12,7 +12,7 @@ import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
 import { useAreaFormat } from "../hooks/use-sig-formats";
-import { formatIcon, formatPath, versionLine } from "../lib/format";
+import { formatIcon, formatPath, hasScale, versionLine } from "../lib/format";
 import { downloadFormatTemplate } from "../services/sig-formats.service";
 import { FormatHelp } from "./format-help";
 import { FormatError, FormatSkeleton } from "./format-states";
@@ -92,6 +92,7 @@ export default function FormatScreen({ area, slug }: { area: string; slug: strin
         <InspectionsList
           area={area}
           slug={slug}
+          hasCompliance={hasScale(data.definition)}
           emptyAction={
             canRegister ? (
               <Link href={newHref} className={buttonVariants({ variant: "outline" })}>

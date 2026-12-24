@@ -16,7 +16,17 @@ import { formatIso } from "@/shared/lib/iso-date";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
 import { useAttachFile, useDetachFile, useFormat, useFormats, useInspection, useVoidInspection } from "../hooks/use-sig-formats";
-import { formatDateTime, formatPath, formatScore, formatsPath, inspectionPath, versionLine } from "../lib/format";
+import {
+  formatDateTime,
+  formatKg,
+  formatPath,
+  formatScore,
+  formatsPath,
+  hasScale,
+  inspectionPath,
+  totalWeight,
+  versionLine,
+} from "../lib/format";
 import { downloadInspectionWorkbook, getInspectionFileLink } from "../services/sig-formats.service";
 import type { Inspection, InspectionFile } from "../types/sig-formats.types";
 import { FormatError, FormatSkeleton } from "./format-states";
@@ -147,14 +157,25 @@ function DetailBody({
           <dt className="text-[13px] text-text-secondary">Fecha</dt>
           <dd className="tabular">{formatIso(inspection.inspected_on)}</dd>
         </div>
-        <div>
-          <dt className="text-[13px] text-text-secondary">Cumplimiento</dt>
-          <dd className="tabular text-xl font-semibold">{score ?? "No aplica"}</dd>
-        </div>
-        <div>
-          <dt className="text-[13px] text-text-secondary">Hallazgos</dt>
-          <dd className="tabular text-xl font-semibold">{inspection.bad_count}</dd>
-        </div>
+        {hasScale(inspection.definition) ? (
+          <>
+            <div>
+              <dt className="text-[13px] text-text-secondary">Cumplimiento</dt>
+              <dd className="tabular text-xl font-semibold">{score ?? "No aplica"}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-text-secondary">Hallazgos</dt>
+              <dd className="tabular text-xl font-semibold">{inspection.bad_count}</dd>
+            </div>
+          </>
+        ) : (
+          <div>
+            <dt className="text-[13px] text-text-secondary">Total pesado</dt>
+            <dd className="tabular text-xl font-semibold">
+              {formatKg(totalWeight(inspection.definition, inspection.sections))}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-[13px] text-text-secondary">Sede</dt>
           <dd>{inspection.site ?? <span className="text-text-secondary">Sin dato</span>}</dd>

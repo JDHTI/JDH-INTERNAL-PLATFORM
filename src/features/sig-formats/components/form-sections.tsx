@@ -249,14 +249,64 @@ function ItemExtras({
   );
 }
 
-/** The value a row is known by in its folded card: its first filled text column. */
+/** What a row is known by in its folded card: its first two filled columns («Bodega · Cartón»). */
 function rowTitle(section: TableSection, row: Record<string, AnswerValue>, definition: FormatDefinition) {
-  for (const column of section.columns) {
-    if (column.type === "choice") continue;
-    const shown = displayValue(definition, column, row[column.key]);
-    if (shown) return shown;
-  }
-  return null;
+  const shown = section.columns
+    .filter((column) => column.type !== "choice")
+    .map((column) => displayValue(definition, column, row[column.key]))
+    .filter((value) => value !== null);
+  return shown.length > 0 ? shown.slice(0, 2).join(" · ") : null;
+}
+
+const GROUP_GRID = "grid gap-x-4 gap-y-3 @xl/form:grid-cols-2 @5xl/form:grid-cols-3";
+
+/**
+ * A group no column of which is required, folded: a lot of P.35.F.02 has 19 choices in four
+ * groups and only the ones of its kind of pallet apply. Closed, it says what was answered in it.
+ */
+function OptionalGroup({
+  title,
+  definition,
+  columns,
+  row,
+  hasError,
+  children,
+}: {
+  title: string;
+  definition: FormatDefinition;
+  columns: FieldSpec[];
+  row: Record<string, AnswerValue>;
+  hasError: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open || hasError;
+  const answered = columns.filter((column) => row[column.key] !== undefined).length;
+  const findings = columns.filter(
+    (column) => column.type === "choice" && toneOf(scaleOf(definition, column.scale), row[column.key]) === "bad"
+  ).length;
+  return (
+    <div className="rounded-md border border-border">
+      <button
+        type="button"
+        aria-expanded={shown}
+        onClick={() => setOpen(!shown)}
+        className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-canvas-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <ChevronDown className={cn("size-4 shrink-0 text-text-secondary transition-transform", shown && "rotate-180")} aria-hidden="true" />
+        <span className="min-w-0 flex-1 font-medium">{title}</span>
+        <span className="tabular shrink-0 text-[13px] text-text-secondary">
+          {answered === 0 ? "Sin calificar" : `${answered} de ${columns.length}`}
+        </span>
+        {findings > 0 && (
+          <span className="shrink-0 rounded-sm bg-danger-badge px-2 py-0.5 text-[13px] font-medium text-danger">
+            {findings} {findings === 1 ? "hallazgo" : "hallazgos"}
+          </span>
+        )}
+      </button>
+      {shown && <div className={cn(GROUP_GRID, "border-t border-border p-3")}>{children}</div>}
+    </div>
+  );
 }
 
 /**
@@ -369,6 +419,20 @@ export function TableStep({
                         sites={sites}
                       />
                     ));
+                    if (block.group && block.columns.every((column) => !column.required)) {
+                      return (
+                        <OptionalGroup
+                          key={blockIndex}
+                          title={block.group}
+                          definition={definition}
+                          columns={block.columns}
+                          row={row}
+                          hasError={block.columns.some((column) => errors[errorKey.cell(section.key, index, column.key)])}
+                        >
+                          {fields}
+                        </OptionalGroup>
+                      );
+                    }
                     // A group of scales (Cilindro, Revisión estado general) fills the row in up to
                     // three columns, so four options per scale keep their words; the plain data
                     // (ubicación, tipo, capacidad) in up to four.
@@ -377,7 +441,7 @@ export function TableStep({
                         <legend className="mb-3 text-[11px] font-semibold tracking-[0.06em] text-text-secondary uppercase">
                           {block.group}
                         </legend>
-                        <div className="grid gap-x-4 gap-y-3 @xl/form:grid-cols-2 @5xl/form:grid-cols-3">{fields}</div>
+                        <div className={GROUP_GRID}>{fields}</div>
                       </fieldset>
                     ) : (
                       <div key={blockIndex} className="grid gap-4 @lg/form:grid-cols-2 @3xl/form:grid-cols-3 @5xl/form:grid-cols-4">

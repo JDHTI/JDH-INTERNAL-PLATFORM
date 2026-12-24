@@ -46,10 +46,13 @@ const SOURCE_OPTIONS = [
 export default function InspectionsList({
   area,
   slug,
+  hasCompliance = true,
   emptyAction,
 }: {
   area: string;
   slug: string | null;
+  /** False for a weighing (P.34), which is not answered on a scale: no compliance, no findings. */
+  hasCompliance?: boolean;
   /** What resolves an empty format (register the first one), when the person can. */
   emptyAction?: React.ReactNode;
 }) {
@@ -116,9 +119,11 @@ export default function InspectionsList({
         }
         chips={
           <>
-            <ToggleChip active={filters.only_with_findings} onClick={() => update({ only_with_findings: !filters.only_with_findings })}>
-              Solo con hallazgos
-            </ToggleChip>
+            {hasCompliance && (
+              <ToggleChip active={filters.only_with_findings} onClick={() => update({ only_with_findings: !filters.only_with_findings })}>
+                Solo con hallazgos
+              </ToggleChip>
+            )}
             <ToggleChip active={filters.include_void} onClick={() => update({ include_void: !filters.include_void })}>
               Incluir anuladas
             </ToggleChip>
@@ -166,7 +171,7 @@ export default function InspectionsList({
           <StatePanel icon={ClipboardList} title="Aún no hay inspecciones registradas" action={emptyAction}>
             {slug === null
               ? "Las inspecciones de todos los formatos aparecen aquí en cuanto se registran o se cargan del histórico."
-              : "Cada inspección que se registre o se cargue del histórico aparece aquí, con su consecutivo y su cumplimiento."}
+              : "Cada inspección que se registre o se cargue del histórico aparece aquí, con su consecutivo."}
           </StatePanel>
         )
       ) : (
@@ -181,8 +186,8 @@ export default function InspectionsList({
                   {showSubject && <th scope="col" className="px-3 py-2">Inspección</th>}
                   <th scope="col" className="px-3 py-2">Sede</th>
                   <th scope="col" className="px-3 py-2">Inspeccionó</th>
-                  <th scope="col" className="px-3 py-2 text-right">Cumplimiento</th>
-                  <th scope="col" className="px-3 py-2 text-right">Hallazgos</th>
+                  {hasCompliance && <th scope="col" className="px-3 py-2 text-right">Cumplimiento</th>}
+                  {hasCompliance && <th scope="col" className="px-3 py-2 text-right">Hallazgos</th>}
                   <th scope="col" className="px-3 py-2">
                     <span className="sr-only">Estado</span>
                   </th>
@@ -228,10 +233,12 @@ export default function InspectionsList({
                         {item.inspector_name}
                       </span>
                     </td>
-                    <td className="tabular px-3 py-1 text-right whitespace-nowrap">
-                      {formatScore(item.score) ?? <span className="text-text-secondary">No aplica</span>}
-                    </td>
-                    <td className="tabular px-3 py-1 text-right">{item.bad_count}</td>
+                    {hasCompliance && (
+                      <td className="tabular px-3 py-1 text-right whitespace-nowrap">
+                        {formatScore(item.score) ?? <span className="text-text-secondary">No aplica</span>}
+                      </td>
+                    )}
+                    {hasCompliance && <td className="tabular px-3 py-1 text-right">{item.bad_count}</td>}
                     <td className="px-3 py-1">
                       <InspectionBadges item={item} />
                     </td>
@@ -258,14 +265,18 @@ export default function InspectionsList({
                     {item.subject ?? item.site ?? "Sin sede"}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
-                    <span className="tabular">
-                      <span className="text-text-secondary">Cumplimiento </span>
-                      {formatScore(item.score) ?? "no aplica"}
-                    </span>
-                    <span className="tabular">
-                      <span className="text-text-secondary">Hallazgos </span>
-                      {item.bad_count}
-                    </span>
+                    {hasCompliance && (
+                      <>
+                        <span className="tabular">
+                          <span className="text-text-secondary">Cumplimiento </span>
+                          {formatScore(item.score) ?? "no aplica"}
+                        </span>
+                        <span className="tabular">
+                          <span className="text-text-secondary">Hallazgos </span>
+                          {item.bad_count}
+                        </span>
+                      </>
+                    )}
                     <InspectionBadges item={item} />
                   </span>
                 </Link>

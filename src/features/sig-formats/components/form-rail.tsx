@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
 
 import type { StepProgress } from "../lib/answers";
-import type { Tally } from "../lib/format";
+import { formatKg, type Tally } from "../lib/format";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 const MAX_FINDINGS = 6;
@@ -33,6 +33,7 @@ export default function FormRail({
   stepsWithErrors,
   tally,
   score,
+  weight,
   findings,
   missing,
   onSubmit,
@@ -45,6 +46,8 @@ export default function FormRail({
   stepsWithErrors: Set<number>;
   tally: Tally;
   score: number | null;
+  /** The kilograms so far, in the place of the compliance; null for a format answered on a scale. */
+  weight: number | null;
   findings: { step: number; text: string }[];
   /** How many things are missing, once the person tried to register. */
   missing: number;
@@ -58,9 +61,11 @@ export default function FormRail({
       className="sticky top-0 hidden max-h-[calc(100dvh-7.5rem)] min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-4 [scrollbar-width:thin] xl:flex"
     >
       <div aria-live="polite">
-        <p className="text-[13px] text-text-secondary">Cumplimiento</p>
-        <p className="tabular text-3xl font-semibold tracking-tight">{score === null ? "Sin datos" : `${percent.format(score)} %`}</p>
-        <dl className="mt-2 grid grid-cols-3 gap-2 text-[13px]">
+        <p className="text-[13px] text-text-secondary">{weight === null ? "Cumplimiento" : "Total pesado"}</p>
+        <p className="tabular text-3xl font-semibold tracking-tight">
+          {weight !== null ? formatKg(weight) : score === null ? "Sin datos" : `${percent.format(score)} %`}
+        </p>
+        <dl className={cn("mt-2 grid grid-cols-3 gap-2 text-[13px]", weight !== null && "hidden")}>
           <div>
             <dt className="text-text-secondary">Cumplen</dt>
             <dd className="tabular text-base font-semibold">{tally.ok}</dd>

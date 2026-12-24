@@ -27,7 +27,7 @@ import {
   type Draft,
   type DraftErrors,
 } from "../lib/answers";
-import { formatPath, inspectionPath, tallyAnswers, tallyScore, versionLine } from "../lib/format";
+import { formatKg, formatPath, hasScale, inspectionPath, tallyAnswers, tallyScore, totalWeight, versionLine } from "../lib/format";
 import type {
   ChecklistAnswers,
   FieldsAnswers,
@@ -95,6 +95,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
   const stepsWithErrors = new Set(validation.messages.map((message) => message.step));
   const tally = tallyAnswers(definition, draft.sections);
   const score = tallyScore(tally);
+  const weight = hasScale(definition) ? null : totalWeight(definition, draft.sections);
   const progress = stepProgress(definition, draft);
 
   // A long form lost to a stray back gesture is an hour of work: the browser asks first.
@@ -153,8 +154,10 @@ function FormBody({ area, format }: { area: string; format: Format }) {
             </span>
           </span>
           <span className="tabular shrink-0" aria-live="polite">
-            <span className="text-text-secondary">Cumplimiento </span>
-            <span className="font-semibold">{score === null ? "sin datos" : `${percent.format(score)} %`}</span>
+            <span className="text-text-secondary">{weight === null ? "Cumplimiento " : "Total pesado "}</span>
+            <span className="font-semibold">
+              {weight !== null ? formatKg(weight) : score === null ? "sin datos" : `${percent.format(score)} %`}
+            </span>
             {tally.bad > 0 && (
               <span className="text-text-secondary">
                 {" "}· {tally.bad} {tally.bad === 1 ? "hallazgo" : "hallazgos"}
@@ -267,11 +270,21 @@ function FormBody({ area, format }: { area: string; format: Format }) {
             idPrefix,
           };
           if (section.kind === "checklist") {
+            const done = progress[index + 1];
             return (
               <div key={section.key} className="space-y-3">
-                {/* Said once for the section, not «(opcional)» on every item. */}
+                {/* Said once for the section, not «(opcional)» on every item. The count is how one
+                    knows a long optional section (43 items in P.32.F.01) was gone through. */}
                 {section.required === false && (
-                  <p className="text-sm text-text-secondary">Ningún ítem es obligatorio: deja sin calificar lo que la sede no tiene.</p>
+                  <p className="text-sm text-text-secondary">
+                    Ningún ítem es obligatorio: deja sin calificar lo que la sede no tiene.
+                    {done?.kind === "ratio" && (
+                      <span className="tabular text-text-primary">
+                        {" "}
+                        Calificados: {done.done} de {done.total}.
+                      </span>
+                    )}
+                  </p>
                 )}
                 <ChecklistStep
                   {...common}
@@ -316,7 +329,12 @@ function FormBody({ area, format }: { area: string; format: Format }) {
                 className="max-md:text-base"
               />
             </Field>
-            <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4 xl:hidden">
+            <dl
+              className={cn(
+                "grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4 xl:hidden",
+                weight !== null && "hidden"
+              )}
+            >
               <div>
                 <dt className="text-text-secondary">Cumplen</dt>
                 <dd className="tabular text-xl font-semibold">{tally.ok}</dd>
@@ -397,6 +415,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
         stepsWithErrors={stepsWithErrors}
         tally={tally}
         score={score}
+        weight={weight}
         findings={findingsOf(definition, draft)}
         missing={validation.messages.length}
         onSubmit={submit}
