@@ -247,12 +247,13 @@ const MARGIN_ROWS: MarginRow[] = [
 ];
 
 /**
- * The month and the period side by side, each figure with its share of the
- * sale. The lines after the gross margin come as a dash until their rule is
+ * The month and the period side by side for a whole year, the period alone
+ * for a month, each figure with its share of the sale. The lines after the gross margin come as a dash until their rule is
  * defined; the footnote says so.
  */
 function MarginsTable({ data, place, area }: { data: Summary360; place: string | null; area: string }) {
-  const columns = [data.margins.month, data.margins.period];
+  // With one month chosen, the month and the period are the same: only the period's column shows.
+  const columns = data.period.month === null ? [data.margins.month, data.margins.period] : [data.margins.period];
   const td = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
   return (
     <section aria-label="Márgenes" className="space-y-3 rounded-lg border border-border bg-surface p-4">
