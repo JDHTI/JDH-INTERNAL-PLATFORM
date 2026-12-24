@@ -579,7 +579,10 @@ export interface QuotationSummary {
   status_label: string;
   list_action: ListAction | null;
   list_action_label: string | null;
-  /** The list the files write to: the customer's on an update, the new code on a creation. */
+  /**
+   * The list the files write to: the customer's on an update, the new code on a creation. Set
+   * from `pendiente_validacion` when the advisor chose one of the customer's several (API #254).
+   */
   export_price_list_id: string | null;
   line_count: number;
   changed_count: number;
@@ -1062,6 +1065,8 @@ export type LineChange =
 export interface ConfirmOptions {
   list_action?: ListAction;
   activation_date?: string;
+  /** Only on an update of a NIT with several lists, once the 422 `elige_lista` asked for one (API #254). */
+  price_list_id?: string;
 }
 
 /** `POST /quotations/{id}/validate`. Code and description only on a creation. */

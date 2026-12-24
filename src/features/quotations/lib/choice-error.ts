@@ -1,13 +1,13 @@
 import { ApiError } from "@/shared/lib/api-client";
 
 /**
- * The options a 422 asks to choose from (API #169): `elige_sucursal` with `branches`, or
- * `elige_lista` with `price_lists`. The API puts them next to `detail`; null for any other error.
+ * The lists a 422 `elige_lista` asks to choose from (API #169, #254). The API puts them in
+ * `price_lists`, next to `detail`; null for any other error.
  */
-export function choiceFrom(failure: unknown, code: "elige_sucursal" | "elige_lista"): string[] | null {
+export function listsToChoose(failure: unknown): string[] | null {
   if (!(failure instanceof ApiError) || failure.status !== 422) return null;
   const body = failure.body as Record<string, unknown> | null;
-  if (!body || body.code !== code) return null;
-  const options = body[code === "elige_sucursal" ? "branches" : "price_lists"];
-  return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : null;
+  if (!body || body.code !== "elige_lista" || !Array.isArray(body.price_lists)) return null;
+  const lists = body.price_lists.filter((list): list is string => typeof list === "string");
+  return lists.length > 0 ? lists : null;
 }

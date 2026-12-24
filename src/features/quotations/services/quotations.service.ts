@@ -381,9 +381,9 @@ export function sendQuotation(id: string, version: number): Promise<Quotation> {
 /**
  * A temporary customer's quotation becomes a SIESA customer's, in `borrador` or `en_correccion`:
  * list, channel, seller and `list_action` come from the customer; lines, prices, quantities, local
- * products and the chosen center stay; costs and targets are recalculated. 422 `elige_sucursal`
- * with `branches` when one has to be chosen; 404 unknown customer; 403 outside the portfolio;
- * 409 stale version or already sent.
+ * products and the chosen center stay; costs and targets are recalculated. Without a branch the
+ * whole NIT is quoted with its highest channel (API #254). 404 unknown customer; 403 outside the
+ * portfolio; 409 stale version or already sent.
  */
 export function assignCustomer(id: string, version: number, customerNit: string, branchId: string | null): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/customer`, {
@@ -413,7 +413,8 @@ export function finishQuotation(id: string, version: number, note: string | null
 /**
  * Sends it to validation, with lines under the rule too: the validator sees
  * them. 422 when nothing is priced or list 1 is to be updated. A customer
- * quotation goes only once the customer accepted it (409 otherwise).
+ * quotation goes only once the customer accepted it (409 otherwise). Updating a NIT with several
+ * lists without `price_list_id`: 422 `elige_lista` with `price_lists` (API #254).
  */
 export function confirmQuotation(id: string, version: number, options: ConfirmOptions): Promise<Quotation> {
   return apiFetch<Quotation>(`${one(id)}/confirm`, { method: "POST", body: { version, ...options } });

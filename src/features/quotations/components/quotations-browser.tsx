@@ -19,6 +19,7 @@ import { useSession } from "@/features/session/hooks/use-session";
 import { useQuotationPermissions, useQuotations } from "../hooks/use-quotations";
 import { KIND_COPY, useQuotationKind } from "../lib/kind";
 import { LIST_STATUSES, STATUS_LABELS, formatCount, formatDateTime } from "../lib/format";
+import { goesToAnotherList } from "../lib/target-list";
 import { type QuotationStatus, type QuotationSummary, isListKind } from "../types/quotations.types";
 import { CustomerFollowUp, DeletionNotice, QuotationStatusBadge } from "./quotation-badges";
 import NewListUpdateDialog from "./new-list-update-dialog";
@@ -366,22 +367,21 @@ function CustomerSubline({ item }: { item: QuotationSummary }) {
 }
 
 /**
- * The customer's list, and once confirmed what happens to it: written over
- * (update) or a new list created with its own code.
+ * The list it was quoted with, and once confirmed where the prices go: that one (update),
+ * another of the customer's that the advisor chose, or a new list with its own code.
  */
 function ListTarget({ item }: { item: QuotationSummary }) {
-  const creates = item.list_action === "creacion" && item.export_price_list_id && item.export_price_list_id !== item.price_list_id;
   return (
     <>
       <span className="block font-mono text-[13px]">
         {item.price_list_id ?? "—"}
-        {creates && (
+        {goesToAnotherList(item) && (
           <>
             <span aria-hidden="true" className="font-sans text-text-secondary"> → </span>
-            <span className="sr-only">, lista nueva </span>
+            <span className="sr-only">{item.list_action === "creacion" ? ", lista nueva " : ", se actualiza la "}</span>
+            {item.export_price_list_id}
           </>
         )}
-        {creates && item.export_price_list_id}
       </span>
       {item.status !== "borrador" && item.list_action_label && (
         <span className="block text-xs text-text-secondary">{item.list_action_label}</span>
