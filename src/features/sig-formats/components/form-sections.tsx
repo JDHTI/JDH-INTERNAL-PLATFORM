@@ -82,6 +82,11 @@ export function SpecField({
           {spec.label}
           {!spec.required && <span className="font-normal text-text-secondary"> (opcional)</span>}
         </p>
+        {spec.hint && (
+          <p id={`${id}-hint`} className="text-[13px] text-text-secondary">
+            {spec.hint}
+          </p>
+        )}
         {control}
         {error && (
           <p id={`${id}-error`} className="text-[13px] text-danger">

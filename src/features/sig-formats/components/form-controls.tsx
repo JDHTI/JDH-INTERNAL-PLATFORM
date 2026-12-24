@@ -186,6 +186,11 @@ export function FieldControl({
           className={tall}
         />
       );
+    case "time":
+      // The browser's own field: the phone opens its clock and the value is already «HH:MM».
+      return (
+        <Input {...common} type="time" value={text} onChange={(event) => set(event.target.value)} className={cn("tabular", tall)} />
+      );
     case "number":
       return (
         <Input
@@ -193,7 +198,7 @@ export function FieldControl({
           type="text"
           inputMode="decimal"
           value={text}
-          onChange={(event) => set(event.target.value.replace(/[^\d.,-]/g, ""))}
+          onChange={(event) => set(event.target.value.replace(spec.min !== undefined && spec.min >= 0 ? /[^\d.,]/g : /[^\d.,-]/g, ""))}
           className={cn("tabular", tall)}
         />
       );

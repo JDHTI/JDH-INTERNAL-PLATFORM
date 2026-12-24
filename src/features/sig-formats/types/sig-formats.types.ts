@@ -56,7 +56,7 @@ export interface ScaleOption {
   tone: Tone;
 }
 
-export type FieldType = "text" | "textarea" | "date" | "month" | "number" | "select" | "site" | "choice";
+export type FieldType = "text" | "textarea" | "date" | "month" | "time" | "number" | "select" | "site" | "choice";
 
 export interface FieldSpec {
   key: string;
@@ -68,6 +68,8 @@ export interface FieldSpec {
   /** Columns under one heading: Cilindro, Gafas de seguridad. */
   group?: string;
   hint?: string;
+  /** The least a `number` may be (0 for the kg weighed). */
+  min?: number;
 }
 
 export interface ItemSpec {
