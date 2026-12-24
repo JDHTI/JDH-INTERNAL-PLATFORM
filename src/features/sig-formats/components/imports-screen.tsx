@@ -18,8 +18,7 @@ import { formatIso, toIso } from "@/shared/lib/iso-date";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
 import {
-  useFormat,
-  useFormatPermissions,
+  useAreaFormat,
   useImports,
   usePreviewImport,
   useRunImport,
@@ -30,18 +29,17 @@ import type { Format, ImportPreview, ImportResult } from "../types/sig-formats.t
 import { FormatError, FormatSkeleton } from "./format-states";
 
 /**
- * SST's management of a format: the historical workbooks loaded into the platform (read first,
+ * The area's management of a format: the historical workbooks loaded into the platform (read first,
  * then confirmed) and the original sheet each version exports on.
  */
 export default function ImportsScreen({ area, slug }: { area: string; slug: string }) {
-  const format = useFormat(slug);
-  const permissions = useFormatPermissions();
-  useBreadcrumbLabel(formatPath(area, slug), format.data?.short_name);
+  const found = useAreaFormat(area, slug);
+  useBreadcrumbLabel(formatPath(area, slug), found.status === "ready" ? found.format.short_name : undefined);
   useBreadcrumbLabel(`${formatPath(area, slug)}/historicos`, "Históricos y original");
 
-  if (format.isPending || permissions.isPending) return <FormatSkeleton />;
-  if (format.isError) return <FormatError error={format.error} onRetry={() => format.refetch()} area={area} />;
-  if (!permissions.data?.can_manage) {
+  if (found.status === "pending") return <FormatSkeleton />;
+  if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
+  if (!found.format.can_manage) {
     return (
       <StatePanel
         icon={Lock}
@@ -52,22 +50,28 @@ export default function ImportsScreen({ area, slug }: { area: string; slug: stri
           </Link>
         }
       >
-        Pide el permiso «Gestión de formatos» al líder del área de Seguridad y Salud en el Trabajo.
+        Pide el permiso «Gestión de formatos» al líder del área.
       </StatePanel>
     );
   }
 
-  const data = format.data;
+  const data = found.format;
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight max-md:text-xl">Históricos y original · {data.short_name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight max-md:text-xl">
+          {data.kind === "indicador" ? "Formato original" : "Históricos y original"} · {data.short_name}
+        </h1>
         <p className="tabular text-sm text-text-secondary">{versionLine(data.code, data.version, data.issued_on)}</p>
       </header>
       {/* Wide screens: the load, which grows with its preview table, beside the original sheet. */}
       <div className="space-y-8 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-6 xl:space-y-0">
         {data.can_import ? (
           <HistoryLoad area={area} format={data} />
+        ) : data.kind === "indicador" ? (
+          <p className="rounded-lg bg-canvas-subtle p-3 text-sm">
+            El indicador no carga históricos: se calcula con los aforos. Carga el Excel de cada aforo y sus kilos entran aquí.
+          </p>
         ) : (
           <p className="rounded-lg bg-canvas-subtle p-3 text-sm">Este formato todavía no tiene lectura de su Excel histórico.</p>
         )}
@@ -112,6 +116,21 @@ function FilePicker({
   );
 }
 
+const WEEK_START = {
+  label: "Primer día de la semana de la planilla",
+  hint: "Cada día se cuenta desde ahí.",
+};
+
+/**
+ * Sheets of a period, where the default date is not the row's own: the API counts every day of the
+ * sheet from it. Any other date would load the whole week shifted, without an error.
+ */
+const SHEET_START: Record<string, { label: string; hint: string } | undefined> = {
+  "P.26.F.05": WEEK_START,
+  "P.32.F.01": WEEK_START,
+  "P.33.F.01": { label: "Lunes de la semana 1 de la planilla", hint: "Las demás semanas se cuentan desde ahí." },
+};
+
 /**
  * Read, then load: the workbook is read without saving and shows one row per inspection it would
  * create, with the ones it would skip and why. A missing date can take a default. Loading the same
@@ -125,6 +144,7 @@ function HistoryLoad({ area, format }: { area: string; format: Format }) {
   const run = useRunImport(format.slug);
   const imports = useImports(format.slug, true);
   const report: ImportPreview | undefined = preview.data;
+  const sheetStart = SHEET_START[format.code];
   const dateProblems = report?.rows.filter((row) => row.error && row.inspected_on === null).length ?? 0;
 
   const read = (nextFile: File, date: string) => {
@@ -186,12 +206,12 @@ function HistoryLoad({ area, format }: { area: string; format: Format }) {
 
             {(dateProblems > 0 || fallbackDate) && (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="sm:w-64">
+                <div className="sm:w-80">
                   <Field
-                    label="Fecha para las filas sin fecha"
+                    label={sheetStart?.label ?? "Fecha para las filas sin fecha"}
                     htmlFor="historico-fecha"
                     optional
-                    hint={`${dateProblems} ${dateProblems === 1 ? "fila no tiene" : "filas no tienen"} una fecha legible.`}
+                    hint={`${dateProblems} ${dateProblems === 1 ? "fila no tiene" : "filas no tienen"} una fecha legible.${sheetStart ? ` ${sheetStart.hint}` : ""}`}
                   >
                     <DatePicker id="historico-fecha" value={fallbackDate} onChange={setFallbackDate} max={toIso(new Date())} clearable className="max-md:h-11" />
                   </Field>
@@ -372,7 +392,7 @@ function PreviewRows({ report }: { report: ImportPreview }) {
   );
 }
 
-/** Another original for a version: it goes to SST's document manager and exports use it from then on. */
+/** Another original for a version: it goes to the document manager of the format's area and exports use it from then on. */
 function TemplateUpload({ format }: { format: Format }) {
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState(format.version);
@@ -386,8 +406,8 @@ function TemplateUpload({ format }: { format: Format }) {
           Formato original
         </h2>
         <p className="max-w-prose text-sm text-text-secondary">
-          El Excel vacío sobre el que se descarga cada inspección. Si SST actualiza la hoja sin cambiar sus campos, sube aquí el
-          nuevo; queda en el gestor documental de SST.
+          El Excel vacío sobre el que se descarga cada inspección. Si el SIG actualiza la hoja sin cambiar sus campos, sube aquí el
+          nuevo; queda en el gestor documental del área.
         </p>
       </div>
       <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
@@ -410,7 +430,7 @@ function TemplateUpload({ format }: { format: Format }) {
         <p className="text-sm">
           {current?.template_filename ? (
             <>
-              Se usa <span className="font-medium">{current.template_filename}</span>, cargado por SST.
+              Se usa <span className="font-medium">{current.template_filename}</span>, cargado por la gestión del área.
             </>
           ) : (
             "Se usa el original que trae la plataforma."

@@ -1,12 +1,21 @@
 import {
-  Building2,
+  Biohazard,
+  Boxes,
   BriefcaseMedical,
+  Bug,
+  Building2,
+  ChartPie,
   ClipboardList,
+  Droplets,
   FireExtinguisher,
   Forklift,
   HardHat,
   House,
+  Leaf,
+  Recycle,
   ShieldCheck,
+  SprayCan,
+  Toilet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,6 +30,7 @@ import type {
   ItemAnswer,
   ScaleOption,
   SectionAnswers,
+  TableAnswers,
   Tone,
 } from "../types/sig-formats.types";
 
@@ -38,6 +48,15 @@ const FORMAT_ICONS: Record<string, LucideIcon> = {
   Forklift,
   ShieldCheck,
   House,
+  Leaf,
+  Droplets,
+  SprayCan,
+  Toilet,
+  Bug,
+  Recycle,
+  Biohazard,
+  Boxes,
+  ChartPie,
 };
 
 export function formatIcon(name: string | null | undefined): LucideIcon {
@@ -54,27 +73,32 @@ export function versionLine(code: string, version: string, issuedOn: string): st
   return `Consecutivo ${code} · Versión ${version} · ${formatIso(issuedOn)}`;
 }
 
-/** The formats by process and then category, in the API's order. */
-export function groupFormats(formats: FormatSummary[]) {
-  const processes: {
-    code: string;
-    name: string;
-    categories: { key: string; label: string; formats: FormatSummary[] }[];
-  }[] = [];
+export interface FormatCategory {
+  key: string;
+  label: string;
+  /** The SIG processes its formats come from, once each. */
+  processes: { code: string; name: string }[];
+  formats: FormatSummary[];
+}
+
+/**
+ * The formats by category, in the API's order. By category and not by process: «Limpieza y
+ * desinfección» holds formats of two (P.32 and P.35), which may not come together in the list.
+ */
+export function groupFormats(formats: FormatSummary[]): FormatCategory[] {
+  const categories: FormatCategory[] = [];
   for (const format of formats) {
-    let process = processes.find((candidate) => candidate.code === format.process_code);
-    if (!process) {
-      process = { code: format.process_code, name: format.process_name, categories: [] };
-      processes.push(process);
-    }
-    let category = process.categories.find((candidate) => candidate.key === format.category);
+    let category = categories.find((candidate) => candidate.key === format.category);
     if (!category) {
-      category = { key: format.category, label: format.category_label, formats: [] };
-      process.categories.push(category);
+      category = { key: format.category, label: format.category_label, processes: [], formats: [] };
+      categories.push(category);
+    }
+    if (!category.processes.some((process) => process.code === format.process_code)) {
+      category.processes.push({ code: format.process_code, name: format.process_name });
     }
     category.formats.push(format);
   }
-  return processes;
+  return categories;
 }
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
@@ -153,6 +177,38 @@ export function tallyAnswers(definition: FormatDefinition, sections: Record<stri
 /** Percentage of ok over ok plus bad, or null when nothing applies yet. */
 export function tallyScore({ ok, bad }: Tally): number | null {
   return ok + bad === 0 ? null : (ok * 100) / (ok + bad);
+}
+
+/** Whether the format is answered on a scale. A weighing (P.34) is not: it has no compliance to show. */
+export function hasScale(definition: FormatDefinition): boolean {
+  return definition.sections.some((section) =>
+    section.kind === "checklist"
+      ? section.items.some((item) => item.type !== "number")
+      : section.kind === "table" && section.columns.some((column) => column.type === "choice")
+  );
+}
+
+/** The column the weighings of P.34 keep their kilograms in. */
+const WEIGHT_KEY = "peso_kg";
+
+/** The kilograms of a weighing's rows so far. */
+export function totalWeight(definition: FormatDefinition, sections: Record<string, SectionAnswers>): number {
+  let total = 0;
+  for (const section of definition.sections) {
+    if (section.kind !== "table" || !section.columns.some((column) => column.key === WEIGHT_KEY)) continue;
+    for (const row of (sections[section.key] ?? []) as TableAnswers) {
+      const weight = Number(String(row[WEIGHT_KEY] ?? 0).replace(",", "."));
+      if (Number.isFinite(weight)) total += weight;
+    }
+  }
+  return total;
+}
+
+const kilograms = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+/** «1.234,5 kg». */
+export function formatKg(value: Decimal | null | undefined): string {
+  return `${kilograms.format(toNumber(value) ?? 0)} kg`;
 }
 
 /** The value as a person reads it: a scale's label, a date, a month. */

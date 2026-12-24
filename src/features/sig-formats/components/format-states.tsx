@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, FileQuestion, RotateCw } from "lucide-react";
+import { AlertCircle, FileQuestion, Lock, RotateCw } from "lucide-react";
 
 import StatePanel from "@/shared/components/state-panel";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
@@ -48,6 +48,13 @@ export function FormatError({
         }
       >
         Revisa el enlace, o elige el formato en el menú.
+      </StatePanel>
+    );
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return (
+      <StatePanel icon={Lock} title="No tienes acceso a los formatos de esta área">
+        Pídele al líder del área el permiso de Formatos.
       </StatePanel>
     );
   }

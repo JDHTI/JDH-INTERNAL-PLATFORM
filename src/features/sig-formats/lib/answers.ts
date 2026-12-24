@@ -57,9 +57,11 @@ export interface DraftErrors {
   messages: { step: number; text: string }[];
 }
 
+/** A figure as it was typed, with a decimal comma or point; NaN when it is not a number. */
+const toFigure = (value: AnswerValue | undefined) => Number(String(value).replace(",", "."));
+
 function numberProblem(value: AnswerValue | undefined): boolean {
-  if (isEmpty(value)) return false;
-  return !Number.isFinite(Number(String(value).replace(",", ".")));
+  return !isEmpty(value) && !Number.isFinite(toFigure(value));
 }
 
 /**
@@ -83,6 +85,8 @@ export function validateDraft(definition: FormatDefinition, draft: Draft, today:
   const checkField = (step: number, key: string, spec: FieldSpec, value: AnswerValue | undefined, where: string) => {
     if (spec.required && isEmpty(value)) add(step, key, `Falta «${spec.label}».`, where);
     else if (spec.type === "number" && numberProblem(value)) add(step, key, `«${spec.label}» debe ser un número.`, where);
+    else if (spec.type === "number" && spec.min !== undefined && !isEmpty(value) && toFigure(value) < spec.min)
+      add(step, key, `«${spec.label}» debe ser ${spec.min} o más.`, where);
   };
 
   for (const spec of definition.header) {

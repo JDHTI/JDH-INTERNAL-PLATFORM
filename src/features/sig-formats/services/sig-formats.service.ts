@@ -3,11 +3,12 @@ import { apiDownload, apiFetch } from "@/shared/lib/api-client";
 import type {
   FileLink,
   Format,
-  FormatPermissions,
   FormatSummary,
   ImportPreview,
   ImportRecord,
   ImportResult,
+  Indicator,
+  IndicatorFilters,
   Inspection,
   InspectionFile,
   InspectionFilters,
@@ -21,14 +22,12 @@ const inspection = (id: string) => `${BASE}/inspections/${encodeURIComponent(id)
 
 export const PAGE_SIZE = 20;
 
-/** Open: without access every flag is false, not a 403. */
-export function getFormatPermissions(): Promise<FormatPermissions> {
-  return apiFetch<FormatPermissions>(`${BASE}/permissions`);
-}
-
-/** The active formats, in menu order (process, category, format). */
-export function listFormats(): Promise<FormatSummary[]> {
-  return apiFetch<FormatSummary[]>(BASE);
+/**
+ * The active formats of an area's menu, in its order; 403 without access to the area. The area
+ * always goes: without it an administrator gets SST's and Ambiental's in one list.
+ */
+export function listFormats(area: string): Promise<FormatSummary[]> {
+  return apiFetch<FormatSummary[]>(BASE, { query: { area } });
 }
 
 /** The active sites, offered for a `site` field. */
@@ -55,10 +54,10 @@ function filterQuery(filters: InspectionFilters) {
   };
 }
 
-/** One format's inspections, or every format's when `slug` is null; latest inspected first. */
-export function listInspections(slug: string | null, filters: InspectionFilters): Promise<InspectionPage> {
-  const path = slug === null ? `${BASE}/inspections` : `${format(slug)}/inspections`;
-  return apiFetch<InspectionPage>(path, { query: filterQuery(filters) });
+/** One format's inspections, or every format's of the area when `slug` is null; latest inspected first. */
+export function listInspections(area: string, slug: string | null, filters: InspectionFilters): Promise<InspectionPage> {
+  if (slug === null) return apiFetch<InspectionPage>(`${BASE}/inspections`, { query: { area, ...filterQuery(filters) } });
+  return apiFetch<InspectionPage>(`${format(slug)}/inspections`, { query: filterQuery(filters) });
 }
 
 /** Registered with the current version; 422 lists every problem in one message. */
@@ -109,6 +108,22 @@ export function uploadFormatTemplate(slug: string, file: File, version?: string)
   const form = new FormData();
   form.append("file", file);
   return apiFetch(`${format(slug)}/template`, { method: "PUT", query: { version }, body: form });
+}
+
+const indicatorQuery = (filters: IndicatorFilters) => ({
+  date_from: filters.date_from,
+  date_to: filters.date_to,
+  site: filters.site || undefined,
+});
+
+/** Computed out of its source formats when asked; without dates, the year so far. */
+export function getIndicator(slug: string, filters: IndicatorFilters): Promise<Indicator> {
+  return apiFetch<Indicator>(`${format(slug)}/indicator`, { query: indicatorQuery(filters) });
+}
+
+/** On the original sheet; 422 when the period does not fit in its rows. */
+export function downloadIndicatorWorkbook(slug: string, code: string, filters: IndicatorFilters): Promise<void> {
+  return apiDownload(`${format(slug)}/indicator/workbook`, { query: indicatorQuery(filters), fallbackName: `${code}.xlsx` });
 }
 
 function importForm(file: File, fallbackDate: string) {

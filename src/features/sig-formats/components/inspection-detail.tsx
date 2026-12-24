@@ -11,12 +11,22 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { Field, Textarea } from "@/shared/components/ui/field";
-import { errorMessage } from "@/shared/lib/api-client";
+import { ApiError, errorMessage } from "@/shared/lib/api-client";
 import { formatIso } from "@/shared/lib/iso-date";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
-import { useAttachFile, useDetachFile, useFormatPermissions, useInspection, useVoidInspection } from "../hooks/use-sig-formats";
-import { formatDateTime, formatPath, formatScore, formatsPath, inspectionPath, versionLine } from "../lib/format";
+import { useAttachFile, useDetachFile, useFormat, useFormats, useInspection, useVoidInspection } from "../hooks/use-sig-formats";
+import {
+  formatDateTime,
+  formatKg,
+  formatPath,
+  formatScore,
+  formatsPath,
+  hasScale,
+  inspectionPath,
+  totalWeight,
+  versionLine,
+} from "../lib/format";
 import { downloadInspectionWorkbook, getInspectionFileLink } from "../services/sig-formats.service";
 import type { Inspection, InspectionFile } from "../types/sig-formats.types";
 import { FormatError, FormatSkeleton } from "./format-states";
@@ -25,30 +35,41 @@ import InspectionAnswers from "./inspection-answers";
 /**
  * One inspection as it was registered: who, when and with which version, its compliance, its
  * answers drawn with that version's definition, the Excel on the original sheet, its
- * attachments (a photo from the phone's camera, a signed sheet) and, for SST's management, «Anular».
+ * attachments (a photo from the phone's camera, a signed sheet) and, for the area's management, «Anular».
  */
 export default function InspectionDetail({ area, id, justRegistered }: { area: string; id: string; justRegistered: boolean }) {
   const inspection = useInspection(id);
-  const permissions = useFormatPermissions();
   const data = inspection.data;
+  // What the person may do comes with the format; a retired one answers 404 and leaves it read only.
+  const format = useFormat(data?.format.slug ?? null);
+  const menu = useFormats(area);
   useBreadcrumbLabel(`${formatsPath(area)}/inspecciones`, "Inspecciones");
   useBreadcrumbLabel(inspectionPath(area, id), data?.consecutive);
 
-  if (inspection.isPending) return <FormatSkeleton />;
-  if (inspection.isError) {
+  if (inspection.isPending || menu.isPending || format.isLoading) return <FormatSkeleton />;
+  // An active format the area's menu does not list belongs to another one: opened from here, it is a 404.
+  const isForeign =
+    menu.data !== undefined && format.data !== undefined && !menu.data.some((item) => item.slug === format.data.slug);
+  if (inspection.isError || isForeign) {
     return (
       <FormatError
-        error={inspection.error}
+        error={inspection.error ?? new ApiError(404, "Esta inspección no es de esta área.")}
         onRetry={() => inspection.refetch()}
         area={area}
-        missingTitle="Esta inspección no existe"
+        missingTitle="Esta inspección no existe o es de otra área"
       />
     );
   }
 
-  const canManage = permissions.data?.can_manage === true;
-  const isVoid = data!.voided_at !== null;
-  return <DetailBody area={area} inspection={data!} canManage={canManage} isVoid={isVoid} justRegistered={justRegistered} />;
+  return (
+    <DetailBody
+      area={area}
+      inspection={inspection.data}
+      canManage={format.data?.can_manage === true}
+      isVoid={inspection.data.voided_at !== null}
+      justRegistered={justRegistered}
+    />
+  );
 }
 
 function DetailBody({
@@ -136,14 +157,25 @@ function DetailBody({
           <dt className="text-[13px] text-text-secondary">Fecha</dt>
           <dd className="tabular">{formatIso(inspection.inspected_on)}</dd>
         </div>
-        <div>
-          <dt className="text-[13px] text-text-secondary">Cumplimiento</dt>
-          <dd className="tabular text-xl font-semibold">{score ?? "No aplica"}</dd>
-        </div>
-        <div>
-          <dt className="text-[13px] text-text-secondary">Hallazgos</dt>
-          <dd className="tabular text-xl font-semibold">{inspection.bad_count}</dd>
-        </div>
+        {hasScale(inspection.definition) ? (
+          <>
+            <div>
+              <dt className="text-[13px] text-text-secondary">Cumplimiento</dt>
+              <dd className="tabular text-xl font-semibold">{score ?? "No aplica"}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-text-secondary">Hallazgos</dt>
+              <dd className="tabular text-xl font-semibold">{inspection.bad_count}</dd>
+            </div>
+          </>
+        ) : (
+          <div>
+            <dt className="text-[13px] text-text-secondary">Total pesado</dt>
+            <dd className="tabular text-xl font-semibold">
+              {formatKg(totalWeight(inspection.definition, inspection.sections))}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-[13px] text-text-secondary">Sede</dt>
           <dd>{inspection.site ?? <span className="text-text-secondary">Sin dato</span>}</dd>

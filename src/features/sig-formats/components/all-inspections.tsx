@@ -6,7 +6,7 @@ import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 import { formatsPath } from "../lib/format";
 import InspectionsList from "./inspections-list";
 
-/** Every format's inspections in one list, latest inspected first (GET /formats/inspections). */
+/** The inspections of every format of the area, latest inspected first (GET /formats/inspections?area=). */
 export default function AllInspections({ area }: { area: string }) {
   useBreadcrumbLabel(`${formatsPath(area)}/inspecciones`, "Inspecciones");
   return (

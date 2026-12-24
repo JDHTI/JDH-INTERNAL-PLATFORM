@@ -121,8 +121,9 @@ export const TRAINING_ADMIN_SEGMENT = "gestion-formacion";
 export const BUSINESS_RULES_SEGMENT = "reglas-negocio";
 
 /**
- * The SIG's formats filled from the phone (features/sig-formats). On in SST; its pages are the
- * formats GET /formats lists, so the sidebar fills them in (`dynamicPages`).
+ * The SIG's formats filled from the phone (features/sig-formats). On in SST and Ambiental; its
+ * pages are the ones GET /formats?area= lists for each area, so the sidebar fills them in
+ * (`dynamicPages`).
  */
 export const SIG_FORMATS_SEGMENT = "formatos";
 
@@ -645,8 +646,9 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
     ],
   },
   {
-    // On in SST (API #184). `gestion-formatos` has no row: the history loads and the original
-    // sheets hang from each format, for whoever GET /formats/permissions lets manage them.
+    // On in SST (API #184) and Ambiental (API #253), each with its own formats. `gestion-formatos`
+    // has no row: the history loads and the original sheets hang from each format, for whoever
+    // its `can_manage` lets manage it.
     key: SIG_FORMATS_SEGMENT,
     name: "Formatos",
     category: "Sistema de gestión",

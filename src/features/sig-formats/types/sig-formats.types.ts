@@ -1,11 +1,5 @@
-/** GET /formats/permissions: never a 403, every flag false without access. */
-export interface FormatPermissions {
-  can_read: boolean;
-  /** Fill inspections (`formatos: manage`). */
-  can_register: boolean;
-  /** Original sheets, history loads and voids (`gestion-formatos: manage`). */
-  can_manage: boolean;
-}
+/** `indicador` is computed out of other formats (P.34.F.03), so nobody fills it. */
+export type FormatKind = "inspeccion" | "indicador";
 
 /** A format as the menu shows it: Formatos › Inspecciones › Extintores. */
 export interface FormatSummary {
@@ -13,6 +7,11 @@ export interface FormatSummary {
   /** SIG code, «P.26.F.01». */
   code: string;
   slug: string;
+  /** The area that owns it. Not a filter: an area without formats of its own is served SST's. */
+  area_slug: string;
+  /** Only its own area sees it. */
+  is_exclusive: boolean;
+  kind: FormatKind;
   name: string;
   short_name: string;
   process_code: string;
@@ -41,6 +40,10 @@ export interface FormatVersion {
 export interface Format extends FormatSummary {
   definition: FormatDefinition;
   versions: FormatVersion[];
+  /** Fill inspections of this format (`formatos: manage` in its area). */
+  can_register: boolean;
+  /** Its original sheet, history loads and voids (`gestion-formatos: manage`). */
+  can_manage: boolean;
 }
 
 // --- Definition (the JSON of a format version) ---
@@ -53,7 +56,7 @@ export interface ScaleOption {
   tone: Tone;
 }
 
-export type FieldType = "text" | "textarea" | "date" | "month" | "number" | "select" | "site" | "choice";
+export type FieldType = "text" | "textarea" | "date" | "month" | "time" | "number" | "select" | "site" | "choice";
 
 export interface FieldSpec {
   key: string;
@@ -65,6 +68,8 @@ export interface FieldSpec {
   /** Columns under one heading: Cilindro, Gafas de seguridad. */
   group?: string;
   hint?: string;
+  /** The least a `number` may be (0 for the kg weighed). */
+  min?: number;
 }
 
 export interface ItemSpec {
@@ -223,6 +228,67 @@ export interface FileLink {
   url: string;
   filename: string;
   expires_in: number;
+}
+
+// --- Indicator (P.34.F.03) ---
+
+/** Kilograms by category and what share each destination takes, 0 to 100; null without kilograms. */
+export interface IndicatorFigures {
+  aprovechable_kg: string;
+  no_aprovechable_kg: string;
+  organico_kg: string;
+  total_no_aprovechable_kg: string;
+  total_no_peligroso_kg: string;
+  biosanitario_kg: string;
+  especiales_kg: string;
+  quimicos_kg: string;
+  total_especiales_quimicos_kg: string;
+  raee_kg: string;
+  total_otros_peligrosos_kg: string;
+  total_kg: string;
+  incineracion_pct: string | null;
+  aprovechable_pct: string | null;
+  relleno_sanitario_pct: string | null;
+  otro_sistema_pct: string | null;
+  /** Special and liquid chemical waste, which no indicator of the SIG's sheet takes. */
+  sin_indicador_pct: string | null;
+}
+
+export type IndicatorMonth = IndicatorFigures & { month: string };
+export type IndicatorSite = IndicatorFigures & { site: string | null };
+export type IndicatorRow = IndicatorFigures & {
+  day: string;
+  site: string | null;
+  /** Area the waste came from. */
+  area: string | null;
+  /** The residues weighed, by category. */
+  residues: Record<string, string[]>;
+};
+
+export interface IndicatorSource {
+  code: string;
+  slug: string;
+  short_name: string;
+  inspections: number;
+}
+
+export interface Indicator {
+  date_from: string;
+  date_to: string;
+  site: string | null;
+  sources: IndicatorSource[];
+  totals: IndicatorFigures;
+  months: IndicatorMonth[];
+  sites: IndicatorSite[];
+  rows: IndicatorRow[];
+  /** Kilograms of historical loads whose residue could not be read; in no figure. */
+  unclassified_kg: string;
+}
+
+export interface IndicatorFilters {
+  date_from?: string;
+  date_to?: string;
+  site: string;
 }
 
 // --- Historical loads ---

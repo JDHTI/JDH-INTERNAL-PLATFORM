@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ChartPie, Check, Loader2, Lock } from "lucide-react";
 
 import { useSession } from "@/features/session/hooks/use-session";
 import StatePanel from "@/shared/components/state-panel";
@@ -16,7 +16,7 @@ import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
-import { useFormat, useFormatPermissions, useFormatSites, useRegisterInspection } from "../hooks/use-sig-formats";
+import { useAreaFormat, useFormatSites, useRegisterInspection } from "../hooks/use-sig-formats";
 import {
   emptyDraft,
   errorKey,
@@ -27,7 +27,7 @@ import {
   type Draft,
   type DraftErrors,
 } from "../lib/answers";
-import { formatPath, inspectionPath, tallyAnswers, tallyScore, versionLine } from "../lib/format";
+import { formatKg, formatPath, hasScale, inspectionPath, tallyAnswers, tallyScore, totalWeight, versionLine } from "../lib/format";
 import type {
   ChecklistAnswers,
   FieldsAnswers,
@@ -48,14 +48,28 @@ const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
  * view, and large answer buttons. Nothing is sent until the last step; the API checks it again.
  */
 export default function InspectionForm({ area, slug }: { area: string; slug: string }) {
-  const format = useFormat(slug);
-  const permissions = useFormatPermissions();
-  useBreadcrumbLabel(formatPath(area, slug), format.data?.short_name);
+  const found = useAreaFormat(area, slug);
+  useBreadcrumbLabel(formatPath(area, slug), found.status === "ready" ? found.format.short_name : undefined);
   useBreadcrumbLabel(`${formatPath(area, slug)}/nueva`, "Nueva inspección");
 
-  if (format.isPending || permissions.isPending) return <FormatSkeleton />;
-  if (format.isError) return <FormatError error={format.error} onRetry={() => format.refetch()} area={area} />;
-  if (!permissions.data?.can_register) {
+  if (found.status === "pending") return <FormatSkeleton />;
+  if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
+  if (found.format.kind === "indicador") {
+    return (
+      <StatePanel
+        icon={ChartPie}
+        title="Este formato no se diligencia"
+        action={
+          <Link href={formatPath(area, slug)} className={buttonVariants({ variant: "outline" })}>
+            Ver el indicador
+          </Link>
+        }
+      >
+        Se calcula con lo registrado en otros formatos. Desde el indicador se llega a cada uno.
+      </StatePanel>
+    );
+  }
+  if (!found.format.can_register) {
     return (
       <StatePanel
         icon={Lock}
@@ -66,12 +80,12 @@ export default function InspectionForm({ area, slug }: { area: string; slug: str
           </Link>
         }
       >
-        Registrar pide el permiso de gestión de Formatos. Pídeselo al líder del área de Seguridad y Salud en el Trabajo.
+        Registrar pide el permiso de gestión de Formatos. Pídeselo al líder del área.
       </StatePanel>
     );
   }
   // Keyed by the version: a new version published while the form is open starts it again.
-  return <FormBody key={format.data.version} area={area} format={format.data} />;
+  return <FormBody key={found.format.version} area={area} format={found.format} />;
 }
 
 function FormBody({ area, format }: { area: string; format: Format }) {
@@ -96,6 +110,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
   const stepsWithErrors = new Set(validation.messages.map((message) => message.step));
   const tally = tallyAnswers(definition, draft.sections);
   const score = tallyScore(tally);
+  const weight = hasScale(definition) ? null : totalWeight(definition, draft.sections);
   const progress = stepProgress(definition, draft);
 
   // A long form lost to a stray back gesture is an hour of work: the browser asks first.
@@ -154,8 +169,10 @@ function FormBody({ area, format }: { area: string; format: Format }) {
             </span>
           </span>
           <span className="tabular shrink-0" aria-live="polite">
-            <span className="text-text-secondary">Cumplimiento </span>
-            <span className="font-semibold">{score === null ? "sin datos" : `${percent.format(score)} %`}</span>
+            <span className="text-text-secondary">{weight === null ? "Cumplimiento " : "Total pesado "}</span>
+            <span className="font-semibold">
+              {weight !== null ? formatKg(weight) : score === null ? "sin datos" : `${percent.format(score)} %`}
+            </span>
             {tally.bad > 0 && (
               <span className="text-text-secondary">
                 {" "}· {tally.bad} {tally.bad === 1 ? "hallazgo" : "hallazgos"}
@@ -268,11 +285,21 @@ function FormBody({ area, format }: { area: string; format: Format }) {
             idPrefix,
           };
           if (section.kind === "checklist") {
+            const done = progress[index + 1];
             return (
               <div key={section.key} className="space-y-3">
-                {/* Said once for the section, not «(opcional)» on every item. */}
+                {/* Said once for the section, not «(opcional)» on every item. The count is how one
+                    knows a long optional section (43 items in P.32.F.01) was gone through. */}
                 {section.required === false && (
-                  <p className="text-sm text-text-secondary">Ningún ítem es obligatorio: deja sin calificar lo que la sede no tiene.</p>
+                  <p className="text-sm text-text-secondary">
+                    Ningún ítem es obligatorio: deja sin calificar lo que la sede no tiene.
+                    {done?.kind === "ratio" && (
+                      <span className="tabular text-text-primary">
+                        {" "}
+                        Calificados: {done.done} de {done.total}.
+                      </span>
+                    )}
+                  </p>
                 )}
                 <ChecklistStep
                   {...common}
@@ -317,7 +344,12 @@ function FormBody({ area, format }: { area: string; format: Format }) {
                 className="max-md:text-base"
               />
             </Field>
-            <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4 xl:hidden">
+            <dl
+              className={cn(
+                "grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-sm md:p-4 xl:hidden",
+                weight !== null && "hidden"
+              )}
+            >
               <div>
                 <dt className="text-text-secondary">Cumplen</dt>
                 <dd className="tabular text-xl font-semibold">{tally.ok}</dd>
@@ -356,7 +388,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
               </p>
             )}
             <p className="text-[13px] text-text-secondary">
-              Una inspección registrada no se edita: si algo queda mal, la gestión de SST la anula y se registra de nuevo.
+              Una inspección registrada no se edita: si algo queda mal, la gestión del área la anula y se registra de nuevo.
             </p>
           </div>
         )}
@@ -398,6 +430,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
         stepsWithErrors={stepsWithErrors}
         tally={tally}
         score={score}
+        weight={weight}
         findings={findingsOf(definition, draft)}
         missing={validation.messages.length}
         onSubmit={submit}
