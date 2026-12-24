@@ -8,12 +8,18 @@ import PageHeader from "@/shared/components/page-header";
 import StatePanel from "@/shared/components/state-panel";
 import { buttonVariants } from "@/shared/components/ui/button";
 import { formatIso } from "@/shared/lib/iso-date";
+import { cn } from "@/shared/lib/utils";
 
 import { useFormats } from "../hooks/use-sig-formats";
-import { formatIcon, formatPath, formatsPath, groupFormats } from "../lib/format";
+import { formatIcon, formatPath, formatsPath, groupFormats, type FormatCategory } from "../lib/format";
 import { FormatError } from "./format-states";
 
 const count = new Intl.NumberFormat("es-CO");
+
+/** Columns a category takes: one per format, up to the three of the page. */
+const span = (category: FormatCategory) => Math.min(category.formats.length, 3);
+const SPAN: Record<number, string> = { 2: "@2xl/index:col-span-2", 3: "@2xl/index:col-span-2 @5xl/index:col-span-3" };
+const CARDS: Record<number, string> = { 2: "@2xl/index:grid-cols-2", 3: "@2xl/index:grid-cols-2 @5xl/index:grid-cols-3" };
 
 /**
  * Formatos' own page: the area's formats by category, as the menu has them, each with its code,
@@ -49,8 +55,14 @@ export default function FormatsIndex({ area }: { area: string }) {
           Cuando el SIG publique un formato en la plataforma, aparece aquí y en el menú.
         </StatePanel>
       ) : (
-        groupFormats(formats.data).map((category) => (
-          <section key={category.key} aria-labelledby={`categoria-${category.key}`} className="space-y-2">
+        <div className="grid gap-x-2 gap-y-6 @2xl/index:grid-cols-2 @5xl/index:grid-cols-3">
+        {/* The short categories first, so they share a line instead of leaving one almost empty each. */}
+        {[...groupFormats(formats.data)].sort((a, b) => span(a) - span(b)).map((category) => (
+          <section
+            key={category.key}
+            aria-labelledby={`categoria-${category.key}`}
+            className={cn("space-y-2", SPAN[span(category)])}
+          >
             <div>
               <h2 id={`categoria-${category.key}`} className="text-base font-semibold">
                 {category.label}
@@ -61,7 +73,7 @@ export default function FormatsIndex({ area }: { area: string }) {
             </div>
             {/* One list on the phone; two or three columns of cards as the page widens, so a row
                 does not stretch its name and its counts to the two edges of the screen. */}
-            <ul className="grid gap-2 @2xl/index:grid-cols-2 @5xl/index:grid-cols-3">
+            <ul className={cn("grid gap-2", CARDS[span(category)])}>
               {category.formats.map((format) => (
                 <li key={format.slug}>
                   <Link
@@ -95,7 +107,8 @@ export default function FormatsIndex({ area }: { area: string }) {
               ))}
             </ul>
           </section>
-        ))
+        ))}
+        </div>
       )}
     </div>
   );
