@@ -94,9 +94,11 @@ export default function SidebarMenu() {
   // Any page under a module keeps its row selected, not only the module's own screen.
   const currentModuleId = activeModuleId(areaModules, pathname);
 
+  // Pinned modules (Resumen 360) sit under the area overview, not in their category's group.
+  const pinned = areaModules.filter((module) => module.pinned);
   const grouped = MODULE_CATEGORIES.map((category) => ({
     category,
-    modules: areaModules.filter((module) => module.category === category),
+    modules: areaModules.filter((module) => module.category === category && !module.pinned),
   })).filter((group) => group.modules.length > 0);
 
   const isSearching = query.trim() !== "" && !isSidebarCollapsed;
@@ -212,6 +214,19 @@ export default function SidebarMenu() {
             onNavigate={closeDrawer}
           />
         </li>
+        {pinned.map((module) => (
+          <li key={module.id}>
+            <SidebarRow
+              href={moduleHref(module)}
+              label={module.name}
+              icon={module.icon}
+              isActive={module.id === currentModuleId}
+              isCollapsed={isSidebarCollapsed}
+              available={module.available}
+              onNavigate={closeDrawer}
+            />
+          </li>
+        ))}
       </ul>
 
       {grouped.map(({ category, modules }) => (

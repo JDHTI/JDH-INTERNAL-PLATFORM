@@ -16,12 +16,15 @@ export default function PeriodFilter({
   value,
   onChange,
   allYears = false,
+  wholeYearLabel = "Todo el año",
 }: {
   /** What the dates are, on top of the two lists: «Fecha de la orden». */
   label: string;
   value: Period;
   onChange: (next: Period) => void;
   allYears?: boolean;
+  /** The month list's empty value. */
+  wholeYearLabel?: string;
 }) {
   const today = new Date();
   const current = today.getFullYear();
@@ -54,7 +57,7 @@ export default function PeriodFilter({
           triggerClassName="max-sm:h-11"
           aria-label={`${label}: mes`}
           value={value.month === null ? "" : String(value.month)}
-          options={[{ value: "", label: "Todo el año" }, ...MONTH_NAMES.slice(0, lastMonth).map((name, index) => ({ value: String(index + 1), label: name }))]}
+          options={[{ value: "", label: wholeYearLabel },...MONTH_NAMES.slice(0, lastMonth).map((name, index) => ({ value: String(index + 1), label: name }))]}
           onValueChange={(raw) => onChange({ year: value.year, month: raw === "" ? null : Number(raw) })}
           disabled={value.year === null}
         />

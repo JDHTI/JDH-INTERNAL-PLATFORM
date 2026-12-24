@@ -37,6 +37,7 @@ import {
   History,
   Hourglass,
   KeyRound,
+  LayoutDashboard,
   Laptop,
   LifeBuoy,
   ListChecks,
@@ -241,6 +242,11 @@ export interface ModuleItem {
   hasPage?: boolean;
   /** Only platform administrators see the row; the pages enforce it too. */
   adminOnly?: boolean;
+  /**
+   * The sidebar lists the row right under «Resumen del área», in the top block, instead of in
+   * its category's group. The category still names it in the search and the area overview.
+   */
+  pinned?: boolean;
   /**
    * API module key (`GET /permissions/catalog`). Shown and opened only when
    * the area has it switched on and the person's role grants it; absent
@@ -694,6 +700,9 @@ const MODULE_TEMPLATES: ModuleTemplate[] = [
   { key: "compras-ingresadas", name: "Compras ingresadas", category: "Ventas e inventarios", icon: PackageCheck, available: true, permission: "compras-ingresadas" },
   // The sale, its cost and the gross margin, by period and breakdown (2026-12-07); read only.
   { key: "ventas-margenes", name: "Ventas y márgenes", category: "Ventas e inventarios", icon: BadgePercent, available: true, permission: "ventas-margenes" },
+  // Stock, capital, payables, sales, ODC and purchases on one page (2026-12-24); read only, on by
+  // default in BI and Abastecimiento. Listed under «Resumen del área», not in its group.
+  { key: "resumen-360", name: "Resumen 360", category: "Ventas e inventarios", icon: LayoutDashboard, available: true, permission: "resumen-360", pinned: true },
   {
     key: "monitoreo",
     segment: BOARD_SEGMENT,
