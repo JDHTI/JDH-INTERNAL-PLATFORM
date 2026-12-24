@@ -8,6 +8,7 @@ import {
   attachInspectionFile,
   detachInspectionFile,
   getFormat,
+  getIndicator,
   getInspection,
   listFormatSites,
   listFormats,
@@ -19,7 +20,7 @@ import {
   uploadFormatTemplate,
   voidInspection,
 } from "../services/sig-formats.service";
-import type { Format, InspectionFilters, InspectionRequest } from "../types/sig-formats.types";
+import type { Format, IndicatorFilters, InspectionFilters, InspectionRequest } from "../types/sig-formats.types";
 
 export const formatKeys = {
   all: ["sig-formats"] as const,
@@ -30,6 +31,7 @@ export const formatKeys = {
   format: (slug: string) => [...formatKeys.all, "format", slug] as const,
   inspections: () => [...formatKeys.all, "inspections"] as const,
   inspection: (id: string) => [...formatKeys.all, "inspection", id] as const,
+  indicators: () => [...formatKeys.all, "indicator"] as const,
   imports: (slug: string) => [...formatKeys.all, "imports", slug] as const,
 };
 
@@ -103,8 +105,22 @@ export function useInspection(id: string) {
   return useQuery({ queryKey: formatKeys.inspection(id), queryFn: () => getInspection(id), retry: retryTransient });
 }
 
-/** A new inspection changes the lists, the counts of the menu and the format's last date. */
+/** The previous period stays on screen while a filter loads. */
+export function useIndicator(slug: string, filters: IndicatorFilters) {
+  return useQuery({
+    queryKey: [...formatKeys.indicators(), slug, filters] as const,
+    queryFn: () => getIndicator(slug, filters),
+    retry: retryTransient,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * An inspection registered, voided or loaded changes the lists, the counts of the menu, the
+ * format's last date and, when it is a weighing, the indicator computed out of it.
+ */
 function invalidateActivity(client: ReturnType<typeof useQueryClient>) {
+  void client.invalidateQueries({ queryKey: formatKeys.indicators() });
   void client.invalidateQueries({ queryKey: formatKeys.inspections() });
   void client.invalidateQueries({ queryKey: formatKeys.lists() });
 }

@@ -7,6 +7,8 @@ import type {
   ImportPreview,
   ImportRecord,
   ImportResult,
+  Indicator,
+  IndicatorFilters,
   Inspection,
   InspectionFile,
   InspectionFilters,
@@ -106,6 +108,22 @@ export function uploadFormatTemplate(slug: string, file: File, version?: string)
   const form = new FormData();
   form.append("file", file);
   return apiFetch(`${format(slug)}/template`, { method: "PUT", query: { version }, body: form });
+}
+
+const indicatorQuery = (filters: IndicatorFilters) => ({
+  date_from: filters.date_from,
+  date_to: filters.date_to,
+  site: filters.site || undefined,
+});
+
+/** Computed out of its source formats when asked; without dates, the year so far. */
+export function getIndicator(slug: string, filters: IndicatorFilters): Promise<Indicator> {
+  return apiFetch<Indicator>(`${format(slug)}/indicator`, { query: indicatorQuery(filters) });
+}
+
+/** On the original sheet; 422 when the period does not fit in its rows. */
+export function downloadIndicatorWorkbook(slug: string, code: string, filters: IndicatorFilters): Promise<void> {
+  return apiDownload(`${format(slug)}/indicator/workbook`, { query: indicatorQuery(filters), fallbackName: `${code}.xlsx` });
 }
 
 function importForm(file: File, fallbackDate: string) {

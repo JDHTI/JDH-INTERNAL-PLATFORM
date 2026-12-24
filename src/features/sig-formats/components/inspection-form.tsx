@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ChartPie, Check, Loader2, Lock } from "lucide-react";
 
 import { useSession } from "@/features/session/hooks/use-session";
 import StatePanel from "@/shared/components/state-panel";
@@ -54,6 +54,21 @@ export default function InspectionForm({ area, slug }: { area: string; slug: str
 
   if (found.status === "pending") return <FormatSkeleton />;
   if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
+  if (found.format.kind === "indicador") {
+    return (
+      <StatePanel
+        icon={ChartPie}
+        title="Este formato no se diligencia"
+        action={
+          <Link href={formatPath(area, slug)} className={buttonVariants({ variant: "outline" })}>
+            Ver el indicador
+          </Link>
+        }
+      >
+        Se calcula con lo registrado en otros formatos. Desde el indicador se llega a cada uno.
+      </StatePanel>
+    );
+  }
   if (!found.format.can_register) {
     return (
       <StatePanel
