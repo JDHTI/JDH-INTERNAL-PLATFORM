@@ -56,7 +56,7 @@ export default function InspectionsList({
   const router = useRouter();
   const [filters, setFilters] = useState<InspectionFilters>(EMPTY_FILTERS);
   const q = useDebouncedValue(filters.q);
-  const inspections = useInspections(slug, { ...filters, q });
+  const inspections = useInspections(area, slug, { ...filters, q });
   const sites = useFormatSites(true);
   const isFiltered =
     Boolean(filters.date_from || filters.date_to || filters.site || filters.q.trim() || filters.source) ||

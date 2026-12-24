@@ -11,7 +11,7 @@ import { formatIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
-import { useFormat, useFormatPermissions } from "../hooks/use-sig-formats";
+import { useAreaFormat } from "../hooks/use-sig-formats";
 import { formatIcon, formatPath, versionLine } from "../lib/format";
 import { downloadFormatTemplate } from "../services/sig-formats.service";
 import { FormatHelp } from "./format-help";
@@ -23,17 +23,16 @@ import InspectionsList from "./inspections-list";
  * (the screen's one primary action, large on the phone), and the inspections below.
  */
 export default function FormatScreen({ area, slug }: { area: string; slug: string }) {
-  const format = useFormat(slug);
-  const permissions = useFormatPermissions();
+  const found = useAreaFormat(area, slug);
   const [downloading, setDownloading] = useState(false);
-  useBreadcrumbLabel(formatPath(area, slug), format.data?.short_name);
+  useBreadcrumbLabel(formatPath(area, slug), found.status === "ready" ? found.format.short_name : undefined);
 
-  if (format.isPending) return <FormatSkeleton />;
-  if (format.isError) return <FormatError error={format.error} onRetry={() => format.refetch()} area={area} />;
+  if (found.status === "pending") return <FormatSkeleton />;
+  if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
 
-  const data = format.data;
-  const canRegister = permissions.data?.can_register === true;
-  const canManage = permissions.data?.can_manage === true;
+  const data = found.format;
+  const canRegister = data.can_register;
+  const canManage = data.can_manage;
   const newHref = `${formatPath(area, slug)}/nueva`;
 
   const download = async () => {

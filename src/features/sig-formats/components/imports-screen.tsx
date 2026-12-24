@@ -18,8 +18,7 @@ import { formatIso, toIso } from "@/shared/lib/iso-date";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
 import {
-  useFormat,
-  useFormatPermissions,
+  useAreaFormat,
   useImports,
   usePreviewImport,
   useRunImport,
@@ -30,18 +29,17 @@ import type { Format, ImportPreview, ImportResult } from "../types/sig-formats.t
 import { FormatError, FormatSkeleton } from "./format-states";
 
 /**
- * SST's management of a format: the historical workbooks loaded into the platform (read first,
+ * The area's management of a format: the historical workbooks loaded into the platform (read first,
  * then confirmed) and the original sheet each version exports on.
  */
 export default function ImportsScreen({ area, slug }: { area: string; slug: string }) {
-  const format = useFormat(slug);
-  const permissions = useFormatPermissions();
-  useBreadcrumbLabel(formatPath(area, slug), format.data?.short_name);
+  const found = useAreaFormat(area, slug);
+  useBreadcrumbLabel(formatPath(area, slug), found.status === "ready" ? found.format.short_name : undefined);
   useBreadcrumbLabel(`${formatPath(area, slug)}/historicos`, "Históricos y original");
 
-  if (format.isPending || permissions.isPending) return <FormatSkeleton />;
-  if (format.isError) return <FormatError error={format.error} onRetry={() => format.refetch()} area={area} />;
-  if (!permissions.data?.can_manage) {
+  if (found.status === "pending") return <FormatSkeleton />;
+  if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
+  if (!found.format.can_manage) {
     return (
       <StatePanel
         icon={Lock}
@@ -52,12 +50,12 @@ export default function ImportsScreen({ area, slug }: { area: string; slug: stri
           </Link>
         }
       >
-        Pide el permiso «Gestión de formatos» al líder del área de Seguridad y Salud en el Trabajo.
+        Pide el permiso «Gestión de formatos» al líder del área.
       </StatePanel>
     );
   }
 
-  const data = format.data;
+  const data = found.format;
   return (
     <div className="space-y-8">
       <header className="space-y-1">
@@ -372,7 +370,7 @@ function PreviewRows({ report }: { report: ImportPreview }) {
   );
 }
 
-/** Another original for a version: it goes to SST's document manager and exports use it from then on. */
+/** Another original for a version: it goes to the document manager of the format's area and exports use it from then on. */
 function TemplateUpload({ format }: { format: Format }) {
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState(format.version);
@@ -386,8 +384,8 @@ function TemplateUpload({ format }: { format: Format }) {
           Formato original
         </h2>
         <p className="max-w-prose text-sm text-text-secondary">
-          El Excel vacío sobre el que se descarga cada inspección. Si SST actualiza la hoja sin cambiar sus campos, sube aquí el
-          nuevo; queda en el gestor documental de SST.
+          El Excel vacío sobre el que se descarga cada inspección. Si el SIG actualiza la hoja sin cambiar sus campos, sube aquí el
+          nuevo; queda en el gestor documental del área.
         </p>
       </div>
       <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
@@ -410,7 +408,7 @@ function TemplateUpload({ format }: { format: Format }) {
         <p className="text-sm">
           {current?.template_filename ? (
             <>
-              Se usa <span className="font-medium">{current.template_filename}</span>, cargado por SST.
+              Se usa <span className="font-medium">{current.template_filename}</span>, cargado por la gestión del área.
             </>
           ) : (
             "Se usa el original que trae la plataforma."

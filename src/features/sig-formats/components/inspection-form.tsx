@@ -16,7 +16,7 @@ import { toIso } from "@/shared/lib/iso-date";
 import { cn } from "@/shared/lib/utils";
 import { useBreadcrumbLabel } from "@/shared/store/use-breadcrumb-store";
 
-import { useFormat, useFormatPermissions, useFormatSites, useRegisterInspection } from "../hooks/use-sig-formats";
+import { useAreaFormat, useFormatSites, useRegisterInspection } from "../hooks/use-sig-formats";
 import {
   emptyDraft,
   errorKey,
@@ -48,14 +48,13 @@ const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
  * view, and large answer buttons. Nothing is sent until the last step; the API checks it again.
  */
 export default function InspectionForm({ area, slug }: { area: string; slug: string }) {
-  const format = useFormat(slug);
-  const permissions = useFormatPermissions();
-  useBreadcrumbLabel(formatPath(area, slug), format.data?.short_name);
+  const found = useAreaFormat(area, slug);
+  useBreadcrumbLabel(formatPath(area, slug), found.status === "ready" ? found.format.short_name : undefined);
   useBreadcrumbLabel(`${formatPath(area, slug)}/nueva`, "Nueva inspección");
 
-  if (format.isPending || permissions.isPending) return <FormatSkeleton />;
-  if (format.isError) return <FormatError error={format.error} onRetry={() => format.refetch()} area={area} />;
-  if (!permissions.data?.can_register) {
+  if (found.status === "pending") return <FormatSkeleton />;
+  if (found.status === "error") return <FormatError error={found.error} onRetry={found.refetch} area={area} />;
+  if (!found.format.can_register) {
     return (
       <StatePanel
         icon={Lock}
@@ -66,12 +65,12 @@ export default function InspectionForm({ area, slug }: { area: string; slug: str
           </Link>
         }
       >
-        Registrar pide el permiso de gestión de Formatos. Pídeselo al líder del área de Seguridad y Salud en el Trabajo.
+        Registrar pide el permiso de gestión de Formatos. Pídeselo al líder del área.
       </StatePanel>
     );
   }
   // Keyed by the version: a new version published while the form is open starts it again.
-  return <FormBody key={format.data.version} area={area} format={format.data} />;
+  return <FormBody key={found.format.version} area={area} format={found.format} />;
 }
 
 function FormBody({ area, format }: { area: string; format: Format }) {
@@ -356,7 +355,7 @@ function FormBody({ area, format }: { area: string; format: Format }) {
               </p>
             )}
             <p className="text-[13px] text-text-secondary">
-              Una inspección registrada no se edita: si algo queda mal, la gestión de SST la anula y se registra de nuevo.
+              Una inspección registrada no se edita: si algo queda mal, la gestión del área la anula y se registra de nuevo.
             </p>
           </div>
         )}

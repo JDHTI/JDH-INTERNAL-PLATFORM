@@ -1,12 +1,21 @@
 import {
-  Building2,
+  Biohazard,
+  Boxes,
   BriefcaseMedical,
+  Bug,
+  Building2,
+  ChartPie,
   ClipboardList,
+  Droplets,
   FireExtinguisher,
   Forklift,
   HardHat,
   House,
+  Leaf,
+  Recycle,
   ShieldCheck,
+  SprayCan,
+  Toilet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +47,15 @@ const FORMAT_ICONS: Record<string, LucideIcon> = {
   Forklift,
   ShieldCheck,
   House,
+  Leaf,
+  Droplets,
+  SprayCan,
+  Toilet,
+  Bug,
+  Recycle,
+  Biohazard,
+  Boxes,
+  ChartPie,
 };
 
 export function formatIcon(name: string | null | undefined): LucideIcon {
@@ -54,27 +72,32 @@ export function versionLine(code: string, version: string, issuedOn: string): st
   return `Consecutivo ${code} · Versión ${version} · ${formatIso(issuedOn)}`;
 }
 
-/** The formats by process and then category, in the API's order. */
-export function groupFormats(formats: FormatSummary[]) {
-  const processes: {
-    code: string;
-    name: string;
-    categories: { key: string; label: string; formats: FormatSummary[] }[];
-  }[] = [];
+export interface FormatCategory {
+  key: string;
+  label: string;
+  /** The SIG processes its formats come from, once each. */
+  processes: { code: string; name: string }[];
+  formats: FormatSummary[];
+}
+
+/**
+ * The formats by category, in the API's order. By category and not by process: «Limpieza y
+ * desinfección» holds formats of two (P.32 and P.35), which may not come together in the list.
+ */
+export function groupFormats(formats: FormatSummary[]): FormatCategory[] {
+  const categories: FormatCategory[] = [];
   for (const format of formats) {
-    let process = processes.find((candidate) => candidate.code === format.process_code);
-    if (!process) {
-      process = { code: format.process_code, name: format.process_name, categories: [] };
-      processes.push(process);
-    }
-    let category = process.categories.find((candidate) => candidate.key === format.category);
+    let category = categories.find((candidate) => candidate.key === format.category);
     if (!category) {
-      category = { key: format.category, label: format.category_label, formats: [] };
-      process.categories.push(category);
+      category = { key: format.category, label: format.category_label, processes: [], formats: [] };
+      categories.push(category);
+    }
+    if (!category.processes.some((process) => process.code === format.process_code)) {
+      category.processes.push({ code: format.process_code, name: format.process_name });
     }
     category.formats.push(format);
   }
-  return processes;
+  return categories;
 }
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });

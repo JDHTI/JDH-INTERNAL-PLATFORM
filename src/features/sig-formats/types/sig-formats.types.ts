@@ -1,11 +1,5 @@
-/** GET /formats/permissions: never a 403, every flag false without access. */
-export interface FormatPermissions {
-  can_read: boolean;
-  /** Fill inspections (`formatos: manage`). */
-  can_register: boolean;
-  /** Original sheets, history loads and voids (`gestion-formatos: manage`). */
-  can_manage: boolean;
-}
+/** `indicador` is computed out of other formats (P.34.F.03), so nobody fills it. */
+export type FormatKind = "inspeccion" | "indicador";
 
 /** A format as the menu shows it: Formatos › Inspecciones › Extintores. */
 export interface FormatSummary {
@@ -13,6 +7,11 @@ export interface FormatSummary {
   /** SIG code, «P.26.F.01». */
   code: string;
   slug: string;
+  /** The area that owns it. Not a filter: an area without formats of its own is served SST's. */
+  area_slug: string;
+  /** Only its own area sees it. */
+  is_exclusive: boolean;
+  kind: FormatKind;
   name: string;
   short_name: string;
   process_code: string;
@@ -41,6 +40,10 @@ export interface FormatVersion {
 export interface Format extends FormatSummary {
   definition: FormatDefinition;
   versions: FormatVersion[];
+  /** Fill inspections of this format (`formatos: manage` in its area). */
+  can_register: boolean;
+  /** Its original sheet, history loads and voids (`gestion-formatos: manage`). */
+  can_manage: boolean;
 }
 
 // --- Definition (the JSON of a format version) ---

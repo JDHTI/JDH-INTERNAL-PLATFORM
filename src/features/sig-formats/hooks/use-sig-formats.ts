@@ -8,7 +8,6 @@ import {
   attachInspectionFile,
   detachInspectionFile,
   getFormat,
-  getFormatPermissions,
   getInspection,
   listFormatSites,
   listFormats,
@@ -20,12 +19,13 @@ import {
   uploadFormatTemplate,
   voidInspection,
 } from "../services/sig-formats.service";
-import type { InspectionFilters, InspectionRequest } from "../types/sig-formats.types";
+import type { Format, InspectionFilters, InspectionRequest } from "../types/sig-formats.types";
 
 export const formatKeys = {
   all: ["sig-formats"] as const,
-  permissions: () => [...formatKeys.all, "permissions"] as const,
-  list: () => [...formatKeys.all, "list"] as const,
+  /** Every area's menu: what an invalidation names. */
+  lists: () => [...formatKeys.all, "list"] as const,
+  list: (area: string) => [...formatKeys.lists(), area] as const,
   sites: () => [...formatKeys.all, "sites"] as const,
   format: (slug: string) => [...formatKeys.all, "format", slug] as const,
   inspections: () => [...formatKeys.all, "inspections"] as const,
@@ -36,18 +36,15 @@ export const formatKeys = {
 const retryTransient = (count: number, error: Error) =>
   !(error instanceof ApiError && [400, 401, 403, 404, 409, 422, 429].includes(error.status)) && count < 1;
 
-export function useFormatPermissions() {
+/** The formats of an area's menu; null (the area has no Formatos) asks nothing. */
+export function useFormats(area: string | null) {
   return useQuery({
-    queryKey: formatKeys.permissions(),
-    queryFn: getFormatPermissions,
+    queryKey: formatKeys.list(area ?? ""),
+    queryFn: () => listFormats(area ?? ""),
+    enabled: area !== null,
     retry: retryTransient,
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
   });
-}
-
-/** The menu's formats; the sidebar asks only while the area has the module. */
-export function useFormats(enabled = true) {
-  return useQuery({ queryKey: formatKeys.list(), queryFn: listFormats, enabled, retry: retryTransient, staleTime: 60_000 });
 }
 
 export function useFormatSites(enabled: boolean) {
@@ -60,15 +57,43 @@ export function useFormatSites(enabled: boolean) {
   });
 }
 
-export function useFormat(slug: string) {
-  return useQuery({ queryKey: formatKeys.format(slug), queryFn: () => getFormat(slug), retry: retryTransient });
+/** Null while the slug is not known yet (an inspection still loading). */
+export function useFormat(slug: string | null) {
+  return useQuery({
+    queryKey: formatKeys.format(slug ?? ""),
+    queryFn: () => getFormat(slug ?? ""),
+    enabled: slug !== null,
+    retry: retryTransient,
+  });
+}
+
+export type AreaFormat =
+  | { status: "pending" }
+  | { status: "error"; error: Error; refetch: () => void }
+  | { status: "ready"; format: Format };
+
+/**
+ * A format opened from an area. One the area's menu does not list is a 404 there, even for an
+ * administrator, to whom the API answers any format.
+ */
+export function useAreaFormat(area: string, slug: string): AreaFormat {
+  const menu = useFormats(area);
+  const format = useFormat(slug);
+  if (menu.isError) return { status: "error", error: menu.error, refetch: () => void menu.refetch() };
+  if (menu.isPending) return { status: "pending" };
+  if (!menu.data.some((item) => item.slug === slug)) {
+    return { status: "error", error: new ApiError(404, "Este formato no es de esta área."), refetch: () => void menu.refetch() };
+  }
+  if (format.isError) return { status: "error", error: format.error, refetch: () => void format.refetch() };
+  if (format.isPending) return { status: "pending" };
+  return { status: "ready", format: format.data };
 }
 
 /** The previous page stays on screen while a filter or a page loads. */
-export function useInspections(slug: string | null, filters: InspectionFilters) {
+export function useInspections(area: string, slug: string | null, filters: InspectionFilters) {
   return useQuery({
-    queryKey: [...formatKeys.inspections(), slug, filters] as const,
-    queryFn: () => listInspections(slug, filters),
+    queryKey: [...formatKeys.inspections(), area, slug, filters] as const,
+    queryFn: () => listInspections(area, slug, filters),
     retry: retryTransient,
     placeholderData: keepPreviousData,
   });
@@ -81,7 +106,7 @@ export function useInspection(id: string) {
 /** A new inspection changes the lists, the counts of the menu and the format's last date. */
 function invalidateActivity(client: ReturnType<typeof useQueryClient>) {
   void client.invalidateQueries({ queryKey: formatKeys.inspections() });
-  void client.invalidateQueries({ queryKey: formatKeys.list() });
+  void client.invalidateQueries({ queryKey: formatKeys.lists() });
 }
 
 export function useRegisterInspection(slug: string) {
