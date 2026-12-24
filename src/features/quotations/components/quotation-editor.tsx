@@ -78,6 +78,7 @@ import { INDICATORS, type Indicator, type Sort, distinctValues, sortLines, suppl
 import { ACTIVATION_PASSED_TEXT, activationPassed } from "../lib/activation";
 import { LIST_FILTERS, type ListFilter } from "../lib/list-review";
 import { offerLines, offerTotals } from "../lib/offer";
+import { goesToAnotherList, targetList } from "../lib/target-list";
 import { downloadLinesTemplate, downloadQuotationExcel, downloadQuotationFlatFile } from "../services/quotations.service";
 import {
   type ImportResult,
@@ -1453,6 +1454,10 @@ function CustomerCards({
                 {quotation.price_list_name && <span className="text-text-secondary"> · {quotation.price_list_name}</span>}
               </span>,
             ],
+            // The advisor chose another of the customer's lists to update (API #254).
+            ...(quotation.list_action === "actualizacion" && goesToAnotherList(quotation)
+              ? [["Se actualiza", <span key="target" className="font-mono">{targetList(quotation)}</span>] as Fact]
+              : []),
             ["Familia", quotation.price_family_label ?? "—", FAMILY_HINT],
             ["Ventana", `${quotation.window_months} meses`],
           ],
@@ -1676,7 +1681,7 @@ function QuotationHistory({ quotation }: { quotation: Quotation }) {
  * it is waiting for and what was asked, or what was released.
  */
 function ReviewBanner({ quotation, canManage, canValidate }: { quotation: Quotation; canManage: boolean; canValidate: boolean }) {
-  const target = quotation.export_price_list_id ?? quotation.price_list_id ?? "—";
+  const target = targetList(quotation) ?? "—";
   // On a creation the validator names the list, so until validation there is no code to show.
   const plan =
     quotation.list_action === "creacion"
@@ -1828,18 +1833,35 @@ function ReviewBanner({ quotation, canManage, canValidate }: { quotation: Quotat
 
 /*
  * Warnings the editor does not show. The shared list is said where it matters,
- * in the confirm dialog before anyone writes to it; the branch mismatches
- * (several CO or lists among the branches) were noise for the advisor, by
- * business decision (2026-11-03); list 1 is explained in the confirm dialog.
- * "sin ventas" has its own empty state.
+ * in the confirm dialog before anyone writes to it; several CO among the
+ * branches were noise for the advisor, by business decision (2026-11-03); list
+ * 1 is explained in the confirm dialog. "sin ventas" has its own empty state.
  */
-const HIDDEN_WARNINGS = new Set(["lista_compartida", "co_distintos", "listas_distintas", "lista_general"]);
+const HIDDEN_WARNINGS = new Set(["lista_compartida", "co_distintos", "lista_general"]);
+
+/**
+ * The branches have several channels or lists and the highest one was taken (API #254): the advisor
+ * checks the prices before sending them, so it shows while the quotation can still change.
+ */
+const MIXED_WARNINGS = new Set(["canales_distintos", "listas_distintas"]);
 
 /** What the API found odd about the customer, in its words. */
 function Warnings({ quotation }: { quotation: Quotation }) {
-  const warnings = quotation.warnings.filter(
-    (warning) => !HIDDEN_WARNINGS.has(warning.code) && !(warning.code === "sin_ventas" && quotation.lines.length === 0)
-  );
+  const checkPrices = !isListKind(quotation.kind) && isEditableStatus(quotation.status);
+  const mixedChannels = quotation.warnings.some((warning) => warning.code === "canales_distintos");
+  const warnings = quotation.warnings
+    .filter(
+      (warning) =>
+        !HIDDEN_WARNINGS.has(warning.code) &&
+        (checkPrices || !MIXED_WARNINGS.has(warning.code)) &&
+        !(warning.code === "sin_ventas" && quotation.lines.length === 0)
+    )
+    // The API asks to check the prices in the channels' text only.
+    .map((warning) =>
+      warning.code === "listas_distintas" && !mixedChannels
+        ? { ...warning, label: `${warning.label}: valida los precios antes de enviarla` }
+        : warning
+    );
   if (warnings.length === 0) return null;
   return (
     <ul className="space-y-1 rounded-lg bg-warning-surface px-4 py-3 text-sm" aria-label="Avisos de la cotización">

@@ -9,11 +9,17 @@ import type { QuotationCustomerBranch } from "../types/quotations.types";
 /** The combobox's value for «Todo el NIT»: the parent's empty value, which the combobox reads as nothing chosen. */
 const WHOLE_NIT = "__todo_el_nit__";
 
+/** What the choice changes, for the line under the selector; `branch` empty is the whole NIT. */
+export const branchHint = (branch: string) =>
+  branch
+    ? "Los apoyos de esta sucursal reemplazan a los del NIT y a los del grupo empresarial."
+    : "Con todo el NIT se cotiza con el canal más alto de sus sucursales, y los apoyos de una sucursal no aplican.";
+
 /**
  * A customer's branches to quote one of them, or the whole NIT: a combobox filtered by typing the
  * branch's code or name (BI, 2026-12-18), so a customer with dozens of branches is not one long
- * list. Each option keeps its second line (city, channel, seller). The empty value is `allLabel`
- * («Todo el NIT»), offered first unless a branch has to be chosen.
+ * list. Each option keeps its second line (city, channel, seller). The empty value is «Todo el
+ * NIT», offered first.
  */
 export default function BranchList({
   id,
@@ -21,10 +27,8 @@ export default function BranchList({
   branches,
   value,
   onChange,
-  allLabel,
   isLoading,
   isError,
-  invalid,
 }: {
   /** The input's id, for the caller's `<label htmlFor>`. */
   id: string;
@@ -32,13 +36,10 @@ export default function BranchList({
   branches: QuotationCustomerBranch[];
   value: string;
   onChange: (value: string) => void;
-  /** Null when the whole NIT is not an option (the branches have different lists or channels). */
-  allLabel: string | null;
   isLoading: boolean;
   isError: boolean;
-  invalid?: boolean;
 }) {
-  const toCombo = (next: string) => (next === "" && allLabel !== null ? WHOLE_NIT : next);
+  const toCombo = (next: string) => (next === "" ? WHOLE_NIT : next);
   // Its own value, so typing (which clears the choice) does not snap back to «Todo el NIT» mid-word.
   const [picked, setPicked] = useState(() => toCombo(value));
   const [seen, setSeen] = useState(value);
@@ -56,7 +57,7 @@ export default function BranchList({
   }
 
   const options = [
-    ...(allLabel !== null ? [{ value: WHOLE_NIT, label: allLabel, hint: "Aplica el apoyo del NIT y, si no hay, el del grupo." }] : []),
+    { value: WHOLE_NIT, label: "Todo el NIT", hint: "Aplica el apoyo del NIT y, si no hay, el del grupo." },
     ...branches.map((branch) => ({
       value: branch.branch_id,
       label: `${branch.branch_id} · ${branch.establishment_name || branch.branch_name || "Sin nombre"}${branch.is_active ? "" : " · inactiva"}`,
@@ -71,15 +72,14 @@ export default function BranchList({
         options={options}
         onValueChange={(next) => {
           setPicked(next);
-          // Cleared or typing: the whole NIT when it is an option, else no branch yet.
+          // Cleared or typing: the whole NIT.
           const out = next === WHOLE_NIT ? "" : next;
           setSeen(out);
           onChange(out);
         }}
-        placeholder={allLabel !== null ? "Código o nombre de la sucursal; vacío, todo el NIT" : "Código o nombre de la sucursal"}
+        placeholder="Código o nombre de la sucursal; vacío, todo el NIT"
         emptyMessage="Ninguna sucursal coincide."
         clearLabel="Quitar la sucursal"
-        invalid={invalid}
         describedBy={describedBy}
       />
   );

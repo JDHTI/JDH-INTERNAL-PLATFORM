@@ -538,8 +538,7 @@ cliente temporal, en borrador o en corrección y con `can_edit`, el botón «Asi
 mismo buscador de «Nueva cotización» (`GET /quotations/customers`, todos o mis clientes según el
 permiso) y envía `POST /quotations/{id}/customer` con `customer_nit` y, si aplica,
 `customer_branch_id`. Un cliente con varias sucursales muestra la lista de sucursales
-(`branch-list.tsx`); si la API responde 422 `elige_sucursal`, solo ofrece las que nombra y quita
-«Todo el NIT». La página toma la cotización que devuelve la API: deja de ser temporal y trae la
+(`branch-list.tsx`), siempre opcional: sin elegir, va todo el NIT. La página toma la cotización que devuelve la API: deja de ser temporal y trae la
 lista, el canal, el vendedor y `list_action` del cliente, con costos y objetivos recalculados. Se
 conservan las líneas, los precios, las cantidades, los productos solo para cotizar y el C.O.
 Errores, tal cual el `detail`: 404 cliente inexistente, 403 fuera de la cartera, 409 versión o ya
@@ -611,11 +610,14 @@ migración `0052`.
 
 ## Cómo se arma una cotización
 
-1. **Cliente**: un NIT, con todas sus sucursales. Del DWH (`consumo.clientes`) se toman, por
-   mayoría entre las sucursales activas, el canal (`cod_canal`), la lista de precios SIESA
-   (`lista_precio_id`) y el vendedor. Si las sucursales no coinciden, la cotización lo advierte
-   (`listas_distintas`, `co_distintos`). Las referencias del histórico quedan atadas a la lista que
-   el cliente tiene asignada.
+1. **Cliente**: un NIT, con todas sus sucursales. Del DWH (`consumo.clientes`) se toman el canal
+   (`cod_canal`), la lista de precios SIESA (`lista_precio_id`), el margen y el vendedor de las
+   sucursales activas del **canal más alto** (API #254, 2026-12-24): Food Service, Market, Masivo
+   Food, Mayoristas. Un grupo empresarial sigue por mayoría. Las referencias del histórico quedan
+   atadas a la lista que el cliente tiene asignada.
+   - **Aviso** (`Warnings` en `quotation-editor.tsx`): con `canales_distintos` o `listas_distintas`
+     pide validar los precios antes de enviarla. Sale en borrador y en corrección, solo en
+     cotizaciones de cliente. `co_distintos` sigue sin mostrarse.
    - **Cotización por sucursal** (API #124):
      - **Cuándo aparece:** en «Nueva cotización», en su propia fila bajo el cliente, solo si el
        cliente elegido tiene más de una sucursal activa (`active_branch_count` de
@@ -633,21 +635,10 @@ migración `0052`.
      - **Sucursales por vendedor** (API #169, 2026-12-04): el vendedor solo ve sus sucursales, en el
        buscador, en el selector y en las listas. Las cuentas internas (0257 SERVICIOS JDH, 0314,
        0001…) solo las ven los administradores.
-       - **Hay que elegir sucursal:** si las sucursales que cuentan tienen distinta lista o canal,
-         `POST /quotations` por NIT responde 422 `elige_sucursal` con `branches`. El diálogo no lo
-         muestra como error:
-         - abre la lista de sucursales, aunque el cliente tenga una sola sucursal activa en el
-           buscador;
-         - deja solo las sucursales que nombra el API;
-         - quita «Todo el NIT»;
-         - pone la insignia «Elige 1 de N» y muestra el mensaje del API como aviso.
-         - Al elegir la sucursal y volver a armar, envía `customer_branch_id`. Si no se eligió
-           ninguna, pide hacerlo antes de enviar.
-         - Cambiar de cliente, de destino o de cartera quita el aviso.
+       - **Elegir sucursal es opcional** (API #254): listas o canales distintos ya no obligan a
+         elegir una; el 422 `elige_sucursal` no existe más.
        - **Sucursal de otro vendedor:** el 403 «La sucursal X del cliente N no está en tu cartera»
          se muestra tal cual.
-       - **Dónde se lee:** el `code` y las opciones llegan junto al `detail`. Los lee `choiceFrom`
-         (`lib/choice-error.ts`).
    - **Jerarquía de apoyos:** manda el más específico.
      - Una cotización de todo el NIT toma el apoyo del NIT y, si no hay, el del grupo. Los de
        sucursal no aplican.
@@ -898,15 +889,24 @@ administradores; ellos leen todas las cotizaciones aunque no sean del área come
 ## Actualización o creación de lista
 
 - **Actualización** (`actualizacion`): los precios se escriben en la **lista que el cliente tiene
-  asignada** en SIESA; no se puede escoger otra. Si la lista es compartida, el cambio llega a todos
-  sus clientes (`price_list_customers` y el aviso `lista_compartida`).
+  asignada** en SIESA; no se puede escoger una ajena. Si la lista es compartida, el cambio llega a
+  todos sus clientes (`price_list_customers` y el aviso `lista_compartida`).
+  - **Varias listas** (API #254): si las sucursales del NIT tienen varias, `/confirm` responde 422
+    `elige_lista` con `price_lists` (nunca la 1). El paso ofrece esas listas (`list-choice.tsx`,
+    leídas con `listsToChoose` de `lib/choice-error.ts`) y reintenta con `price_list_id`. Solo se
+    actualiza la elegida.
+  - **Lista de destino:** la elegida queda en `export_price_list_id` desde `pendiente_validacion`;
+    `price_list_id` sigue siendo la de la cotización. El detalle, la validación de BI y el listado
+    muestran las dos cuando difieren (`lib/target-list.ts`). Si BI la devuelve, se elige de nuevo.
+  - **Por sucursal o por grupo** no se elige: se actualiza la lista de la cotización.
 - **Creación** (`creacion`): se crea una lista nueva. **El código lo da quien valida**, al validar
   (1 a 3 letras o números, libre en SIESA: se consulta `consumo.listas_precios`); el asesor solo
   puede proponer la descripción al confirmar, y quien valida puede cambiarla (por defecto
   `COTIZADOR <cliente>`, en ASCII y mayúsculas, máximo 40). `export_price_list_id` se fija al
   validar.
 - **Lista 1**: un cliente en la lista `1` (GENERAL, unos 28.000 clientes) **siempre va por
-  creación**: la lista 1 no se actualiza por este medio (aviso `lista_general`). Igual un
+  creación**: la lista 1 no se actualiza por este medio (aviso `lista_general`), salvo que sus
+  sucursales tengan otra lista: esa sí se puede elegir. Igual un
   **cliente temporal**, que no tiene lista en SIESA.
 - Asignar la lista nueva al cliente se hace **a mano en SIESA**: el registro `0201` de clientes
   reescribe la sucursal completa (vendedor, cupo, dirección…) y no se automatiza.
@@ -991,7 +991,7 @@ Decimales en texto; márgenes y variación como fracción (`0.18` = 18 %).
 | `GET /quotations/{id}/offer.xlsx` | La oferta para el cliente, en cualquier estado, para quien puede leer la cotización |
 | `PATCH /quotations/{id}/billing-center` | `{version, national: true}` (Nacional) o `{version, cost_centers: [...]}` (uno o varios CO; `billing_center_code` sigue sirviendo para uno): fija el CO del costo (`manual`) y recalcula regional, bodegas, costo, impuesto de licores, objetivo, mínimo, óptimo, márgenes y cumplimiento de cada línea; conserva precios nuevos, cantidades y productos locales. Mismas reglas que `/refresh` (vuelve a borrador; 409 por versión o pendiente de validación). 422 si un CO no existe o está inactivo, o si llega Nacional con CO o ninguno de los dos |
 | `POST /quotations/{id}/refresh` | `{version}`: reconstruye desde el DWH conservando los precios nuevos y el CO del costo elegido; los productos solo para cotización quedan iguales, al final. Un cliente temporal no tiene ventas: se recalculan sus líneas |
-| `POST /quotations/{id}/confirm` | `{version, list_action?, new_list_name?, activation_date?}` → `pendiente_validacion`. La regla no bloquea; 422 si no hay ninguna línea activa con precio nuevo, si la lista 1 o un cliente temporal se quiere actualizar, o la fecha es anterior a hoy. Ya no recibe `price_list_id` |
+| `POST /quotations/{id}/confirm` | `{version, list_action?, new_list_name?, activation_date?, price_list_id?}` → `pendiente_validacion`. La regla no bloquea; 422 si no hay ninguna línea activa con precio nuevo, si la lista 1 o un cliente temporal se quiere actualizar, o la fecha es anterior a hoy. `price_list_id` solo al actualizar un NIT con varias listas: sin él, 422 `elige_lista` con `price_lists` |
 | `POST /quotations/{id}/return` | `{version, note}` → `borrador`. Quien valida debe escribir la nota |
 | `POST /quotations/{id}/validate` | `{version, price_list_id?, new_list_name?}` → `pendiente_carga`. Solo quien valida. Para `creacion`, `price_list_id` es obligatorio (1 a 3 letras o números, que no exista en SIESA); fija `export_price_list_id` |
 | `POST /quotations/{id}/uploaded` | `{version}`: de `pendiente_carga` a `cargada`, con `uploaded_by` y `uploaded_at`. Solo quien valida (403); 409 desde otro estado |
@@ -1054,7 +1054,7 @@ Un producto solo para cotización trae `sku` `LOC-<n>`, `origin: local`, `descri
 `list_price`, el impuesto, el costo, el objetivo, los márgenes, los precios mínimo y óptimo, el
 apoyo, `variation_pct` y `compliance`.
 
-Avisos de la cotización (`warnings`): `sin_canal`, `cliente_inactivo`, `listas_distintas`,
+Avisos de la cotización (`warnings`): `sin_canal`, `cliente_inactivo`, `listas_distintas`, `canales_distintos`,
 `co_distintos`, `lista_compartida`, `sin_lista`, `sin_ventas`, `lista_general`.
 
 ## Configuración

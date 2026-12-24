@@ -11,13 +11,11 @@ import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogError, DialogFooter } from "@/shared/components/ui/dialog";
 import { ToggleChip } from "@/shared/components/ui/toggle-chip";
 import { errorMessage } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
 
 import { useAssignCustomer, useQuotationCustomerBranches, useQuotationPermissions } from "../hooks/use-quotations";
-import { choiceFrom } from "../lib/choice-error";
 import { delegatedSellersText } from "../lib/delegation";
 import type { CustomerScope, Quotation } from "../types/quotations.types";
-import BranchList from "./branch-list";
+import BranchList, { branchHint } from "./branch-list";
 import { customerPicker } from "./new-quotation-dialog";
 
 /**
@@ -25,8 +23,8 @@ import { customerPicker } from "./new-quotation-dialog";
  * (`POST /customer`, API #185), with the same search as a new quotation. The lines, prices,
  * quantities, local products and the chosen center stay; list, channel, seller and the list
  * action come from the customer, and costs and targets are recalculated, so the page takes the
- * quotation the API answers with. A customer with several branches is quoted for one if chosen;
- * when the API asks for one (422 `elige_sucursal`) only those are offered.
+ * quotation the API answers with. A customer with several branches is quoted for one if chosen,
+ * never by force: the whole NIT takes its highest channel (API #254).
  */
 export default function AssignCustomerDialog({
   quotation,
@@ -82,19 +80,15 @@ function AssignForm({
   const scope: CustomerScope = scopeChoice && scopes.some((option) => option.value === scopeChoice) ? scopeChoice : fallback;
   const [customer, setCustomer] = useState<AutocompleteOption | null>(null);
   const [branch, setBranch] = useState("");
-  const [mustChoose, setMustChoose] = useState<{ branches: string[]; detail: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const activeBranches = Number(customer?.data?.active_branch_count ?? 0);
-  const byBranch = customer !== null && (activeBranches > 1 || mustChoose !== null);
+  const byBranch = customer !== null && activeBranches > 1;
   const branches = useQuotationCustomerBranches(byBranch ? customer.value : null);
-  const offered = mustChoose ? (branches.data ?? []).filter((item) => mustChoose.branches.includes(item.branch_id)) : (branches.data ?? []);
-  const branchOptions = mustChoose && offered.length === 0 ? (branches.data ?? []) : offered;
 
   const chooseCustomer = (next: AutocompleteOption | null) => {
     setCustomer(next);
     setBranch("");
-    setMustChoose(null);
     setError(null);
   };
 
@@ -110,10 +104,6 @@ function AssignForm({
       setError("Elige el cliente de SIESA.");
       return;
     }
-    if (mustChoose && !branch) {
-      setError("Elige la sucursal.");
-      return;
-    }
     assign.mutate(
       { version: quotation.version, nit: customer.value, branchId: byBranch && branch ? branch : null },
       {
@@ -121,16 +111,7 @@ function AssignForm({
           toast.success(`Cotización asignada a ${updated.customer_name}. Costos y objetivos recalculados; tus precios se conservaron.`);
           onClose();
         },
-        onError: (failure) => {
-          const choices = choiceFrom(failure, "elige_sucursal");
-          if (choices) {
-            // Not an error to fix by hand: the branches to choose from open below the customer.
-            setMustChoose({ branches: choices, detail: errorMessage(failure) });
-            setBranch("");
-            return;
-          }
-          setError(errorMessage(failure));
-        },
+        onError: (failure) => setError(errorMessage(failure)),
       }
     );
   };
@@ -155,34 +136,24 @@ function AssignForm({
               <label htmlFor={`${id}-branch`} className="text-[13px] font-medium">
                 Sucursal
               </label>
-              <Badge tone={mustChoose ? "warning" : "info"} className="py-0 text-xs tabular-nums">
-                {mustChoose ? `Elige 1 de ${mustChoose.branches.length}` : `${activeBranches} sucursales`}
+              <Badge tone="info" className="py-0 text-xs tabular-nums">
+                {activeBranches} sucursales
               </Badge>
             </div>
             <BranchList
               id={`${id}-branch`}
               describedBy={`${id}-branch-hint`}
-              branches={branchOptions}
+              branches={branches.data ?? []}
               value={branch}
               onChange={(next) => {
                 setBranch(next);
                 setError(null);
               }}
-              allLabel={mustChoose ? null : "Todo el NIT"}
               isLoading={branches.isPending}
               isError={branches.isError}
-              invalid={mustChoose !== null && !branch}
             />
-            <p
-              id={`${id}-branch-hint`}
-              className={cn("text-[13px]", mustChoose && !branch ? "text-warning" : "text-text-secondary")}
-              aria-live="polite"
-            >
-              {mustChoose && !branch
-                ? mustChoose.detail
-                : branch
-                  ? "Los apoyos de esta sucursal reemplazan a los del NIT y a los del grupo empresarial."
-                  : "Con todo el NIT, los apoyos de una sucursal no aplican."}
+            <p id={`${id}-branch-hint`} className="text-[13px] text-text-secondary" aria-live="polite">
+              {branchHint(branch)}
             </p>
           </div>
         )}

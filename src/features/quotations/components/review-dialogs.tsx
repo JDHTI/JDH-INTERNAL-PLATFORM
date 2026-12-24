@@ -15,6 +15,7 @@ import { toIso } from "@/shared/lib/iso-date";
 import { useMarkUploaded, useReturnQuotation, useValidateQuotation } from "../hooks/use-quotations";
 import { bogotaToday } from "../lib/activation";
 import { formatCount, formatDay } from "../lib/format";
+import { goesToAnotherList, targetList } from "../lib/target-list";
 import type { Quotation, ValidateOptions } from "../types/quotations.types";
 import FreeListCodes from "./free-list-codes";
 
@@ -209,7 +210,15 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
         {!creates && (
           <>
             <dt className="text-text-secondary">Lista</dt>
-            <dd className="font-mono">{quotation.price_list_id ?? "—"}</dd>
+            <dd>
+              <span className="font-mono">{targetList(quotation) ?? "—"}</span>
+              {goesToAnotherList(quotation) && (
+                <span className="text-text-secondary">
+                  {" "}
+                  · cotizada con la <span className="font-mono">{quotation.price_list_id ?? "—"}</span>
+                </span>
+              )}
+            </dd>
           </>
         )}
         <dt className="text-text-secondary">Precios nuevos</dt>
@@ -243,7 +252,11 @@ function ValidateForm({ quotation, onClose }: { quotation: Quotation; onClose: (
           bajo la regla (bajo el mínimo, sin objetivo o sin costo). Revísalas antes de validar o devuélvela al asesor.
         </p>
       )}
-      {!creates && (quotation.price_list_customers ?? 0) > 1 && (
+      {/* The count is of the list it was quoted with; for another one it is not known. */}
+      {!creates && goesToAnotherList(quotation) && (
+        <p className="text-sm text-text-secondary">El asesor eligió esta lista entre las del cliente. Si más clientes la tienen, estos precios les cambian a todos.</p>
+      )}
+      {!creates && !goesToAnotherList(quotation) && (quotation.price_list_customers ?? 0) > 1 && (
         <p className="text-sm text-text-secondary">
           La lista la comparten {formatCount(quotation.price_list_customers ?? 0)} clientes activos: estos precios les cambian a todos.
         </p>

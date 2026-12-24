@@ -21,8 +21,10 @@ import {
   useUpdateOffer,
 } from "../hooks/use-quotations";
 import { type OfferFile, useOfferDownloads } from "../hooks/use-offer-downloads";
+import { listsToChoose } from "../lib/choice-error";
 import { formatCount, formatDateTime, formatLongDay, sentAgoText } from "../lib/format";
 import { offerLines } from "../lib/offer";
+import { hasSeveralLists } from "../lib/target-list";
 import { type ListAction, type Quotation, isEditableStatus } from "../types/quotations.types";
 import { ActionOption, BelowRuleAlert, SiesaStep, Stepper, isGeneralList } from "./confirm-wizard";
 import { ConditionsStep, OfferSettingsStep, type OfferDraft, draftFrom, draftToSettings, draftValidityText } from "./offer-steps";
@@ -411,7 +413,8 @@ function NextStep({
     listBlocked ??
     (quotation.is_temporary_customer
       ? "Un cliente temporal no tiene lista en SIESA: solo se le crea una."
-      : isGeneralList(quotation)
+      : // With several lists, another one than list 1 can be updated: the API asks which.
+        isGeneralList(quotation) && !hasSeveralLists(quotation)
         ? "La lista 1 no se actualiza por este medio: crea una lista."
         : null);
   const [choice, setChoice] = useState<NextChoice | null>(
@@ -468,7 +471,12 @@ function NextStep({
               onChange={setChoice}
               disabled={updateBlocked !== null}
               title="Generar actualización de lista"
-              hint={updateBlocked ?? `Escribe los precios en la lista del cliente, ${quotation.price_list_id ?? "sin lista"}. Va a validación del área BI.`}
+              hint={
+                updateBlocked ??
+                (hasSeveralLists(quotation)
+                  ? "Escribe los precios en una de las listas del cliente. Va a validación del área BI."
+                  : `Escribe los precios en la lista del cliente, ${quotation.price_list_id ?? "sin lista"}. Va a validación del área BI.`)
+              }
             />
             <ActionOption
               name={`${id}-next`}
@@ -538,20 +546,39 @@ function ListStep({ quotation, action, onBack, onClose }: { quotation: Quotation
   const confirm = useConfirmQuotation(quotation.id);
   const [activation, setActivation] = useState(quotation.activation_date ?? tomorrow());
   const [error, setError] = useState<string | null>(null);
+  // The customer's branches carry several lists and the API asked which one to update (API #254).
+  const [mustChoose, setMustChoose] = useState<{ lists: string[]; detail: string } | null>(null);
+  const [pickedList, setPickedList] = useState("");
   const failing = quotation.lines.filter((line) => line.is_active && line.compliance !== null && line.compliance !== "cumple").length;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (mustChoose && !pickedList) {
+      setError("Elige la lista que vas a actualizar.");
+      return;
+    }
     setError(null);
     confirm.mutate(
       // On a creation the validator names the list when validating.
-      { version: quotation.version, options: { list_action: action, activation_date: activation } },
+      {
+        version: quotation.version,
+        options: { list_action: action, activation_date: activation, ...(mustChoose ? { price_list_id: pickedList } : {}) },
+      },
       {
         onSuccess: () => {
           toast.success(`${LIST_TITLES[action]} enviada a validación del área BI.`);
           onClose();
         },
-        onError: (failure) => setError(errorMessage(failure)),
+        onError: (failure) => {
+          const lists = listsToChoose(failure);
+          if (lists) {
+            // Not an error to fix by hand: the lists to choose from open in the same step.
+            setMustChoose({ lists, detail: errorMessage(failure) });
+            setPickedList("");
+            return;
+          }
+          setError(errorMessage(failure));
+        },
       }
     );
   };
@@ -560,7 +587,22 @@ function ListStep({ quotation, action, onBack, onClose }: { quotation: Quotation
     <form onSubmit={submit} className="space-y-5" noValidate>
       <h3 className="text-sm font-semibold">{LIST_TITLES[action]}</h3>
       {failing > 0 && <BelowRuleAlert count={failing} />}
-      <SiesaStep quotation={quotation} action={action} activation={activation} onActivation={setActivation} />
+      <SiesaStep
+        quotation={quotation}
+        action={action}
+        activation={activation}
+        onActivation={setActivation}
+        choice={
+          mustChoose && {
+            ...mustChoose,
+            value: pickedList,
+            onChange: (list) => {
+              setPickedList(list);
+              setError(null);
+            },
+          }
+        }
+      />
       <p className="text-[13px] text-text-secondary">Pasa a validación del área BI; si la devuelven, vuelve a «Aceptada por el cliente».</p>
       <DialogError message={error} />
       <DialogFooter>

@@ -14,11 +14,12 @@ import { apiFetch, errorMessage } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
 import { useCreateListUpdate } from "../hooks/use-quotations";
-import { choiceFrom } from "../lib/choice-error";
+import { listsToChoose } from "../lib/choice-error";
 import { formatCount } from "../lib/format";
 import { useQuotationKind } from "../lib/kind";
 import { QUOTATIONS_BASE } from "../services/quotations.service";
 import type { ListKind, PriceList } from "../types/quotations.types";
+import ListChoice from "./list-choice";
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -193,8 +194,8 @@ function NewListUpdateForm({
     create.mutate(input, {
       onSuccess: (quotation) => router.push(`${basePath}/${quotation.id}`),
       onError: (failure) => {
-        const lists = mode === "cliente" ? choiceFrom(failure, "elige_lista") : null;
-        if (lists && lists.length > 0) {
+        const lists = mode === "cliente" ? listsToChoose(failure) : null;
+        if (lists) {
           setMustChoose({ lists, detail: errorMessage(failure) });
           setPickedList("");
           return;
@@ -236,34 +237,14 @@ function NewListUpdateForm({
           />
         )}
         {mode === "cliente" && mustChoose && (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Lista a actualizar</legend>
-            <p className="text-[13px] text-warning">{mustChoose.detail}</p>
-            <div role="radiogroup" aria-label="Lista a actualizar" className="flex flex-wrap gap-2">
-              {mustChoose.lists.map((code) => {
-                const checked = pickedList === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    role="radio"
-                    aria-checked={checked}
-                    onClick={() => {
-                      setPickedList(code);
-                      setError(null);
-                    }}
-                    className={cn(
-                      "min-h-8 rounded-md border px-3 font-mono text-sm font-semibold max-md:min-h-11",
-                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      checked ? "border-primary bg-primary-subtle" : "border-border-control bg-surface hover:bg-canvas-subtle"
-                    )}
-                  >
-                    Lista {code}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          <ListChoice
+            {...mustChoose}
+            value={pickedList}
+            onChange={(list) => {
+              setPickedList(list);
+              setError(null);
+            }}
+          />
         )}
         <p className="text-[13px] text-text-secondary">
           {mode === "lista"

@@ -15,7 +15,9 @@ import { cn } from "@/shared/lib/utils";
 
 import { useConfirmQuotation } from "../hooks/use-quotations";
 import { formatCount } from "../lib/format";
+import { hasSeveralLists } from "../lib/target-list";
 import type { ListAction, Quotation } from "../types/quotations.types";
+import ListChoice from "./list-choice";
 import { tomorrow } from "./review-dialogs";
 
 /** List 1 (GENERAL, some 28,000 customers) is never written over from here. */
@@ -145,18 +147,30 @@ export function SiesaStep({
   action,
   activation,
   onActivation,
+  choice,
 }: {
   quotation: Quotation;
   action: ListAction;
   activation: string;
   onActivation: (date: string) => void;
+  /** The API asked which of the customer's lists to update. */
+  choice: { lists: string[]; detail: string; value: string; onChange: (list: string) => void } | null;
 }) {
   const dateId = useId();
   const shared = quotation.price_list_customers ?? 0;
 
   return (
     <div className="space-y-5">
-      {action === "actualizacion" ? (
+      {action === "actualizacion" && choice ? (
+        <div className="space-y-2">
+          <ListChoice {...choice} />
+          <p className="text-[13px] text-text-secondary">
+            Solo se actualiza la lista que elijas; las otras quedan igual. Si más clientes la tienen, estos precios les cambian a todos.
+          </p>
+        </div>
+      ) : action === "actualizacion" && hasSeveralLists(quotation) ? (
+        <p className="text-sm">Las sucursales del cliente tienen listas distintas. Si hay más de una para actualizar, la eliges al enviar.</p>
+      ) : action === "actualizacion" ? (
         <p className="text-sm">
           Actualiza la lista <span className="font-mono font-semibold">{quotation.price_list_id ?? "—"}</span>
           {quotation.price_list_name && <span className="text-text-secondary"> {quotation.price_list_name}</span>}
